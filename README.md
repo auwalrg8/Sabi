@@ -67,38 +67,17 @@ Sabi Wallet is an open-source, non-custodial Bitcoin Lightning wallet designed s
 
 ## 🚀 Installation
 
-### Prerequisites
-
-- Flutter SDK 3.16+ 
-- Dart 3.2+
-- Android Studio / Xcode
-- Git
+**See [SETUP.md](SETUP.md) for full fresh-clone steps** (prerequisites, config templates, troubleshooting).
 
 ### Quick Start
 
 ```bash
-# Clone the repository
-git clone https://github.com/AuwalRG8/sabi_wallet.git
+git clone https://github.com/auwalrg8/Sabi.git sabi_wallet
 cd sabi_wallet
-
-# Install dependencies
 flutter pub get
-
-# Run the app
+# Create local config files from the committed .example templates (see SETUP.md step 3)
 flutter run
 ```
-
-### Configuration
-
-1. Copy configuration templates:
-```bash
-cp lib/config/vtu_config.local.dart.example lib/config/vtu_config.local.dart
-cp lib/firebase_options.dart.example lib/firebase_options.dart
-```
-
-2. Set up your Breez SDK API key in `lib/config/breez_config.dart`
-
-3. Configure Firebase for push notifications (optional)
 
 ---
 

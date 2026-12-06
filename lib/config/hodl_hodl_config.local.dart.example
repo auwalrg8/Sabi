@@ -1,0 +1,8 @@
+/// Copy to hodl_hodl_config.local.dart (gitignored) and fill in your keys.
+class HodlHodlLocalConfig {
+  /// API key for Hodl Hodl authentication
+  static const String apiKey = 'YOUR_HODL_HODL_API_KEY';
+
+  /// Signature key for signing requests (required for some endpoints)
+  static const String signatureKey = 'YOUR_HODL_HODL_SIGNATURE_KEY';
+}

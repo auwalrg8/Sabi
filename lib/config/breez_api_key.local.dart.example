@@ -1,0 +1,4 @@
+// Copy to breez_api_key.local.dart (gitignored) and fill in your key.
+// Get a key from https://breez.technology/request-api-key/
+// Leave empty to rely on --dart-define=BREEZ_API_KEY=... or the remote config.
+const String breezApiKey = '';
