@@ -547,8 +547,20 @@ class BreezSparkService {
 
       _isInitializing = true;
 
-      // Generate or restore seed
-      final seedMnemonic = mnemonic ?? bip39.generateMnemonic(strength: 256);
+      // Use the given seed (create/restore flows). Without one, reuse the
+      // stored seed: generating a new one here would overwrite an existing
+      // wallet's seed (e.g. "create wallet" tapped again on EntryScreen).
+      // Only when none is stored, create a new 12-word (128-bit) seed,
+      // matching WalletCreationHelper.
+      final storedMnemonic = _box.get('mnemonic') as String?;
+      final seedMnemonic =
+          mnemonic ??
+          ((storedMnemonic != null && storedMnemonic.trim().isNotEmpty)
+              ? storedMnemonic
+              : bip39.generateMnemonic(strength: 128));
+      if (mnemonic == null && seedMnemonic == storedMnemonic) {
+        debugPrint('🔐 No seed passed; reusing the stored wallet seed');
+      }
       await _box.put('mnemonic', seedMnemonic);
       debugPrint('💾 Mnemonic stored to Hive');
 
