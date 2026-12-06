@@ -314,11 +314,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             .read(settingsNotifierProvider.notifier)
                             .toggleStableBalance(value);
 
-                        // Notify SDK/service to apply preference (best-effort)
+                        // Apply to the SDK now (it is re-applied on every
+                        // start too). On failure, revert the switch so it
+                        // never shows a state the wallet is not in.
                         try {
                           await BreezSparkService.setStableBalanceActive(value);
                         } catch (e) {
                           debugPrint('Failed to notify Breez SDK about stable balance: $e');
+                          await ref
+                              .read(settingsNotifierProvider.notifier)
+                              .toggleStableBalance(!value);
+                          await BreezSparkService.setStableBalanceActive(!value)
+                              .catchError((_) {});
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Couldn\'t update Stable Balance. Check your connection and try again.',
+                                ),
+                              ),
+                            );
+                          }
                         }
                       },
                     ),
@@ -461,7 +477,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _showLanguagePicker(BuildContext context, WidgetRef ref) {
-    final languages = ['English', 'Hausa', 'Yoruba', 'Pidgin'];
+    final languages = ['English', 'Hausa', 'Yoruba'];
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,

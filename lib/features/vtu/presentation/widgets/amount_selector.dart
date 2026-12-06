@@ -79,7 +79,7 @@ class _AmountButton extends StatelessWidget {
         decoration: BoxDecoration(
           color:
               isSelected
-                  ? accentColor.withOpacity(0.15)
+                  ? accentColor.withValues(alpha: 0.15)
                   : const Color(0xFF1A1A2E),
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(

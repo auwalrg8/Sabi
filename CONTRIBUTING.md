@@ -46,7 +46,7 @@ flutter test
 flutter test --coverage
 
 # Run a specific test file
-flutter test test/social_recovery_test.dart
+flutter test test/wallet_model_test.dart
 ```
 
 ---
@@ -196,7 +196,6 @@ Help us translate Sabi Wallet:
 Supported languages:
 - English (en)
 - Hausa (ha)
-- Pidgin (pcm)
 - Yoruba (yo)
 - Igbo (ig)
 

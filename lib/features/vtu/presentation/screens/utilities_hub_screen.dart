@@ -180,7 +180,7 @@ class _UtilityCard extends StatelessWidget {
               width: 48.w,
               height: 48.h,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
+                color: color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12.r),
               ),
               child: Icon(icon, color: color, size: 26.sp),
@@ -226,9 +226,9 @@ class _ComingSoonCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 12.w),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E).withOpacity(0.5),
+        color: const Color(0xFF1A1A2E).withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: const Color(0xFF2A2A3E).withOpacity(0.5)),
+        border: Border.all(color: const Color(0xFF2A2A3E).withValues(alpha: 0.5)),
       ),
       child: Column(
         children: [

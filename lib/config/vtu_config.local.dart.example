@@ -1,0 +1,11 @@
+// Copy to vtu_config.local.dart (gitignored) and fill in your credentials.
+// Empty values are fine for development; VTU features will not work.
+
+/// VTU.ng API email (for JWT authentication in API v2)
+const String vtuEmail = '';
+
+/// VTU.ng API password
+const String vtuPassword = '';
+
+/// Agent's Lightning Address for receiving payments
+const String agentLightningAddress = 'agent@example.com';

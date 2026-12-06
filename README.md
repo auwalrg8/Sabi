@@ -33,7 +33,7 @@ Sabi Wallet is an open-source, non-custodial Bitcoin Lightning wallet designed s
 - **Lightning Network** for instant, low-fee Bitcoin payments
 - **Nostr Protocol** for decentralized social identity and messaging
 - **P2P Trading** for buying/selling Bitcoin with local currencies
-- **Social Recovery** for seedless wallet backup using trusted contacts
+- **12-word recovery phrase** (BIP39) backup with mandatory verification; 12- and 24-word phrases can be restored
 
 **100% open source – MIT License**
 
@@ -47,10 +47,10 @@ Sabi Wallet is an open-source, non-custodial Bitcoin Lightning wallet designed s
 | ⚡ **Instant Payments** | Lightning-fast payments with low fees |
 | 💬 **Nostr Integration** | zaps, DMs, and profile management |
 | 🔄 **P2P Trading** | Buy/sell Bitcoin with Naira, escrow-protected |
-| 🛡️ **Social Recovery** | Pick 3 trusted contacts - no seed phrase needed |
+| 🛡️ **Secure Backup** | 12-word recovery phrase, verified before the wallet counts as backed up (24-word restore supported) |
 | 📲 **Lightning Address** | Get your own `username@sabi.wallet` address |
 | 🏦 **Bill Payments** | Airtime, data, electricity, cable TV |
-| 🌍 **Multi-language** | Hausa, Pidgin, Yoruba, Igbo, English |
+| 🌍 **Multi-language** | English, Hausa, Yoruba |
 
 ---
 
@@ -67,38 +67,17 @@ Sabi Wallet is an open-source, non-custodial Bitcoin Lightning wallet designed s
 
 ## 🚀 Installation
 
-### Prerequisites
-
-- Flutter SDK 3.16+ 
-- Dart 3.2+
-- Android Studio / Xcode
-- Git
+**See [SETUP.md](SETUP.md) for full fresh-clone steps** (prerequisites, config templates, troubleshooting).
 
 ### Quick Start
 
 ```bash
-# Clone the repository
-git clone https://github.com/AuwalRG8/sabi_wallet.git
+git clone https://github.com/auwalrg8/Sabi.git sabi_wallet
 cd sabi_wallet
-
-# Install dependencies
 flutter pub get
-
-# Run the app
+# Create local config files from the committed .example templates (see SETUP.md step 3)
 flutter run
 ```
-
-### Configuration
-
-1. Copy configuration templates:
-```bash
-cp lib/config/vtu_config.local.dart.example lib/config/vtu_config.local.dart
-cp lib/firebase_options.dart.example lib/firebase_options.dart
-```
-
-2. Set up your Breez SDK API key in `lib/config/breez_config.dart`
-
-3. Configure Firebase for push notifications (optional)
 
 ---
 
@@ -132,7 +111,6 @@ lib/
 │   ├── onboarding/              # User onboarding
 │   ├── p2p/                     # P2P trading
 │   ├── profile/                 # User profile
-│   ├── recovery/                # Social recovery
 │   ├── vtu/                     # Bill payments
 │   ├── wallet/                  # Core wallet
 │   └── zaps/                    # Lightning zaps

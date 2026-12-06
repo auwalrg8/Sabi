@@ -250,12 +250,6 @@ final filteredNip99OffersProvider =
           .toList();
     });
 
-/// Safe conversion of double to int, handling Infinity and NaN
-int _safeToInt(double value, [int defaultValue = 0]) {
-  if (value.isNaN || value.isInfinite) return defaultValue;
-  return value.toInt();
-}
-
 /// Safe double that handles Infinity and NaN
 double _safeDouble(double value, [double defaultValue = 0.0]) {
   if (value.isNaN || value.isInfinite) return defaultValue;

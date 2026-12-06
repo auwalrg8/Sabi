@@ -44,7 +44,6 @@
   "english": "Gẹẹsi",
   "hausa": "Hausa",
   "yoruba": "Yoruba",
-  "pidgin": "Pidgin",
   
   "amount": "Iye",
   "fees": "Awọn owo",
@@ -170,5 +169,185 @@
   
   "economy": "Eto-ọrọ aje",
   "normal": "Deede",
-  "priority": "Pataki"
+  "priority": "Pataki",
+
+  "onchainBitcoin": "Bitcoin On-chain",
+  "@onchainBitcoin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "bitcoinDeposits": "Awọn Ìdógò Bitcoin",
+  "@bitcoinDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "pendingDeposits": "Awọn Ìdógò Tí Ń Duro",
+  "@pendingDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "unclaimedDeposits": "Awọn Ìdógò Tí A Kò Tíì Gbà",
+  "@unclaimedDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "noPendingDeposits": "Kò Sí Ìdógò Tí Ń Duro",
+  "@noPendingDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "allDepositsClaimedDesc": "A ti gba gbogbo ìdógò on-chain rẹ",
+  "@allDepositsClaimedDesc": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "claimDeposit": "Gba Ìdógò",
+  "@claimDeposit": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "refundDeposit": "Dá Ìdógò Padà",
+  "@refundDeposit": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "depositAmount": "Iye Ìdógò",
+  "@depositAmount": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "claimFee": "Owo Gbígbà",
+  "@claimFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "feeExceeded": "Owo ti pọ̀ jù - o nílò láti gbà á fúnra rẹ",
+  "@feeExceeded": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "utxoNotFound": "A kò rí UTXO",
+  "@utxoNotFound": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "claimFailed": "Gbígbà kuna",
+  "@claimFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "depositClaimedSuccess": "A ti gba ìdógò ní aṣeyọri!",
+  "@depositClaimedSuccess": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "refundBroadcast": "A ti fi iṣowo ìdápadà ranṣẹ!",
+  "@refundBroadcast": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "transactionSpeed": "Ìyára Iṣowo",
+  "@transactionSpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "economySpeed": "Owo Kékeré (~wákàtí 1)",
+  "@economySpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "standardSpeed": "Déédé (~ìṣẹ́jú 30)",
+  "@standardSpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "fastSpeed": "Yára (~ìṣẹ́jú 10)",
+  "@fastSpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "staticBitcoinAddress": "Adirẹsi Bitcoin Tí Kì Í Yí Padà",
+  "@staticBitcoinAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "onchainDepositsInfo": "Awọn Ìdógò Bitcoin On-chain",
+  "@onchainDepositsInfo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "reusableAddress": "Adirẹsi yìí ṣeé lò léraléra",
+  "@reusableAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "depositsRequireConfirmations": "Ìdógò nílò ìjẹrisi kan tàbí jù bẹ́ẹ̀ lọ",
+  "@depositsRequireConfirmations": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "fundsAutoClaimedToBalance": "A máa ń fi owo sínú akọọlẹ rẹ laifọwọyi",
+  "@fundsAutoClaimedToBalance": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "networkFeesApply": "Owo Nẹtiwọọki wà fún gbígbà ìdógò",
+  "@networkFeesApply": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "enterBitcoinAddress": "Tẹ adirẹsi Bitcoin sii",
+  "@enterBitcoinAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "bitcoinPayment": "Isanwo Bitcoin",
+  "@bitcoinPayment": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletOfflineTitle": "A kò lè dé Nẹtiwọọki",
+  "@walletOfflineTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletSyncErrorTitle": "A kò tíì ṣe imudojuiwọn owo",
+  "@walletSyncErrorTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletBalanceMayBeStale": "Owo rẹ lè má jẹ́ ti lọ́wọ́lọ́wọ́. Yóò ṣe imudojuiwọn nígbà tí asopọ bá padà.",
+  "@walletBalanceMayBeStale": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletLastUpdated": "Imudojuiwọn ìkẹyìn {time}",
+  "@walletLastUpdated": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverableFundsTitle": "Owo láti gbà padà",
+  "@recoverableFundsTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverableFundsBody": "Sats {amount} ti kúrò nínú owo àpamọ́wọ́ rẹ, a sì lè gbé e lọ sí adirẹsi Bitcoin tìrẹ.",
+  "@recoverableFundsBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverFundsAction": "Gbà padà",
+  "@recoverFundsAction": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "stableBalanceFailedRetry": "A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí. A ó tún gbìyànjú ní nǹkan bí ìṣẹ́jú {minutes}.",
+  "@stableBalanceFailedRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "stableBalanceFailedNoRetry": "A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí.",
+  "@stableBalanceFailedNoRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  }
 }

@@ -6,11 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/onchain_deposits_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
-import 'package:sabi_wallet/services/notification_service.dart';
 import 'package:sabi_wallet/services/payment_notification_service.dart';
 
 /// Auto-claim manager: listens to incoming unclaimed deposits and attempts
-/// to claim them automatically once they reach [confirmationsThreshold].
+/// to claim them automatically once they reach the standard claim depth
+/// (3 confirmations), if the SDK's quoted fee is within the app's cap.
 final autoClaimManagerProvider = Provider<AutoClaimManager>((ref) {
   final mgr = AutoClaimManager(ref);
   ref.onDispose(mgr.dispose);
@@ -36,10 +36,7 @@ class AutoClaimManager {
   final Set<String> _inProgress = {};
   Box? _claimsBox;
 
-  /// Minimum confirmations required to attempt auto-claim
-  final int confirmationsThreshold;
-
-  AutoClaimManager(this.ref, {this.confirmationsThreshold = 2}) {
+  AutoClaimManager(this.ref) {
     _init();
   }
 
@@ -67,7 +64,13 @@ class AutoClaimManager {
               }
             } catch (_) {}
           }
-          if (d.confirmations < confirmationsThreshold) continue;
+          if (existing is Map && existing['state'] == 'needs_approval') {
+            continue; // fee over the cap: waits for the user's approval
+          }
+          // Standard claim only. Earlier claims (instant/expedited) are
+          // offered on the Pending Deposits screen, where the user sees the
+          // fee. Claiming early here would often return "deferred".
+          if (!d.isMature) continue;
           if (_inProgress.contains(key)) continue;
           _inProgress.add(key);
 
@@ -75,37 +78,35 @@ class AutoClaimManager {
           try {
             final notifier = await ref.read(onchainDepositsProvider.future);
 
-            // Compute dynamic max fee using recommended fees
-            int maxFeeSats = 1000;
+            // Cap: 2% of the deposit (min 200 sats), never above 20,000 sats.
+            int cap = (d.amountSats * 2) ~/ 100;
+            if (cap < 200) cap = 200;
+            if (cap > 20000) cap = 20000;
+
+            // Use the SDK's real fee for the standard claim (SDK 0.26+)
+            // instead of guessing the transaction size.
+            final int maxFeeSats;
             try {
-              final fees = await BreezSparkService.getRecommendedFees();
-              // Prefer halfHourFee, fallback to fastest/hour/economy/minimum
-                final BigInt perVbyte = fees.halfHourFee != BigInt.zero
-                  ? fees.halfHourFee
-                  : (fees.fastestFee != BigInt.zero
-                    ? fees.fastestFee
-                    : (fees.hourFee != BigInt.zero
-                      ? fees.hourFee
-                      : (fees.economyFee != BigInt.zero ? fees.economyFee : fees.minimumFee)));
-
-                final perV = perVbyte.toInt();
-              // Estimate tx vsize more conservatively for small deposits
-              final estimatedVsize = d.amountSats < 10000 ? 200 : 150;
-              final candidate = perV * estimatedVsize;
-
-              // Cap fee to a percentage of deposit (2%) to avoid excessive fees on tiny deposits
-              int pctCap = (d.amountSats * 2) ~/ 100; // 2% of amount
-              if (pctCap < 200) pctCap = 200; // minimum cap
-
-              int finalFee = candidate;
-              if (finalFee > pctCap) finalFee = pctCap;
-              if (finalFee > 20000) finalFee = 20000;
-              if (finalFee < 100) finalFee = 100;
-
-              maxFeeSats = finalFee;
+              final quote = await BreezSparkService.fetchClaimDepositQuote(
+                txid: d.txid,
+                vout: d.vout,
+              );
+              final fee = quote.mature.feeSats.toInt();
+              if (fee > cap) {
+                debugPrint('AutoClaim: fee $fee > cap $cap for $key, needs approval');
+                await _claimsBox?.put(key, {
+                  'state': 'needs_approval',
+                  'requiredFeeSats': fee,
+                  'lastAttemptMs': DateTime.now().millisecondsSinceEpoch,
+                });
+                _inProgress.remove(key);
+                continue;
+              }
+              maxFeeSats = fee;
             } catch (e) {
-              debugPrint('AutoClaim: fee estimation failed, using default: $e');
-              maxFeeSats = 1000;
+              debugPrint('AutoClaim: claim quote failed for $key, retry later: $e');
+              _inProgress.remove(key);
+              continue;
             }
 
             // Attempt claim with retries and exponential backoff (persisting attempts)
@@ -118,11 +119,8 @@ class AutoClaimManager {
               onSuccess: (fee) async {
                 try {
                   await BreezSparkService.recordOnchainClaim(txid: d.txid, vout: d.vout, amountSats: d.amountSats, feeSats: fee);
-                  await NotificationService.addPaymentNotification(
-                    isInbound: true,
-                    amountSats: d.amountSats,
-                    description: 'Auto-claimed on‑chain deposit',
-                  );
+                  // No in-app notification here: the SDK reports the claimed
+                  // deposit as a payment, and the home screen notifies on it.
                   try {
                     await LocalNotificationService.showPaymentNotification(
                       title: 'Auto-claimed deposit',

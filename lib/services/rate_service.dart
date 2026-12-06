@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Supported fiat currencies for conversion
 enum FiatCurrency {
@@ -65,7 +66,7 @@ class RateService {
         return rate;
       }
     } catch (e) {
-      print('Rate fetch failed: $e');
+      LoggerService.error('Rate fetch failed: $e');
     }
 
     return cached ?? _fallbackBtcNgn;
@@ -100,7 +101,7 @@ class RateService {
         return rate;
       }
     } catch (e) {
-      print('BTC/USD rate fetch failed: $e');
+      LoggerService.error('BTC/USD rate fetch failed: $e');
     }
 
     return cached ?? _fallbackBtcUsd;
@@ -138,7 +139,7 @@ class RateService {
         return rate;
       }
     } catch (e) {
-      print('USD rate fetch failed: $e');
+      LoggerService.error('USD rate fetch failed: $e');
     }
 
     return cached ?? _fallbackUsdNgn;

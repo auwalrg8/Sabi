@@ -267,7 +267,7 @@ class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
                                         isSelected
                                             ? const Color(
                                               0xFF1E88E5,
-                                            ).withOpacity(0.15)
+                                            ).withValues(alpha: 0.15)
                                             : const Color(0xFF1A1A2E),
                                     borderRadius: BorderRadius.circular(12.r),
                                     border: Border.all(
@@ -325,10 +325,10 @@ class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
                         width: double.infinity,
                         padding: EdgeInsets.all(12.w),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E88E5).withOpacity(0.1),
+                          color: const Color(0xFF1E88E5).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8.r),
                           border: Border.all(
-                            color: const Color(0xFF1E88E5).withOpacity(0.3),
+                            color: const Color(0xFF1E88E5).withValues(alpha: 0.3),
                           ),
                         ),
                         child: Column(
@@ -490,7 +490,7 @@ class _ProviderGrid extends StatelessWidget {
             decoration: BoxDecoration(
               color:
                   isSelected
-                      ? Color(provider.primaryColor).withOpacity(0.15)
+                      ? Color(provider.primaryColor).withValues(alpha: 0.15)
                       : const Color(0xFF1A1A2E),
               borderRadius: BorderRadius.circular(12.r),
               border: Border.all(
@@ -678,9 +678,9 @@ class _SummaryCard extends StatelessWidget {
         return Container(
           padding: EdgeInsets.all(16.w),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [

@@ -194,7 +194,7 @@ class _FilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color:
               isSelected
-                  ? chipColor.withOpacity(0.15)
+                  ? chipColor.withValues(alpha: 0.15)
                   : const Color(0xFF1A1A2E),
           borderRadius: BorderRadius.circular(20.r),
           border: Border.all(
@@ -329,7 +329,7 @@ class _OrderCard extends ConsumerWidget {
                 width: 44.w,
                 height: 44.h,
                 decoration: BoxDecoration(
-                  color: _serviceColor.withOpacity(0.15),
+                  color: _serviceColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Icon(_serviceIcon, color: _serviceColor, size: 24.sp),
@@ -361,7 +361,7 @@ class _OrderCard extends ConsumerWidget {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                 decoration: BoxDecoration(
-                  color: Color(order.status.color).withOpacity(0.15),
+                  color: Color(order.status.color).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Text(
@@ -460,7 +460,7 @@ class _OrderCard extends ConsumerWidget {
             Container(
               padding: EdgeInsets.all(10.w),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7931A).withOpacity(0.1),
+                color: const Color(0xFFF7931A).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Row(
@@ -491,7 +491,7 @@ class _OrderCard extends ConsumerWidget {
             Container(
               padding: EdgeInsets.all(10.w),
               decoration: BoxDecoration(
-                color: const Color(0xFF00C853).withOpacity(0.1),
+                color: const Color(0xFF00C853).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Row(
@@ -533,7 +533,7 @@ class _OrderCard extends ConsumerWidget {
             Container(
               padding: EdgeInsets.all(10.w),
               decoration: BoxDecoration(
-                color: const Color(0xFFFF4D4F).withOpacity(0.1),
+                color: const Color(0xFFFF4D4F).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Row(
@@ -565,7 +565,7 @@ class _OrderCard extends ConsumerWidget {
               child: ElevatedButton.icon(
                 onPressed: () => _requestRefund(context, ref),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF7931A).withOpacity(0.15),
+                  backgroundColor: const Color(0xFFF7931A).withValues(alpha: 0.15),
                   foregroundColor: const Color(0xFFF7931A),
                   padding: EdgeInsets.symmetric(vertical: 12.h),
                   shape: RoundedRectangleBorder(
@@ -593,10 +593,10 @@ class _OrderCard extends ConsumerWidget {
               child: Container(
                 padding: EdgeInsets.all(12.w),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFA726).withOpacity(0.1),
+                  color: const Color(0xFFFFA726).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8.r),
                   border: Border.all(
-                    color: const Color(0xFFFFA726).withOpacity(0.3),
+                    color: const Color(0xFFFFA726).withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -646,7 +646,7 @@ class _OrderCard extends ConsumerWidget {
             Container(
               padding: EdgeInsets.all(10.w),
               decoration: BoxDecoration(
-                color: const Color(0xFF66BB6A).withOpacity(0.1),
+                color: const Color(0xFF66BB6A).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Row(

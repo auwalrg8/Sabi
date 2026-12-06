@@ -216,14 +216,14 @@ Since there's no server, we cannot resolve disputes. Trade carefully!
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            const Color(0xFFF7931A).withOpacity(0.2),
-            const Color(0xFFF7931A).withOpacity(0.05),
+            const Color(0xFFF7931A).withValues(alpha: 0.2),
+            const Color(0xFFF7931A).withValues(alpha: 0.05),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: const Color(0xFFF7931A).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFFF7931A).withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -268,12 +268,12 @@ Since there's no server, we cannot resolve disputes. Trade carefully!
       decoration: BoxDecoration(
         color:
             isWarning
-                ? const Color(0xFFFF6B6B).withOpacity(0.1)
+                ? const Color(0xFFFF6B6B).withValues(alpha: 0.1)
                 : const Color(0xFF111128),
         borderRadius: BorderRadius.circular(16.r),
         border:
             isWarning
-                ? Border.all(color: const Color(0xFFFF6B6B).withOpacity(0.3))
+                ? Border.all(color: const Color(0xFFFF6B6B).withValues(alpha: 0.3))
                 : null,
       ),
       child: Column(
@@ -284,7 +284,7 @@ Since there's no server, we cannot resolve disputes. Trade carefully!
               Container(
                 padding: EdgeInsets.all(8.w),
                 decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.15),
+                  color: iconColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Icon(icon, color: iconColor, size: 20.sp),
@@ -320,12 +320,12 @@ Since there's no server, we cannot resolve disputes. Trade carefully!
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF6B4EFF).withOpacity(0.2),
-            const Color(0xFF6B4EFF).withOpacity(0.05),
+            const Color(0xFF6B4EFF).withValues(alpha: 0.2),
+            const Color(0xFF6B4EFF).withValues(alpha: 0.05),
           ],
         ),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: const Color(0xFF6B4EFF).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFF6B4EFF).withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -471,7 +471,7 @@ class P2PQuickInfoSheet extends StatelessWidget {
         Container(
           padding: EdgeInsets.all(16.w),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: color, size: 32.sp),

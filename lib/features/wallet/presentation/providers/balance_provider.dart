@@ -23,11 +23,11 @@ final balanceNotifierProvider =
     });
 
 class BalanceNotifier extends StateNotifier<AsyncValue<int>> {
-  Timer? _autoRefreshTimer;
   StreamSubscription? _balanceStreamSubscription;
 
   BalanceNotifier() : super(const AsyncValue.data(0)) {
-    // Start listening to balance stream for real-time updates
+    // BreezSparkService pushes the balance on every SDK event that changes
+    // it (sync, payment settled), with a slow fallback poll. No 3s timer.
     _balanceStreamSubscription = BreezSparkService.balanceStream.listen((
       balance,
     ) {
@@ -35,19 +35,6 @@ class BalanceNotifier extends StateNotifier<AsyncValue<int>> {
         state = AsyncValue.data(balance);
       }
     });
-
-    // Start auto-refresh timer to poll balance when SDK is ready
-    _startAutoRefresh();
-  }
-
-  void _startAutoRefresh() {
-    _autoRefreshTimer?.cancel();
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (BreezSparkService.isInitialized) {
-        _loadBalance();
-      }
-    });
-    // Also try immediately
     _loadBalance();
   }
 
@@ -74,8 +61,12 @@ class BalanceNotifier extends StateNotifier<AsyncValue<int>> {
 
   @override
   void dispose() {
-    _autoRefreshTimer?.cancel();
     _balanceStreamSubscription?.cancel();
     super.dispose();
   }
 }
+
+/// Sync health + recoverable funds reported by the SDK.
+final walletSyncStatusProvider = StreamProvider<WalletSyncStatus>((ref) {
+  return BreezSparkService.syncStatusStream;
+});

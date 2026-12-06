@@ -198,9 +198,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         Container(
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
           decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.1),
+            color: AppColors.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8.r),
-            border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -293,7 +293,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         Container(
           padding: EdgeInsets.all(16.w),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: Colors.white.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(16.r),
             border: Border.all(color: Colors.white12),
           ),
@@ -345,7 +345,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           Container(
             padding: EdgeInsets.all(8.w),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(8.r),
             ),
             child: Icon(icon, color: color, size: 16.sp),
@@ -523,7 +523,7 @@ class _TradeLiveRatesCardState extends ConsumerState<_TradeLiveRatesCard> {
                                decoration: BoxDecoration(
                                  color: const Color(
                                    0xFFF7931A,
-                                 ).withOpacity(0.2),
+                                 ).withValues(alpha: 0.2),
                                  borderRadius: BorderRadius.circular(6.r),
                                ),
                                child: Icon(
@@ -574,7 +574,7 @@ class _TradeLiveRatesCardState extends ConsumerState<_TradeLiveRatesCard> {
                                Container(
                                  padding: EdgeInsets.all(6.w),
                                  decoration: BoxDecoration(
-                                   color: const Color(0xFF00C853).withOpacity(0.2),
+                                   color: const Color(0xFF00C853).withValues(alpha: 0.2),
                                    borderRadius: BorderRadius.circular(6.r),
                                  ),
                                  child: Icon(

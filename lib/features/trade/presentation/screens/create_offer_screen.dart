@@ -248,7 +248,7 @@ class _CreateOfferScreenState extends ConsumerState<CreateOfferScreen> {
         duration: const Duration(milliseconds: 200),
         padding: EdgeInsets.all(16.w),
         decoration: BoxDecoration(
-          color: selected ? color.withOpacity(0.1) : AppColors.surface,
+          color: selected ? color.withValues(alpha: 0.1) : AppColors.surface,
           borderRadius: BorderRadius.circular(16.r),
           border: Border.all(
             color: selected ? color : Colors.white12,
@@ -260,7 +260,7 @@ class _CreateOfferScreenState extends ConsumerState<CreateOfferScreen> {
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.2),
+                color: color.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, color: color, size: 24.sp),
@@ -682,7 +682,7 @@ class _CreateOfferScreenState extends ConsumerState<CreateOfferScreen> {
         margin: EdgeInsets.only(bottom: 8.h),
         padding: EdgeInsets.all(14.w),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary.withOpacity(0.1) : AppColors.surface,
+          color: selected ? AppColors.primary.withValues(alpha: 0.1) : AppColors.surface,
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
             color: selected ? AppColors.primary : Colors.white12,
@@ -889,7 +889,7 @@ class _CreateOfferScreenState extends ConsumerState<CreateOfferScreen> {
               onChanged: (v) {
                 ref.read(createOfferFormProvider.notifier).setIs24Hours(v);
               },
-              activeColor: AppColors.primary,
+              activeThumbColor: AppColors.primary,
             ),
           ),
         ],
@@ -1042,7 +1042,7 @@ class _CreateOfferScreenState extends ConsumerState<CreateOfferScreen> {
         Switch(
           value: value,
           onChanged: onChanged,
-          activeColor: AppColors.primary,
+          activeThumbColor: AppColors.primary,
         ),
       ],
     );
@@ -1121,7 +1121,7 @@ class _CreateOfferScreenState extends ConsumerState<CreateOfferScreen> {
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
         color: AppColors.background,
-        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.05))),
+        border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
       ),
       child: SafeArea(
         top: false,

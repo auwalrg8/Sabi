@@ -118,9 +118,6 @@ class AppLocalizationsYo extends AppLocalizations {
   String get yoruba => 'Yoruba';
 
   @override
-  String get pidgin => 'Pidgin';
-
-  @override
   String get amount => 'Iye';
 
   @override
@@ -403,86 +400,120 @@ class AppLocalizationsYo extends AppLocalizations {
   String get priority => 'Pataki';
 
   @override
-  String get onchainBitcoin => 'On-chain Bitcoin';
+  String get onchainBitcoin => 'Bitcoin On-chain';
 
   @override
-  String get bitcoinDeposits => 'Bitcoin Deposits';
+  String get bitcoinDeposits => 'Awọn Ìdógò Bitcoin';
 
   @override
-  String get pendingDeposits => 'Pending Deposits';
+  String get pendingDeposits => 'Awọn Ìdógò Tí Ń Duro';
 
   @override
-  String get unclaimedDeposits => 'Unclaimed Deposits';
+  String get unclaimedDeposits => 'Awọn Ìdógò Tí A Kò Tíì Gbà';
 
   @override
-  String get noPendingDeposits => 'No Pending Deposits';
+  String get noPendingDeposits => 'Kò Sí Ìdógò Tí Ń Duro';
 
   @override
-  String get allDepositsClaimedDesc =>
-      'All your on-chain deposits have been claimed';
+  String get allDepositsClaimedDesc => 'A ti gba gbogbo ìdógò on-chain rẹ';
 
   @override
-  String get claimDeposit => 'Claim Deposit';
+  String get claimDeposit => 'Gba Ìdógò';
 
   @override
-  String get refundDeposit => 'Refund Deposit';
+  String get refundDeposit => 'Dá Ìdógò Padà';
 
   @override
-  String get depositAmount => 'Deposit Amount';
+  String get depositAmount => 'Iye Ìdógò';
 
   @override
-  String get claimFee => 'Claim Fee';
+  String get claimFee => 'Owo Gbígbà';
 
   @override
-  String get feeExceeded => 'Fee too high - manual claim needed';
+  String get feeExceeded => 'Owo ti pọ̀ jù - o nílò láti gbà á fúnra rẹ';
 
   @override
-  String get utxoNotFound => 'UTXO not found';
+  String get utxoNotFound => 'A kò rí UTXO';
 
   @override
-  String get claimFailed => 'Claim failed';
+  String get claimFailed => 'Gbígbà kuna';
 
   @override
-  String get depositClaimedSuccess => 'Deposit claimed successfully!';
+  String get depositClaimedSuccess => 'A ti gba ìdógò ní aṣeyọri!';
 
   @override
-  String get refundBroadcast => 'Refund transaction broadcast!';
+  String get refundBroadcast => 'A ti fi iṣowo ìdápadà ranṣẹ!';
 
   @override
-  String get transactionSpeed => 'Transaction Speed';
+  String get transactionSpeed => 'Ìyára Iṣowo';
 
   @override
-  String get economySpeed => 'Economy (~1 hour)';
+  String get economySpeed => 'Owo Kékeré (~wákàtí 1)';
 
   @override
-  String get standardSpeed => 'Standard (~30 min)';
+  String get standardSpeed => 'Déédé (~ìṣẹ́jú 30)';
 
   @override
-  String get fastSpeed => 'Fast (~10 min)';
+  String get fastSpeed => 'Yára (~ìṣẹ́jú 10)';
 
   @override
-  String get staticBitcoinAddress => 'Static Bitcoin Address';
+  String get staticBitcoinAddress => 'Adirẹsi Bitcoin Tí Kì Í Yí Padà';
 
   @override
-  String get onchainDepositsInfo => 'On-chain Bitcoin Deposits';
+  String get onchainDepositsInfo => 'Awọn Ìdógò Bitcoin On-chain';
 
   @override
-  String get reusableAddress => 'This is a reusable static address';
+  String get reusableAddress => 'Adirẹsi yìí ṣeé lò léraléra';
 
   @override
   String get depositsRequireConfirmations =>
-      'Deposits require 1+ confirmations';
+      'Ìdógò nílò ìjẹrisi kan tàbí jù bẹ́ẹ̀ lọ';
 
   @override
   String get fundsAutoClaimedToBalance =>
-      'Funds are auto-claimed to your balance';
+      'A máa ń fi owo sínú akọọlẹ rẹ laifọwọyi';
 
   @override
-  String get networkFeesApply => 'Network fees apply for claiming deposits';
+  String get networkFeesApply => 'Owo Nẹtiwọọki wà fún gbígbà ìdógò';
 
   @override
-  String get enterBitcoinAddress => 'Enter Bitcoin address';
+  String get enterBitcoinAddress => 'Tẹ adirẹsi Bitcoin sii';
 
   @override
-  String get bitcoinPayment => 'Bitcoin Payment';
+  String get bitcoinPayment => 'Isanwo Bitcoin';
+
+  @override
+  String get walletOfflineTitle => 'A kò lè dé Nẹtiwọọki';
+
+  @override
+  String get walletSyncErrorTitle => 'A kò tíì ṣe imudojuiwọn owo';
+
+  @override
+  String get walletBalanceMayBeStale =>
+      'Owo rẹ lè má jẹ́ ti lọ́wọ́lọ́wọ́. Yóò ṣe imudojuiwọn nígbà tí asopọ bá padà.';
+
+  @override
+  String walletLastUpdated(String time) {
+    return 'Imudojuiwọn ìkẹyìn $time';
+  }
+
+  @override
+  String get recoverableFundsTitle => 'Owo láti gbà padà';
+
+  @override
+  String recoverableFundsBody(String amount) {
+    return 'Sats $amount ti kúrò nínú owo àpamọ́wọ́ rẹ, a sì lè gbé e lọ sí adirẹsi Bitcoin tìrẹ.';
+  }
+
+  @override
+  String get recoverFundsAction => 'Gbà padà';
+
+  @override
+  String stableBalanceFailedRetry(int minutes) {
+    return 'A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí. A ó tún gbìyànjú ní nǹkan bí ìṣẹ́jú $minutes.';
+  }
+
+  @override
+  String get stableBalanceFailedNoRetry =>
+      'A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí.';
 }

@@ -236,8 +236,8 @@ class _PhoneInputWithContactsState extends State<PhoneInputWithContacts> {
                                 ),
                                 decoration: BoxDecoration(
                                   color:
-                                      widget.networkColor?.withOpacity(0.2) ??
-                                      Colors.grey.withOpacity(0.2),
+                                      widget.networkColor?.withValues(alpha: 0.2) ??
+                                      Colors.grey.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(8.r),
                                 ),
                                 child: Text(
@@ -359,7 +359,7 @@ class _RecentContactChip extends StatelessWidget {
               width: 44.w,
               height: 44.h,
               decoration: BoxDecoration(
-                color: accentColor.withOpacity(0.15),
+                color: accentColor.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: Center(
@@ -592,7 +592,7 @@ class _ContactListItem extends StatelessWidget {
               width: 40.w,
               height: 40.h,
               decoration: BoxDecoration(
-                color: accentColor.withOpacity(0.15),
+                color: accentColor.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: Center(

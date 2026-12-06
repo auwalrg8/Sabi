@@ -69,8 +69,6 @@ class _SetupTooltipOverlayState extends State<SetupTooltipOverlay>
         return '🔑 Set up Nostr keys';
       case 'pin':
         return '🔒 Create a PIN code';
-      case 'socialRecovery':
-        return '👥 Set up Social Recovery';
       default:
         return item;
     }
@@ -278,8 +276,6 @@ class _SetupTooltipOverlayState extends State<SetupTooltipOverlay>
         return const Color(0xFF7A3DFE); // Purple
       case 'pin':
         return const Color(0xFF00F2B5); // Green
-      case 'socialRecovery':
-        return const Color(0xFF8B5CF6); // Violet
       default:
         return Colors.white;
     }

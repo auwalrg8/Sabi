@@ -24,8 +24,6 @@ class _CashScreenState extends ConsumerState<CashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _refreshController;
   double? _liveBtcRate;
-  double? _liveUsdtRate;
-  bool _isLoadingRates = true;
   String _amountString = '';
   final formatter = NumberFormat.decimalPattern();
   FiatCurrency _selectedCurrency = FiatCurrency.ngn;
@@ -49,28 +47,17 @@ class _CashScreenState extends ConsumerState<CashScreen>
   }
 
   Future<void> _loadLiveRates() async {
-    if (mounted) setState(() => _isLoadingRates = true);
     try {
       _selectedCurrency = ref.read(selectedFiatCurrencyProvider);
       final btc = await RateService.getBtcToFiatRate(_selectedCurrency);
-      final usdt = await RateService.getUsdToNgnRate();
+      // Result no longer displayed (the rate card was removed), but keep the
+      // call so rate fetching and error behaviour stay unchanged.
+      await RateService.getUsdToNgnRate();
       if (!mounted) return;
-      setState(() {
-        _liveBtcRate = btc;
-        _liveUsdtRate = usdt;
-        _isLoadingRates = false;
-      });
+      setState(() => _liveBtcRate = btc);
     } catch (_) {
-      if (mounted) setState(() => _isLoadingRates = false);
+      // Rates stay null; the UI falls back to defaults.
     }
-  }
-
-  Future<void> _refreshPrice() async {
-    HapticFeedback.lightImpact();
-    _refreshController.forward(from: 0);
-    await _loadLiveRates();
-    await Future.delayed(const Duration(milliseconds: 400));
-    _refreshController.reverse();
   }
 
   void _onDigit(String digit) {
@@ -216,141 +203,6 @@ class _CashScreenState extends ConsumerState<CashScreen>
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRateCard(CashState cashState) {
-    return Skeletonizer(
-      enabled: _isLoadingRates,
-      enableSwitchAnimation: true,
-      containersColor: AppColors.surface,
-      effect: PulseEffect(
-        duration: const Duration(milliseconds: 1000),
-        from: AppColors.background,
-        to: AppColors.borderColor.withValues(alpha: 0.3),
-      ),
-      child: Container(
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.2),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              blurRadius: 20,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Rate icon with glow
-            Container(
-              width: 44.w,
-              height: 44.w,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.accentGreen.withValues(alpha: 0.2),
-                    AppColors.accentGreen.withValues(alpha: 0.05),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(
-                Icons.trending_up_rounded,
-                color: AppColors.accentGreen,
-                size: 22.sp,
-              ),
-            ),
-            SizedBox(width: 14.w),
-            // Rate info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Live Rate',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      SizedBox(width: 6.w),
-                      Container(
-                        width: 6.w,
-                        height: 6.w,
-                        decoration: BoxDecoration(
-                          color: AppColors.accentGreen,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.accentGreen.withValues(
-                                alpha: 0.5,
-                              ),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    _liveBtcRate != null
-                        ? '1 BTC = ${_selectedCurrency.symbol}${formatter.format(_liveBtcRate!.toInt())}'
-                        : '1 BTC = ${_selectedCurrency.symbol}${formatter.format(cashState.btcPrice.toInt())}',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    _liveUsdtRate != null
-                        ? '1 USDT = ₦${formatter.format(_liveUsdtRate!.toInt())}'
-                        : '1 USDT = ₦${formatter.format(cashState.buyRate.toInt())}',
-                    style: TextStyle(
-                      color: AppColors.textTertiary,
-                      fontSize: 12.sp,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Refresh button with animation
-            GestureDetector(
-              onTap: _refreshPrice,
-              child: Container(
-                width: 40.w,
-                height: 40.w,
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: RotationTransition(
-                  turns: _refreshController,
-                  child: Icon(
-                    Icons.refresh_rounded,
-                    color: AppColors.textSecondary,
-                    size: 20.sp,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -1,12 +1,12 @@
 name: 🎨 Design / UI Polish
-description: Make am finer than Moniepoint
+description: Improve the look and feel of the app
 title: "[DESIGN] "
 labels: ["design", "good first issue"]
 body:
   - type: textarea
     attributes:
-      label: Wetin you wan change?
-      placeholder: e.g. Make the orange button bigger, or add confetti when receive money
+      label: What would you like to change?
+      placeholder: e.g. Make the orange button bigger, or add confetti when money is received
     validations:
       required: true
   - type: dropdown

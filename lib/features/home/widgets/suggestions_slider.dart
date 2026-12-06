@@ -55,8 +55,6 @@ class SuggestionsSlider extends StatelessWidget {
         return const Color(0xFF7A3DFE);
       case SuggestionType.pin:
         return const Color(0xFF00F2B5);
-      case SuggestionType.socialRecovery:
-        return const Color(0xFF8B5CF6);
     }
   }
 }
@@ -85,18 +83,10 @@ class _SuggestionCard extends StatelessWidget {
       case SuggestionType.backup:
         bgColor = const Color.fromARGB(29, 249, 75, 75);
         title = 'Wallet Not Backed Up';
-        subtitle = 'Set up a backup to project your funds';
+        subtitle = 'Set up a backup to protect your funds';
         actionText = 'Set up';
         actionColor = Colors.white.withValues(alpha: 0.7);
         icon = Icons.shield_outlined;
-        break;
-      case SuggestionType.socialRecovery:
-        bgColor = const Color.fromARGB(29, 139, 92, 246);
-        title = 'Add Social Recovery';
-        subtitle = 'Let trusted friends help recover your wallet';
-        actionText = 'Set up';
-        actionColor = Colors.white.withValues(alpha: 0.7);
-        icon = Icons.group_outlined;
         break;
       case SuggestionType.nostr:
         bgColor = const Color.fromARGB(29, 122, 61, 254);
@@ -120,9 +110,6 @@ class _SuggestionCard extends StatelessWidget {
     switch (type) {
       case SuggestionType.backup:
         borderColor = const Color.fromARGB(255, 249, 75, 75);
-        break;
-      case SuggestionType.socialRecovery:
-        borderColor = const Color.fromARGB(255, 139, 92, 246);
         break;
       case SuggestionType.nostr:
         borderColor = const Color.fromARGB(255, 122, 61, 254);

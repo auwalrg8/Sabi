@@ -167,7 +167,7 @@ class WhatIsNostrModal extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: const Color(0xFF1A1A2E),
                       borderRadius: BorderRadius.circular(12.r),
-                      border: Border.all(color: Colors.purple.withOpacity(0.3)),
+                      border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,7 +275,7 @@ class WhatIsNostrModal extends StatelessWidget {
             width: 44.w,
             height: 44.w,
             decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.15),
+              color: iconColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10.r),
             ),
             child: Icon(icon, color: iconColor, size: 22.sp),
@@ -317,7 +317,7 @@ class WhatIsNostrModal extends StatelessWidget {
         Container(
           padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
           decoration: BoxDecoration(
-            color: Colors.purple.withOpacity(0.2),
+            color: Colors.purple.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(4.r),
           ),
           child: Text(
