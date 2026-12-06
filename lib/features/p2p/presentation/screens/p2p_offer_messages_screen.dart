@@ -201,11 +201,11 @@ class _ConversationTile extends StatelessWidget {
         color:
             conversation.unreadCount > 0
                 ? const Color(0xFF111128)
-                : const Color(0xFF111128).withOpacity(0.5),
+                : const Color(0xFF111128).withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12.r),
         border:
             conversation.unreadCount > 0
-                ? Border.all(color: Colors.orange.withOpacity(0.3))
+                ? Border.all(color: Colors.orange.withValues(alpha: 0.3))
                 : null,
       ),
       child: Material(
@@ -492,7 +492,7 @@ class _OfferChatScreenState extends State<_OfferChatScreen> {
           // Offer Context Banner
           Container(
             padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-            color: Colors.orange.withOpacity(0.1),
+            color: Colors.orange.withValues(alpha: 0.1),
             child: Row(
               children: [
                 Icon(Icons.local_offer, color: Colors.orange, size: 16),
@@ -639,7 +639,7 @@ class _MessageBubble extends StatelessWidget {
                   style: TextStyle(
                     color:
                         message.isFromMe
-                            ? Colors.white.withOpacity(0.7)
+                            ? Colors.white.withValues(alpha: 0.7)
                             : Colors.grey[500],
                     fontSize: 10.sp,
                   ),

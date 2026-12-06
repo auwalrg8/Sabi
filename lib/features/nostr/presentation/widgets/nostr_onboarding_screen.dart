@@ -170,9 +170,9 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen>
                   Container(
                     padding: EdgeInsets.all(12.w),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
+                      color: Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8.r),
-                      border: Border.all(color: Colors.red.withOpacity(0.3)),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
@@ -265,8 +265,8 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen>
         border: Border.all(
           color:
               isSecret
-                  ? Colors.red.withOpacity(0.3)
-                  : Colors.grey.withOpacity(0.3),
+                  ? Colors.red.withValues(alpha: 0.3)
+                  : Colors.grey.withValues(alpha: 0.3),
         ),
       ),
       child: Row(
@@ -351,7 +351,7 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen>
                     borderRadius: BorderRadius.circular(24.r),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF9945FF).withOpacity(0.3),
+                        color: const Color(0xFF9945FF).withValues(alpha: 0.3),
                         blurRadius: 30,
                         spreadRadius: 5,
                       ),
@@ -394,9 +394,9 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen>
                   Container(
                     padding: EdgeInsets.all(12.w),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
+                      color: Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8.r),
-                      border: Border.all(color: Colors.red.withOpacity(0.3)),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
@@ -713,7 +713,7 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen>
           width: 36.w,
           height: 36.w,
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8.r),
           ),
           child: Icon(icon, color: color, size: 18.sp),

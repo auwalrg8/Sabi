@@ -277,11 +277,11 @@ class _P2PSellerOfferDetailScreenState
           end: Alignment.bottomRight,
           colors: [
             const Color(0xFF1A1A2E),
-            const Color(0xFF1A1A2E).withOpacity(0.8),
+            const Color(0xFF1A1A2E).withValues(alpha: 0.8),
           ],
         ),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: Colors.orange.withOpacity(0.3)),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,9 +292,9 @@ class _P2PSellerOfferDetailScreenState
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.2),
+                  color: Colors.green.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20.r),
-                  border: Border.all(color: Colors.green.withOpacity(0.5)),
+                  border: Border.all(color: Colors.green.withValues(alpha: 0.5)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -564,7 +564,7 @@ class _StatCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF111128),
         borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: color.withOpacity(0.2), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -572,7 +572,7 @@ class _StatCard extends StatelessWidget {
           Container(
             padding: EdgeInsets.all(8.r),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 18.sp),
@@ -632,7 +632,7 @@ class _OfferDetailsTab extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: const Color(0xFF111128),
                       borderRadius: BorderRadius.circular(20.r),
-                      border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                      border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -821,9 +821,9 @@ class _MessagesTab extends StatelessWidget {
           margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
           padding: EdgeInsets.all(12.w),
           decoration: BoxDecoration(
-            color: Colors.orange.withOpacity(0.1),
+            color: Colors.orange.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: Colors.orange.withOpacity(0.3)),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -907,13 +907,13 @@ class _MessagePreviewTile extends StatelessWidget {
         decoration: BoxDecoration(
           color:
               notification.isRead
-                  ? const Color(0xFF111128).withOpacity(0.5)
+                  ? const Color(0xFF111128).withValues(alpha: 0.5)
                   : const Color(0xFF111128),
           borderRadius: BorderRadius.circular(12.r),
           border:
               notification.isRead
                   ? null
-                  : Border.all(color: Colors.orange.withOpacity(0.3)),
+                  : Border.all(color: Colors.orange.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -1011,7 +1011,7 @@ class _MessagePreviewTile extends StatelessWidget {
             SizedBox(width: 8.w),
             Icon(
               Icons.reply,
-              color: Colors.orange.withOpacity(0.6),
+              color: Colors.orange.withValues(alpha: 0.6),
               size: 20.sp,
             ),
           ],
@@ -1114,9 +1114,9 @@ class _ActiveTradesTabState extends ConsumerState<_ActiveTradesTab> {
             margin: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
             decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.15),
+              color: Colors.orange.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8.r),
-              border: Border.all(color: Colors.orange.withOpacity(0.3)),
+              border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
@@ -1182,10 +1182,10 @@ class _CompletedTradeCard extends StatelessWidget {
       margin: EdgeInsets.only(bottom: 12.h),
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
-        color: const Color(0xFF111128).withOpacity(0.6),
+        color: const Color(0xFF111128).withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(12.r),
         border: Border.all(
-          color: _getStatusColor(trade.status).withOpacity(0.2),
+          color: _getStatusColor(trade.status).withValues(alpha: 0.2),
         ),
       ),
       child: Row(
@@ -1194,7 +1194,7 @@ class _CompletedTradeCard extends StatelessWidget {
           Container(
             padding: EdgeInsets.all(8.r),
             decoration: BoxDecoration(
-              color: _getStatusColor(trade.status).withOpacity(0.15),
+              color: _getStatusColor(trade.status).withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(

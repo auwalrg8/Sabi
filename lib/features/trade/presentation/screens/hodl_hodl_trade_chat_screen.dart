@@ -214,19 +214,19 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            statusColor.withOpacity(0.2),
-            statusColor.withOpacity(0.05),
+            statusColor.withValues(alpha: 0.2),
+            statusColor.withValues(alpha: 0.05),
           ],
         ),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: statusColor.withOpacity(0.3)),
+        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Container(
             padding: EdgeInsets.all(12.w),
             decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.2),
+              color: statusColor.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12.r),
             ),
             child: Icon(statusIcon, color: statusColor, size: 24.sp),
@@ -310,8 +310,8 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
                 padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
                 decoration: BoxDecoration(
                   color: escrow.address != null
-                      ? AppColors.accentGreen.withOpacity(0.2)
-                      : AppColors.accentYellow.withOpacity(0.2),
+                      ? AppColors.accentGreen.withValues(alpha: 0.2)
+                      : AppColors.accentYellow.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6.r),
                 ),
                 child: Text(
@@ -330,7 +330,7 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
+                color: Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Row(
@@ -439,7 +439,7 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
+                color: Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Text(
@@ -465,10 +465,10 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
       margin: EdgeInsets.symmetric(horizontal: 16.w),
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
       decoration: BoxDecoration(
-        color: minutes < 10 ? AppColors.accentRed.withOpacity(0.1) : AppColors.surface,
+        color: minutes < 10 ? AppColors.accentRed.withValues(alpha: 0.1) : AppColors.surface,
         borderRadius: BorderRadius.circular(12.r),
         border: Border.all(
-          color: minutes < 10 ? AppColors.accentRed.withOpacity(0.3) : Colors.transparent,
+          color: minutes < 10 ? AppColors.accentRed.withValues(alpha: 0.3) : Colors.transparent,
         ),
       ),
       child: Row(
@@ -522,7 +522,7 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
                   width: 32.w,
                   height: 32.h,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.2),
+                    color: AppColors.primary.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8.r),
                   ),
                   child: Center(
@@ -543,9 +543,9 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
                   padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
                   decoration: BoxDecoration(
                     color: message.fromAdmin
-                        ? AppColors.accentYellow.withOpacity(0.1)
+                        ? AppColors.accentYellow.withValues(alpha: 0.1)
                         : isMe
-                            ? AppColors.primary.withOpacity(0.2)
+                            ? AppColors.primary.withValues(alpha: 0.2)
                             : AppColors.surface,
                     borderRadius: BorderRadius.circular(16.r),
                   ),
@@ -623,9 +623,9 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
               decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
+                color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8.r),
-                border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -651,7 +651,7 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
-          top: BorderSide(color: Colors.white.withOpacity(0.05)),
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),
       ),
       child: SizedBox(
@@ -684,7 +684,7 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
-          top: BorderSide(color: Colors.white.withOpacity(0.05)),
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),
       ),
       child: SafeArea(
@@ -739,7 +739,7 @@ class _HodlHodlTradeChatScreenState extends ConsumerState<HodlHodlTradeChatScree
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.accentRed.withOpacity(0.5)),
+                    side: BorderSide(color: AppColors.accentRed.withValues(alpha: 0.5)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12.r),
                     ),

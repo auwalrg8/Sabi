@@ -194,7 +194,7 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
       decoration: BoxDecoration(
         color: const Color(0xFF1A1A2E),
         borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: Colors.red.withOpacity(0.3)),
+        border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -226,8 +226,8 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
           border: Border.all(
             color:
                 isBuy
-                    ? Colors.green.withOpacity(0.3)
-                    : Colors.orange.withOpacity(0.3),
+                    ? Colors.green.withValues(alpha: 0.3)
+                    : Colors.orange.withValues(alpha: 0.3),
           ),
         ),
         child: Row(
@@ -236,7 +236,7 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
             Container(
               padding: EdgeInsets.all(6.r),
               decoration: BoxDecoration(
-                color: (isBuy ? Colors.green : Colors.orange).withOpacity(0.15),
+                color: (isBuy ? Colors.green : Colors.orange).withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6.r),
               ),
               child: Icon(
@@ -292,14 +292,14 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
             end: Alignment.bottomRight,
             colors: [
               const Color(0xFF1A1A2E),
-              const Color(0xFF1A1A2E).withOpacity(0.9),
+              const Color(0xFF1A1A2E).withValues(alpha: 0.9),
             ],
           ),
           borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: typeColor.withOpacity(0.4), width: 1),
+          border: Border.all(color: typeColor.withValues(alpha: 0.4), width: 1),
           boxShadow: [
             BoxShadow(
-              color: typeColor.withOpacity(0.1),
+              color: typeColor.withValues(alpha: 0.1),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -312,7 +312,7 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
             Container(
               padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
               decoration: BoxDecoration(
-                color: typeColor.withOpacity(0.1),
+                color: typeColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(14.r),
                   topRight: Radius.circular(14.r),
@@ -323,7 +323,7 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
                   Container(
                     padding: EdgeInsets.all(6.r),
                     decoration: BoxDecoration(
-                      color: typeColor.withOpacity(0.2),
+                      color: typeColor.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -348,7 +348,7 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
                       vertical: 4.h,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6.r),
                     ),
                     child: Text(
@@ -536,7 +536,7 @@ class _P2POfferPreviewWidgetState extends State<P2POfferPreviewWidget> {
                       padding: EdgeInsets.symmetric(vertical: 10.h),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [typeColor, typeColor.withOpacity(0.8)],
+                          colors: [typeColor, typeColor.withValues(alpha: 0.8)],
                         ),
                         borderRadius: BorderRadius.circular(8.r),
                       ),

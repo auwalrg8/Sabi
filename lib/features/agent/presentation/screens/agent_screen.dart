@@ -319,7 +319,7 @@ class _AgentScreenState extends State<AgentScreen> {
                           vertical: 6.h,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF7931A).withOpacity(0.1),
+                          color: const Color(0xFFF7931A).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8.r),
                         ),
                         child: Text(
@@ -345,12 +345,12 @@ class _AgentScreenState extends State<AgentScreen> {
                         decoration: BoxDecoration(
                           color:
                               _isCreatingInvoice
-                                  ? const Color(0xFFF7931A).withOpacity(0.5)
+                                  ? const Color(0xFFF7931A).withValues(alpha: 0.5)
                                   : const Color(0xFFF7931A),
                           borderRadius: BorderRadius.circular(16.r),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFF7931A).withOpacity(0.3),
+                              color: const Color(0xFFF7931A).withValues(alpha: 0.3),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),
@@ -462,7 +462,7 @@ class _AgentScreenState extends State<AgentScreen> {
                           vertical: 8.h,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF7931A).withOpacity(0.15),
+                          color: const Color(0xFFF7931A).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12.r),
                         ),
                         child: Column(
@@ -693,7 +693,7 @@ class _AgentScreenState extends State<AgentScreen> {
                                 BoxShadow(
                                   color: const Color(
                                     0xFFF7931A,
-                                  ).withOpacity(0.5),
+                                  ).withValues(alpha: 0.5),
                                   blurRadius: 8,
                                   spreadRadius: 2,
                                 ),

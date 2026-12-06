@@ -128,9 +128,9 @@ class _TradeTimerWidgetState extends State<TradeTimerWidget>
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
             decoration: BoxDecoration(
-              color: _timerColor.withOpacity(0.15),
+              color: _timerColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(20.r),
-              border: Border.all(color: _timerColor.withOpacity(0.5)),
+              border: Border.all(color: _timerColor.withValues(alpha: 0.5)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

@@ -66,7 +66,7 @@ class _NetworkButton extends StatelessWidget {
         decoration: BoxDecoration(
           color:
               isSelected
-                  ? Color(network.primaryColor).withOpacity(0.2)
+                  ? Color(network.primaryColor).withValues(alpha: 0.2)
                   : const Color(0xFF1A1A2E),
           borderRadius: BorderRadius.circular(16.r),
           border: Border.all(

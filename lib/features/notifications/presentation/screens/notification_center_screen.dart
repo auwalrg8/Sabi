@@ -201,7 +201,7 @@ class _NotificationCenterScreenState
             Container(
               padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
               decoration: BoxDecoration(
-                color: _getAccentColor(notification.type).withOpacity(0.15),
+                color: _getAccentColor(notification.type).withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Text(
@@ -260,7 +260,7 @@ class _NotificationCenterScreenState
   }
 
   Color _getIconBackgroundColor(String type) {
-    return _getAccentColor(type).withOpacity(0.15);
+    return _getAccentColor(type).withValues(alpha: 0.15);
   }
 
   Color _getIconColor(String type) {

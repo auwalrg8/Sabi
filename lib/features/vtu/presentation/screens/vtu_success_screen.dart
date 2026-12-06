@@ -113,7 +113,7 @@ class _VtuSuccessScreenState extends State<VtuSuccessScreen>
                               width: 120.w,
                               height: 120.h,
                               decoration: BoxDecoration(
-                                color: _accentColor.withOpacity(0.15),
+                                color: _accentColor.withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: _accentColor,
@@ -180,7 +180,7 @@ class _VtuSuccessScreenState extends State<VtuSuccessScreen>
                                 width: 44.w,
                                 height: 44.h,
                                 decoration: BoxDecoration(
-                                  color: _accentColor.withOpacity(0.15),
+                                  color: _accentColor.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(12.r),
                                 ),
                                 child: Icon(
@@ -220,7 +220,7 @@ class _VtuSuccessScreenState extends State<VtuSuccessScreen>
                                 decoration: BoxDecoration(
                                   color: Color(
                                     widget.order.status.color,
-                                  ).withOpacity(0.15),
+                                  ).withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(8.r),
                                 ),
                                 child: Text(
@@ -270,10 +270,10 @@ class _VtuSuccessScreenState extends State<VtuSuccessScreen>
                     Container(
                       padding: EdgeInsets.all(12.w),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.1),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8.r),
                         border: Border.all(
-                          color: const Color(0xFF10B981).withOpacity(0.3),
+                          color: const Color(0xFF10B981).withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(

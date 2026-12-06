@@ -141,9 +141,9 @@ class _P2PEditOfferScreenState extends ConsumerState<P2PEditOfferScreen> {
               Container(
                 padding: EdgeInsets.all(12.w),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
+                  color: Colors.blue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                  border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -180,7 +180,7 @@ class _P2PEditOfferScreenState extends ConsumerState<P2PEditOfferScreen> {
                         color: (widget.offer.type == OfferType.sell
                                 ? Colors.orange
                                 : Colors.green)
-                            .withOpacity(0.2),
+                            .withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Icon(
@@ -380,7 +380,7 @@ class _P2PEditOfferScreenState extends ConsumerState<P2PEditOfferScreen> {
               activeTrackColor: Colors.orange,
               inactiveTrackColor: Colors.grey[800],
               thumbColor: Colors.orange,
-              overlayColor: Colors.orange.withOpacity(0.2),
+              overlayColor: Colors.orange.withValues(alpha: 0.2),
             ),
             child: Slider(
               value: _marginPercent,
@@ -491,7 +491,7 @@ class _P2PEditOfferScreenState extends ConsumerState<P2PEditOfferScreen> {
                 decoration: BoxDecoration(
                   color:
                       isSelected
-                          ? Colors.orange.withOpacity(0.2)
+                          ? Colors.orange.withValues(alpha: 0.2)
                           : const Color(0xFF111128),
                   borderRadius: BorderRadius.circular(20.r),
                   border: Border.all(

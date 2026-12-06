@@ -73,7 +73,7 @@ class RefundDialog extends StatelessWidget {
             Container(
               padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
               decoration: BoxDecoration(
-                color: Color(order.refundStatus.color).withOpacity(0.15),
+                color: Color(order.refundStatus.color).withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20.r),
               ),
               child: Row(
@@ -221,7 +221,7 @@ class RefundDialog extends StatelessWidget {
               Container(
                 padding: EdgeInsets.all(12.w),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7931A).withOpacity(0.1),
+                  color: const Color(0xFFF7931A).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Row(

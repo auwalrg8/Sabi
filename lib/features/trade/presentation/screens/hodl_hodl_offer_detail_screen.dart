@@ -182,7 +182,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
             width: 56.w,
             height: 56.h,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.2),
+              color: AppColors.primary.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(16.r),
             ),
             child: Center(
@@ -254,7 +254,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
                               : trader.onlineStatus == 'recently_online'
                                   ? AppColors.accentYellow
                                   : Colors.grey)
-                          .withOpacity(0.5),
+                          .withValues(alpha: 0.5),
                       blurRadius: 6,
                       spreadRadius: 2,
                     ),
@@ -303,14 +303,14 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppColors.primary.withOpacity(0.15),
+            AppColors.primary.withValues(alpha: 0.15),
             AppColors.surface,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,7 +581,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
         margin: EdgeInsets.only(bottom: 8.h),
         padding: EdgeInsets.all(12.w),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white.withOpacity(0.03),
+          color: isSelected ? AppColors.primary.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
             color: isSelected ? AppColors.primary : Colors.white12,
@@ -640,7 +640,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
         margin: EdgeInsets.only(bottom: 8.h),
         padding: EdgeInsets.all(12.w),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white.withOpacity(0.03),
+          color: isSelected ? AppColors.primary.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
             color: isSelected ? AppColors.primary : Colors.white12,
@@ -761,7 +761,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
                 fontSize: 18.sp,
               ),
               filled: true,
-              fillColor: Colors.white.withOpacity(0.05),
+              fillColor: Colors.white.withValues(alpha: 0.05),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12.r),
                 borderSide: BorderSide.none,
@@ -793,7 +793,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
+          color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(8.r),
           border: Border.all(color: Colors.white12),
         ),
@@ -840,7 +840,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
                 fontSize: 14.sp,
               ),
               filled: true,
-              fillColor: Colors.white.withOpacity(0.05),
+              fillColor: Colors.white.withValues(alpha: 0.05),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12.r),
                 borderSide: BorderSide.none,
@@ -860,9 +860,9 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppColors.accentGreen.withOpacity(0.1),
+        color: AppColors.accentGreen.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppColors.accentGreen.withOpacity(0.3)),
+        border: Border.all(color: AppColors.accentGreen.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -902,7 +902,7 @@ class _HodlHodlOfferDetailScreenState extends ConsumerState<HodlHodlOfferDetailS
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
-          top: BorderSide(color: Colors.white.withOpacity(0.05)),
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),
       ),
       child: SafeArea(

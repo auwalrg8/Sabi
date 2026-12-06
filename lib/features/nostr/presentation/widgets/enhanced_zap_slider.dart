@@ -333,7 +333,7 @@ class _EnhancedZapSliderState extends ConsumerState<EnhancedZapSlider>
         color: const Color(0xFF111128),
         borderRadius: BorderRadius.circular(16.r),
         border: Border.all(
-          color: const Color(0xFFF7931A).withOpacity(0.3),
+          color: const Color(0xFFF7931A).withValues(alpha: 0.3),
           width: 1,
         ),
       ),
@@ -403,7 +403,7 @@ class _EnhancedZapSliderState extends ConsumerState<EnhancedZapSlider>
                                       : isDefault
                                       ? const Color(
                                         0xFFF7931A,
-                                      ).withOpacity(0.15)
+                                      ).withValues(alpha: 0.15)
                                       : const Color(0xFF0C0C1A),
                               borderRadius: BorderRadius.circular(10.r),
                               border: Border.all(
@@ -419,7 +419,7 @@ class _EnhancedZapSliderState extends ConsumerState<EnhancedZapSlider>
                                         BoxShadow(
                                           color: const Color(
                                             0xFFF7931A,
-                                          ).withOpacity(
+                                          ).withValues(alpha: 
                                             0.3 * _pulseController.value,
                                           ),
                                           blurRadius: 8,
@@ -493,9 +493,9 @@ class InlineZapButton extends ConsumerWidget {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7931A).withOpacity(0.15),
+          color: const Color(0xFFF7931A).withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(8.r),
-          border: Border.all(color: const Color(0xFFF7931A).withOpacity(0.3)),
+          border: Border.all(color: const Color(0xFFF7931A).withValues(alpha: 0.3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

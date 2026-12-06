@@ -89,7 +89,7 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
             border: Border.all(color: _getAccentColor(), width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.3),
+                color: Colors.black.withValues(alpha: 0.3),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -102,7 +102,7 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                 width: 44.r,
                 height: 44.r,
                 decoration: BoxDecoration(
-                  color: _getAccentColor().withOpacity(0.15),
+                  color: _getAccentColor().withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: Center(

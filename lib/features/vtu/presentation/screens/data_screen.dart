@@ -214,10 +214,10 @@ class _DataScreenState extends ConsumerState<DataScreen> {
                       Container(
                         padding: EdgeInsets.all(12.w),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.1),
+                          color: Colors.orange.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8.r),
                           border: Border.all(
-                            color: Colors.orange.withOpacity(0.3),
+                            color: Colors.orange.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
@@ -322,7 +322,7 @@ class _DataScreenState extends ConsumerState<DataScreen> {
                                 decoration: BoxDecoration(
                                   color: Color(
                                     _selectedNetwork!.primaryColor,
-                                  ).withOpacity(0.15),
+                                  ).withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6.r),
                                 ),
                                 child: Text(
@@ -541,7 +541,7 @@ class _DataPlanCard extends StatelessWidget {
         decoration: BoxDecoration(
           color:
               isSelected
-                  ? accentColor.withOpacity(0.1)
+                  ? accentColor.withValues(alpha: 0.1)
                   : const Color(0xFF1A1A2E),
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
@@ -555,7 +555,7 @@ class _DataPlanCard extends StatelessWidget {
               width: 48.w,
               height: 48.h,
               decoration: BoxDecoration(
-                color: accentColor.withOpacity(0.15),
+                color: accentColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10.r),
               ),
               child: Center(
@@ -625,7 +625,7 @@ class _DataPlanCard extends StatelessWidget {
                       vertical: 2.h,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withOpacity(0.15),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4.r),
                     ),
                     child: Text(
@@ -673,9 +673,9 @@ class _SummaryCard extends StatelessWidget {
         return Container(
           padding: EdgeInsets.all(16.w),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [
@@ -752,7 +752,7 @@ class _SummaryCard extends StatelessWidget {
                             vertical: 2.h,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withOpacity(0.15),
+                            color: const Color(0xFF10B981).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4.r),
                           ),
                           child: Text(

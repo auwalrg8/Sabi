@@ -328,7 +328,7 @@ class _NostrDebugScreenState extends State<NostrDebugScreen> {
                                     border: Border.all(
                                       color: _getLevelColor(
                                         log.level,
-                                      ).withOpacity(0.3),
+                                      ).withValues(alpha: 0.3),
                                     ),
                                   ),
                                   child: Column(
@@ -345,7 +345,7 @@ class _NostrDebugScreenState extends State<NostrDebugScreen> {
                                             decoration: BoxDecoration(
                                               color: _getLevelColor(
                                                 log.level,
-                                              ).withOpacity(0.2),
+                                              ).withValues(alpha: 0.2),
                                               borderRadius:
                                                   BorderRadius.circular(4.r),
                                             ),

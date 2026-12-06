@@ -500,13 +500,13 @@ class _NostrSearchScreenState extends State<NostrSearchScreen>
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              const Color(0xFFF7931A).withOpacity(0.2),
-                              const Color(0xFFF7931A).withOpacity(0.1),
+                              const Color(0xFFF7931A).withValues(alpha: 0.2),
+                              const Color(0xFFF7931A).withValues(alpha: 0.1),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(20.r),
                           border: Border.all(
-                            color: const Color(0xFFF7931A).withOpacity(0.3),
+                            color: const Color(0xFFF7931A).withValues(alpha: 0.3),
                             width: 1,
                           ),
                         ),

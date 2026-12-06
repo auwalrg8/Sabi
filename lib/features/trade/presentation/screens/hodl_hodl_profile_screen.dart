@@ -591,7 +591,7 @@ class _HodlHodlProfileScreenState extends ConsumerState<HodlHodlProfileScreen> {
           Switch.adaptive(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),

@@ -198,7 +198,7 @@ class _HodlHodlWebViewSetupScreenState
                   WebViewWidget(controller: _controller),
                   if (_isLoading)
                     Container(
-                      color: AppColors.background.withOpacity(0.7),
+                      color: AppColors.background.withValues(alpha: 0.7),
                       child: Center(
                         child: CircularProgressIndicator(color: AppColors.primary),
                       ),
@@ -515,16 +515,16 @@ class _HodlHodlWebViewSetupScreenState
     return Container(
       padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.1),
+        color: AppColors.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Container(
             padding: EdgeInsets.all(8.w),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.2),
+              color: AppColors.primary.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: AppColors.primary, size: 18.sp),

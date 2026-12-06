@@ -930,9 +930,9 @@ class _P2PTradeChatScreenState extends ConsumerState<P2PTradeChatScreen> {
       child: Container(
         padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 16.w),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7931A).withOpacity(0.1),
+          color: const Color(0xFFF7931A).withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: const Color(0xFFF7931A).withOpacity(0.3)),
+          border: Border.all(color: const Color(0xFFF7931A).withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -982,7 +982,7 @@ class _P2PTradeChatScreenState extends ConsumerState<P2PTradeChatScreen> {
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 14.h),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7931A).withOpacity(0.1),
+                color: const Color(0xFFF7931A).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12.r),
               ),
               child: Row(
@@ -1030,10 +1030,10 @@ class _P2PTradeChatScreenState extends ConsumerState<P2PTradeChatScreen> {
               margin: EdgeInsets.only(bottom: 12.h),
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: const Color(0xFF00FFB2).withOpacity(0.1),
+                color: const Color(0xFF00FFB2).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12.r),
                 border: Border.all(
-                  color: const Color(0xFF00FFB2).withOpacity(0.3),
+                  color: const Color(0xFF00FFB2).withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -1061,7 +1061,7 @@ class _P2PTradeChatScreenState extends ConsumerState<P2PTradeChatScreen> {
             margin: EdgeInsets.only(bottom: 12.h),
             padding: EdgeInsets.all(12.w),
             decoration: BoxDecoration(
-              color: const Color(0xFFFF6B6B).withOpacity(0.1),
+              color: const Color(0xFFFF6B6B).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12.r),
             ),
             child: Row(
@@ -1575,7 +1575,7 @@ class _EscrowTimerBar extends StatelessWidget {
                     vertical: 6.h,
                   ),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.15),
+                    color: color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20.r),
                     border:
                         isUrgent ? Border.all(color: color, width: 1) : null,

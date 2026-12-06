@@ -113,9 +113,9 @@ class _CreatePaymentMethodScreenState extends ConsumerState<CreatePaymentMethodS
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.1),
+        color: AppColors.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -192,7 +192,7 @@ class _CreatePaymentMethodScreenState extends ConsumerState<CreatePaymentMethodS
             Container(
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
+                color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Row(
@@ -378,7 +378,7 @@ class _CreatePaymentMethodScreenState extends ConsumerState<CreatePaymentMethodS
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary.withOpacity(0.2) : AppColors.surface,
+              color: isSelected ? AppColors.primary.withValues(alpha: 0.2) : AppColors.surface,
               borderRadius: BorderRadius.circular(20.r),
               border: Border.all(
                 color: isSelected ? AppColors.primary : Colors.white12,
@@ -504,7 +504,7 @@ class _CreatePaymentMethodScreenState extends ConsumerState<CreatePaymentMethodS
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
         color: AppColors.background,
-        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.05))),
+        border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
       ),
       child: SafeArea(
         top: false,

@@ -180,9 +180,9 @@ class _SellerTradeManagementCardState
             Container(
               padding: EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
+                color: Colors.orange.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -283,12 +283,12 @@ class _SellerTradeManagementCardState
         color: const Color(0xFF111128),
         borderRadius: BorderRadius.circular(16.r),
         border: Border.all(
-          color: _statusColor.withOpacity(0.4),
+          color: _statusColor.withValues(alpha: 0.4),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: _statusColor.withOpacity(0.1),
+            color: _statusColor.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -300,7 +300,7 @@ class _SellerTradeManagementCardState
           Container(
             padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
             decoration: BoxDecoration(
-              color: _statusColor.withOpacity(0.1),
+              color: _statusColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.vertical(top: Radius.circular(15.r)),
             ),
             child: Row(
@@ -336,7 +336,7 @@ class _SellerTradeManagementCardState
                     padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
                     decoration: BoxDecoration(
                       color: _timeLeftSeconds < 60
-                          ? Colors.red.withOpacity(0.2)
+                          ? Colors.red.withValues(alpha: 0.2)
                           : Colors.grey[800],
                       borderRadius: BorderRadius.circular(8.r),
                     ),
@@ -452,7 +452,7 @@ class _SellerTradeManagementCardState
                       Container(
                         padding: EdgeInsets.all(8.r),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.2),
+                          color: Colors.orange.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(Icons.swap_horiz, color: Colors.orange, size: 20.sp),
@@ -500,9 +500,9 @@ class _SellerTradeManagementCardState
                   Container(
                     padding: EdgeInsets.all(10.w),
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
+                      color: Colors.blue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8.r),
-                      border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                      border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
@@ -546,7 +546,7 @@ class _SellerTradeManagementCardState
                         label: Text('Chat'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.orange,
-                          side: BorderSide(color: Colors.orange.withOpacity(0.5)),
+                          side: BorderSide(color: Colors.orange.withValues(alpha: 0.5)),
                           padding: EdgeInsets.symmetric(vertical: 12.h),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10.r),

@@ -140,7 +140,7 @@ class _FigmaSuggestionCard extends StatelessWidget {
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.85),
+                    color: Colors.white.withValues(alpha: 0.85),
                     fontWeight: FontWeight.w400,
                     fontSize: 13.sp,
                   ),
@@ -151,7 +151,7 @@ class _FigmaSuggestionCard extends StatelessWidget {
                   child: Text(
                     actionLabel,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                       fontWeight: FontWeight.w700,
                       fontSize: 13.sp,
                       decoration: TextDecoration.underline,
@@ -162,7 +162,7 @@ class _FigmaSuggestionCard extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, color: Colors.white.withOpacity(0.7)),
+            icon: Icon(Icons.close, color: Colors.white.withValues(alpha: 0.7)),
             onPressed: onDismiss,
           ),
         ],

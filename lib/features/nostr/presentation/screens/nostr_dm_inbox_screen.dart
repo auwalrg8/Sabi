@@ -243,7 +243,7 @@ class _NostrDMInboxScreenState extends ConsumerState<NostrDMInboxScreen>
                             vertical: 2.h,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(10.r),
                           ),
                           child: Text(
@@ -273,7 +273,7 @@ class _NostrDMInboxScreenState extends ConsumerState<NostrDMInboxScreen>
                             vertical: 2.h,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(10.r),
                           ),
                           child: Text(
@@ -352,7 +352,7 @@ class _NostrDMInboxScreenState extends ConsumerState<NostrDMInboxScreen>
             child: Icon(
               Icons.chat_bubble_outline,
               size: 48.sp,
-              color: const Color(0xFFF7931A).withOpacity(0.6),
+              color: const Color(0xFFF7931A).withValues(alpha: 0.6),
             ),
           ),
           SizedBox(height: 20.h),
@@ -900,8 +900,8 @@ class _ConversationScreenState extends State<_ConversationScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFFF7931A).withOpacity(0.15),
-                    const Color(0xFFF7931A).withOpacity(0.05),
+                    const Color(0xFFF7931A).withValues(alpha: 0.15),
+                    const Color(0xFFF7931A).withValues(alpha: 0.05),
                   ],
                 ),
               ),
@@ -910,7 +910,7 @@ class _ConversationScreenState extends State<_ConversationScreen> {
                   Container(
                     padding: EdgeInsets.all(6.r),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF7931A).withOpacity(0.2),
+                      color: const Color(0xFFF7931A).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(8.r),
                     ),
                     child: Icon(
@@ -1088,7 +1088,7 @@ class _ConversationScreenState extends State<_ConversationScreen> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF7931A).withOpacity(0.4),
+                          color: const Color(0xFFF7931A).withValues(alpha: 0.4),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),

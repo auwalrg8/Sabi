@@ -95,8 +95,8 @@ class PhoneInputField extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color:
-                                      networkColor?.withOpacity(0.2) ??
-                                      Colors.grey.withOpacity(0.2),
+                                      networkColor?.withValues(alpha: 0.2) ??
+                                      Colors.grey.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(8.r),
                                 ),
                                 child: Text(

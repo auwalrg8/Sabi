@@ -100,7 +100,7 @@ class _BackupStatusCard extends StatelessWidget {
                 width: 44.w,
                 height: 44.w,
                 decoration: BoxDecoration(
-                  color: borderColor.withOpacity(0.15),
+                  color: borderColor.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -218,7 +218,7 @@ class _ManualBackupCard extends ConsumerWidget {
                 width: 36.w,
                 height: 36.w,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.16),
+                  color: AppColors.primary.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(

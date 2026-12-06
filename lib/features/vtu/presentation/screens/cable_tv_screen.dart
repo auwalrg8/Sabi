@@ -248,10 +248,10 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
                       Container(
                         padding: EdgeInsets.all(12.w),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF4D4F).withOpacity(0.1),
+                          color: const Color(0xFFFF4D4F).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8.r),
                           border: Border.all(
-                            color: const Color(0xFFFF4D4F).withOpacity(0.3),
+                            color: const Color(0xFFFF4D4F).withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
@@ -428,7 +428,7 @@ class _ProviderSelector extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         isSelected
-                            ? Color(provider.primaryColor).withOpacity(0.15)
+                            ? Color(provider.primaryColor).withValues(alpha: 0.15)
                             : const Color(0xFF1A1A2E),
                     borderRadius: BorderRadius.circular(12.r),
                     border: Border.all(
@@ -652,9 +652,9 @@ class _CustomerInfoCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: const Color(0xFF10B981).withOpacity(0.1),
+        color: const Color(0xFF10B981).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -764,7 +764,7 @@ class _PlansList extends StatelessWidget {
             padding: EdgeInsets.all(14.w),
             decoration: BoxDecoration(
               color:
-                  isSelected ? color.withOpacity(0.1) : const Color(0xFF1A1A2E),
+                  isSelected ? color.withValues(alpha: 0.1) : const Color(0xFF1A1A2E),
               borderRadius: BorderRadius.circular(12.r),
               border: Border.all(
                 color: isSelected ? color : const Color(0xFF2A2A3E),
@@ -777,7 +777,7 @@ class _PlansList extends StatelessWidget {
                   width: 44.w,
                   height: 44.h,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.15),
+                    color: color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8.r),
                   ),
                   child: Icon(Icons.live_tv, color: color, size: 22.sp),
@@ -851,9 +851,9 @@ class _SummaryCard extends StatelessWidget {
         return Container(
           padding: EdgeInsets.all(16.w),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [

@@ -23,16 +23,16 @@ class ExplainerCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: iconColor.withOpacity(0.1),
+        color: iconColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: iconColor.withOpacity(0.3)),
+        border: Border.all(color: iconColor.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Container(
             padding: EdgeInsets.all(12.w),
             decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.2),
+              color: iconColor.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12.r),
             ),
             child: Icon(icon, color: iconColor, size: 24.sp),
@@ -81,12 +81,12 @@ class Nip99StatusBanner extends ConsumerWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF9333EA).withOpacity(0.15),
-            const Color(0xFF7C3AED).withOpacity(0.1),
+            const Color(0xFF9333EA).withValues(alpha: 0.15),
+            const Color(0xFF7C3AED).withValues(alpha: 0.1),
           ],
         ),
         borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: const Color(0xFF9333EA).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFF9333EA).withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -103,9 +103,9 @@ class Nip99StatusBanner extends ConsumerWidget {
               boxShadow: [
                 BoxShadow(
                   color: nip99Offers.when(
-                    data: (_) => const Color(0xFF00C853).withOpacity(0.5),
-                    loading: () => const Color(0xFFFFA726).withOpacity(0.5),
-                    error: (_, __) => Colors.red.withOpacity(0.5),
+                    data: (_) => const Color(0xFF00C853).withValues(alpha: 0.5),
+                    loading: () => const Color(0xFFFFA726).withValues(alpha: 0.5),
+                    error: (_, __) => Colors.red.withValues(alpha: 0.5),
                   ),
                   blurRadius: 4,
                   spreadRadius: 1,

@@ -1119,7 +1119,7 @@ class _TradeLiveRatesCardState extends ConsumerState<_TradeLiveRatesCard> {
                                 decoration: BoxDecoration(
                                   color: const Color(
                                     0xFFF7931A,
-                                  ).withOpacity(0.2),
+                                  ).withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(6.r),
                                 ),
                                 child: Icon(
@@ -1172,7 +1172,7 @@ class _TradeLiveRatesCardState extends ConsumerState<_TradeLiveRatesCard> {
                                   decoration: BoxDecoration(
                                     color: const Color(
                                       0xFF00C853,
-                                    ).withOpacity(0.2),
+                                    ).withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(6.r),
                                   ),
                                   child: Icon(

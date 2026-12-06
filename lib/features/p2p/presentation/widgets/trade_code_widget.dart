@@ -29,7 +29,7 @@ class TradeCodeDisplay extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF111128),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: const Color(0xFFF7931A).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFFF7931A).withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -175,13 +175,13 @@ class _CodeDigits extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         isVisible
-                            ? const Color(0xFFF7931A).withOpacity(0.15)
+                            ? const Color(0xFFF7931A).withValues(alpha: 0.15)
                             : const Color(0xFF2A2A3E),
                     borderRadius: BorderRadius.circular(8.r),
                     border: Border.all(
                       color:
                           isVisible
-                              ? const Color(0xFFF7931A).withOpacity(0.5)
+                              ? const Color(0xFFF7931A).withValues(alpha: 0.5)
                               : const Color(0xFF3A3A4E),
                     ),
                   ),
@@ -229,7 +229,7 @@ class _InstructionStep extends StatelessWidget {
             width: 18.w,
             height: 18.w,
             decoration: BoxDecoration(
-              color: const Color(0xFFF7931A).withOpacity(0.2),
+              color: const Color(0xFFF7931A).withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -351,8 +351,8 @@ class _TradeCodeInputState extends State<TradeCodeInput> {
               _isValid == null
                   ? const Color(0xFF2A2A3E)
                   : _isValid!
-                  ? const Color(0xFF00FFB2).withOpacity(0.5)
-                  : const Color(0xFFFF6B6B).withOpacity(0.5),
+                  ? const Color(0xFF00FFB2).withValues(alpha: 0.5)
+                  : const Color(0xFFFF6B6B).withValues(alpha: 0.5),
         ),
       ),
       child: Column(
@@ -509,9 +509,9 @@ class _TradeCodeInputState extends State<TradeCodeInput> {
       width: 36.w,
       height: 48.h,
       decoration: BoxDecoration(
-        color: const Color(0xFFF7931A).withOpacity(0.15),
+        color: const Color(0xFFF7931A).withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(8.r),
-        border: Border.all(color: const Color(0xFFF7931A).withOpacity(0.5)),
+        border: Border.all(color: const Color(0xFFF7931A).withValues(alpha: 0.5)),
       ),
       child: Center(
         child: Text(
@@ -543,7 +543,7 @@ class TradeCodeBadge extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7931A).withOpacity(0.15),
+          color: const Color(0xFFF7931A).withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12.r),
         ),
         child: Row(

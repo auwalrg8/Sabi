@@ -194,13 +194,13 @@ class _NotificationTile extends StatelessWidget {
       decoration: BoxDecoration(
         color:
             notification.isRead
-                ? Colors.grey[900]?.withOpacity(0.5)
+                ? Colors.grey[900]?.withValues(alpha: 0.5)
                 : Colors.grey[900],
         borderRadius: BorderRadius.circular(12),
         border:
             notification.isRead
                 ? null
-                : Border.all(color: Colors.orange.withOpacity(0.3)),
+                : Border.all(color: Colors.orange.withValues(alpha: 0.3)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -321,21 +321,21 @@ class _NotificationTile extends StatelessWidget {
   Color _getIconBackgroundColor() {
     switch (notification.type) {
       case P2PNotificationType.inquiry:
-        return Colors.blue.withOpacity(0.2);
+        return Colors.blue.withValues(alpha: 0.2);
       case P2PNotificationType.tradeStarted:
-        return Colors.orange.withOpacity(0.2);
+        return Colors.orange.withValues(alpha: 0.2);
       case P2PNotificationType.paymentMarked:
-        return Colors.amber.withOpacity(0.2);
+        return Colors.amber.withValues(alpha: 0.2);
       case P2PNotificationType.paymentConfirmed:
-        return Colors.green.withOpacity(0.2);
+        return Colors.green.withValues(alpha: 0.2);
       case P2PNotificationType.fundsReleased:
-        return Colors.green.withOpacity(0.2);
+        return Colors.green.withValues(alpha: 0.2);
       case P2PNotificationType.tradeCancelled:
-        return Colors.red.withOpacity(0.2);
+        return Colors.red.withValues(alpha: 0.2);
       case P2PNotificationType.tradeDisputed:
-        return Colors.orange.withOpacity(0.2);
+        return Colors.orange.withValues(alpha: 0.2);
       case P2PNotificationType.tradeMessage:
-        return Colors.purple.withOpacity(0.2);
+        return Colors.purple.withValues(alpha: 0.2);
     }
   }
 

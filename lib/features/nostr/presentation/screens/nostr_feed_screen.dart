@@ -714,7 +714,9 @@ class _NostrFeedScreenState extends ConsumerState<NostrFeedScreen> {
                           Navigator.pop(context);
                           final link = nostr_v2.SocialInteractionService()
                               .getWebLink(post.id);
-                          Share.share('${post.content}\n\n$link');
+                          SharePlus.instance.share(
+                            ShareParams(text: '${post.content}\n\n$link'),
+                          );
                         },
                       ),
                     ],
@@ -1513,11 +1515,11 @@ class _NostrPostCardState extends State<_NostrPostCard> {
                   placeholder:
                       (context, url) => Container(
                         height: 200.h,
-                        color: const Color(0xFF111128).withOpacity(0.2),
+                        color: const Color(0xFF111128).withValues(alpha: 0.2),
                         child: Center(
                           child: CircularProgressIndicator(
                             valueColor: AlwaysStoppedAnimation(
-                              const Color(0xFFF7931A).withOpacity(0.5),
+                              const Color(0xFFF7931A).withValues(alpha: 0.5),
                             ),
                             strokeWidth: 2,
                           ),
@@ -1544,7 +1546,7 @@ class _NostrPostCardState extends State<_NostrPostCard> {
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                         child: Container(
-                          color: Colors.black.withOpacity(0.5),
+                          color: Colors.black.withValues(alpha: 0.5),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -1611,11 +1613,11 @@ class _NostrPostCardState extends State<_NostrPostCard> {
                   (context, url) => Container(
                     width: 200.w,
                     height: 200.h,
-                    color: const Color(0xFF111128).withOpacity(0.2),
+                    color: const Color(0xFF111128).withValues(alpha: 0.2),
                     child: Center(
                       child: CircularProgressIndicator(
                         valueColor: AlwaysStoppedAnimation(
-                          const Color(0xFFF7931A).withOpacity(0.5),
+                          const Color(0xFFF7931A).withValues(alpha: 0.5),
                         ),
                         strokeWidth: 2,
                       ),
@@ -1643,7 +1645,7 @@ class _NostrPostCardState extends State<_NostrPostCard> {
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                     child: Container(
-                      color: Colors.black.withOpacity(0.5),
+                      color: Colors.black.withValues(alpha: 0.5),
                       child: Center(
                         child: Icon(
                           Icons.visibility_off,
@@ -1678,7 +1680,7 @@ class _NostrPostCardState extends State<_NostrPostCard> {
       decoration: BoxDecoration(
         color: const Color(0xFF0C0C1A),
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: const Color(0xFFF7931A).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFFF7931A).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1698,7 +1700,7 @@ class _NostrPostCardState extends State<_NostrPostCard> {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7931A).withOpacity(0.15),
+                  color: const Color(0xFFF7931A).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Row(
@@ -1779,7 +1781,7 @@ class _NostrPostCardState extends State<_NostrPostCard> {
                             style: TextStyle(
                               color:
                                   isSelected
-                                      ? Colors.white.withOpacity(0.8)
+                                      ? Colors.white.withValues(alpha: 0.8)
                                       : const Color(0xFF6B6B80),
                               fontSize: 10.sp,
                             ),

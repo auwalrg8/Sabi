@@ -55,7 +55,7 @@ class LightningAddressCard extends StatelessWidget {
         border: Border.all(
           color:
               hasAddress
-                  ? AppColors.primary.withOpacity(0.3)
+                  ? AppColors.primary.withValues(alpha: 0.3)
                   : AppColors.borderColor,
           width: 1,
         ),
@@ -69,7 +69,7 @@ class LightningAddressCard extends StatelessWidget {
               Container(
                 padding: EdgeInsets.all(8.r),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.15),
+                  color: AppColors.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Icon(

@@ -487,9 +487,11 @@ class _NostrProfileScreenState extends ConsumerState<NostrProfileScreen>
         NostrService.hexToNpub(widget.pubkey) ??
         widget.pubkey;
     final name = _profile?.displayNameOrFallback ?? 'Nostr User';
-    Share.share(
-      'Check out $name on Nostr!\n\nnostr:$npub\n\nhttps://njump.me/$npub',
-      subject: '$name on Nostr',
+    SharePlus.instance.share(
+      ShareParams(
+        text: 'Check out $name on Nostr!\n\nnostr:$npub\n\nhttps://njump.me/$npub',
+        subject: '$name on Nostr',
+      ),
     );
   }
 
@@ -858,9 +860,11 @@ class _NostrProfileScreenState extends ConsumerState<NostrProfileScreen>
 
   void _handleSharePost(NostrFeedPost post) {
     // Use hex ID for sharing - njump supports both note1 and hex IDs
-    Share.share(
-      '${post.content}\n\nhttps://njump.me/${post.id}',
-      subject: 'Note from ${post.authorName}',
+    SharePlus.instance.share(
+      ShareParams(
+        text: '${post.content}\n\nhttps://njump.me/${post.id}',
+        subject: 'Note from ${post.authorName}',
+      ),
     );
   }
 
@@ -963,7 +967,7 @@ class _NostrProfileScreenState extends ConsumerState<NostrProfileScreen>
                         icon: Container(
                           padding: EdgeInsets.all(8.r),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.5),
+                            color: Colors.black.withValues(alpha: 0.5),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -978,7 +982,7 @@ class _NostrProfileScreenState extends ConsumerState<NostrProfileScreen>
                           icon: Container(
                             padding: EdgeInsets.all(8.r),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.5),
+                              color: Colors.black.withValues(alpha: 0.5),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -1357,7 +1361,7 @@ class _NostrProfileScreenState extends ConsumerState<NostrProfileScreen>
                           vertical: 2.h,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF7931A).withOpacity(0.2),
+                          color: const Color(0xFFF7931A).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8.r),
                         ),
                         child: Text(
@@ -2547,7 +2551,7 @@ class _MessageBubble extends StatelessWidget {
             Text(
               _formatTime(message.timestamp),
               style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
+                color: Colors.white.withValues(alpha: 0.6),
                 fontSize: 10.sp,
               ),
             ),

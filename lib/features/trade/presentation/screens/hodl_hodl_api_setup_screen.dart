@@ -209,9 +209,9 @@ class _HodlHodlApiSetupScreenState extends ConsumerState<HodlHodlApiSetupScreen>
                     Container(
                       padding: EdgeInsets.all(16.w),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(16.r),
-                        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +308,7 @@ class _HodlHodlApiSetupScreenState extends ConsumerState<HodlHodlApiSetupScreen>
                       child: Container(
                         padding: EdgeInsets.all(12.w),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.03),
+                          color: Colors.white.withValues(alpha: 0.03),
                           borderRadius: BorderRadius.circular(8.r),
                         ),
                         child: Row(
@@ -402,7 +402,7 @@ class _HodlHodlApiSetupScreenState extends ConsumerState<HodlHodlApiSetupScreen>
                     Container(
                       padding: EdgeInsets.all(12.w),
                       decoration: BoxDecoration(
-                        color: AppColors.accentGreen.withOpacity(0.1),
+                        color: AppColors.accentGreen.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Row(

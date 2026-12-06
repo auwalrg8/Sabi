@@ -103,9 +103,9 @@ class _State extends ConsumerState<ConnectivityBanner>
                   ),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: _color.withOpacity(0.1), // 10% background
+                      color: _color.withValues(alpha: 0.1), // 10% background
                       border: Border.all(
-                        color: _color.withOpacity(1.0),
+                        color: _color.withValues(alpha: 1.0),
                         width: 1,
                       ), // stroke 100%
                       borderRadius: BorderRadius.circular(12.r),

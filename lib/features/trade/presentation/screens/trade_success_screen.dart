@@ -152,8 +152,8 @@ class _TradeSuccessScreenState extends State<TradeSuccessScreen>
                       decoration: BoxDecoration(
                         gradient: RadialGradient(
                           colors: [
-                            AppColors.accentGreen.withOpacity(0.3),
-                            AppColors.accentGreen.withOpacity(0.0),
+                            AppColors.accentGreen.withValues(alpha: 0.3),
+                            AppColors.accentGreen.withValues(alpha: 0.0),
                           ],
                         ),
                         shape: BoxShape.circle,
@@ -163,7 +163,7 @@ class _TradeSuccessScreenState extends State<TradeSuccessScreen>
                           width: 80.w,
                           height: 80.h,
                           decoration: BoxDecoration(
-                            color: AppColors.accentGreen.withOpacity(0.2),
+                            color: AppColors.accentGreen.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: AppColors.accentGreen,
@@ -281,7 +281,7 @@ class _TradeSuccessScreenState extends State<TradeSuccessScreen>
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24.r),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         children: [
@@ -304,7 +304,7 @@ class _TradeSuccessScreenState extends State<TradeSuccessScreen>
           ),
           
           SizedBox(height: 24.h),
-          Divider(color: Colors.white.withOpacity(0.1)),
+          Divider(color: Colors.white.withValues(alpha: 0.1)),
           SizedBox(height: 16.h),
           
           // Receipt details
@@ -327,7 +327,7 @@ class _TradeSuccessScreenState extends State<TradeSuccessScreen>
           Container(
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
             decoration: BoxDecoration(
-              color: AppColors.accentGreen.withOpacity(0.1),
+              color: AppColors.accentGreen.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8.r),
             ),
             child: Row(
@@ -476,7 +476,7 @@ class ConfettiPainter extends CustomPainter {
       if (opacity <= 0) continue;
       
       final paint = Paint()
-        ..color = particle.color.withOpacity(opacity)
+        ..color = particle.color.withValues(alpha: opacity)
         ..style = PaintingStyle.fill;
       
       canvas.save();

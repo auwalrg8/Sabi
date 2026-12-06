@@ -240,7 +240,7 @@ class _P2PAddPaymentMethodScreenState
                   Switch(
                     value: _isDefault,
                     onChanged: (val) => setState(() => _isDefault = val),
-                    activeColor: AppColors.primary,
+                    activeThumbColor: AppColors.primary,
                   ),
                 ],
               ),

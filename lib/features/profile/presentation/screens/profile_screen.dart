@@ -1235,7 +1235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.circular(16.r),
         border:
             hasAddress
-                ? Border.all(color: AppColors.accentGreen.withOpacity(0.3))
+                ? Border.all(color: AppColors.accentGreen.withValues(alpha: 0.3))
                 : null,
       ),
       child: Column(
@@ -1246,7 +1246,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 padding: EdgeInsets.all(8.r),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.15),
+                  color: AppColors.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Icon(Icons.bolt, color: AppColors.primary, size: 20.sp),

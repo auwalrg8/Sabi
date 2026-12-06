@@ -245,8 +245,8 @@ class _P2POfferDetailScreenState extends ConsumerState<P2POfferDetailScreen> {
                       border: Border.all(
                         color:
                             _isValidAmount
-                                ? const Color(0xFF00FFB2).withOpacity(0.3)
-                                : const Color(0xFFFF6B6B).withOpacity(0.3),
+                                ? const Color(0xFF00FFB2).withValues(alpha: 0.3)
+                                : const Color(0xFFFF6B6B).withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
@@ -339,10 +339,10 @@ class _P2POfferDetailScreenState extends ConsumerState<P2POfferDetailScreen> {
                   Container(
                     padding: EdgeInsets.all(16.w),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF00FFB2).withOpacity(0.1),
+                      color: const Color(0xFF00FFB2).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(16.r),
                       border: Border.all(
-                        color: const Color(0xFF00FFB2).withOpacity(0.2),
+                        color: const Color(0xFF00FFB2).withValues(alpha: 0.2),
                       ),
                     ),
                     child: Row(
@@ -372,7 +372,7 @@ class _P2POfferDetailScreenState extends ConsumerState<P2POfferDetailScreen> {
                         Container(
                           padding: EdgeInsets.all(12.w),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF7931A).withOpacity(0.2),
+                            color: const Color(0xFFF7931A).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12.r),
                           ),
                           child: Icon(

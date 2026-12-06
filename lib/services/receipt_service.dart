@@ -64,9 +64,12 @@ class ReceiptService {
       await file.writeAsBytes(bytes);
 
       // Share
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], subject: subject ?? 'Sabi Wallet Receipt');
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: subject ?? 'Sabi Wallet Receipt',
+        ),
+      );
 
       debugPrint('✅ Receipt image shared successfully');
     } catch (e) {
@@ -248,9 +251,12 @@ class ReceiptService {
       await file.writeAsBytes(bytes);
 
       // Share
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], subject: subject ?? 'Sabi Wallet Receipt');
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: subject ?? 'Sabi Wallet Receipt',
+        ),
+      );
 
       debugPrint('✅ Receipt PDF shared successfully');
     } catch (e) {
