@@ -13,6 +13,7 @@ import 'package:sabi_wallet/features/nostr/data/nostr_relay_client.dart';
 import 'package:sabi_wallet/services/nostr/relay_pool_manager.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart'
     as profile_v2;
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 // Global debug service instance
 final _debug = NostrDebugService();
@@ -412,12 +413,12 @@ class NostrService {
       // CRITICAL: Re-initialize NostrProfileService to pick up new keys
       // This ensures the v2 service has the new identity
       await profile_v2.NostrProfileService().init(force: true);
-      print('✅ NostrProfileService reinitialized with new keys');
+      LoggerService.debug('✅ NostrProfileService reinitialized with new keys');
 
-      print('✅ Generated new Nostr keys');
+      LoggerService.debug('✅ Generated new Nostr keys');
       return {'npub': npub, 'nsec': nsec};
     } catch (e) {
-      print('❌ Error generating keys: $e');
+      LoggerService.error('❌ Error generating keys: $e');
       rethrow;
     }
   }
@@ -435,7 +436,7 @@ class NostrService {
 
       return const Bech32Codec().encode(Bech32('nsec', converted));
     } catch (e) {
-      print('❌ Error encoding nsec: $e');
+      LoggerService.error('❌ Error encoding nsec: $e');
       return null;
     }
   }
@@ -459,7 +460,7 @@ class NostrService {
         }
         // Store only npub for read-only mode
         await _storage.write(key: _npubKey, value: npub);
-        print('✅ Imported Nostr npub (read-only mode)');
+        LoggerService.debug('✅ Imported Nostr npub (read-only mode)');
         return;
       }
 
@@ -495,12 +496,12 @@ class NostrService {
 
         // CRITICAL: Re-initialize NostrProfileService to pick up imported keys
         await profile_v2.NostrProfileService().init(force: true);
-        print('✅ NostrProfileService reinitialized with imported keys');
+        LoggerService.debug('✅ NostrProfileService reinitialized with imported keys');
       }
 
-      print('✅ Imported Nostr keys');
+      LoggerService.debug('✅ Imported Nostr keys');
     } catch (e) {
-      print('❌ Error importing keys: $e');
+      LoggerService.error('❌ Error importing keys: $e');
       rethrow;
     }
   }
@@ -544,7 +545,7 @@ class NostrService {
       return nsec;
     } catch (e) {
       _debug.error('KEYS', 'Error reading nsec', e.toString());
-      print('❌ Error reading nsec: $e');
+      LoggerService.error('❌ Error reading nsec: $e');
       return null;
     }
   }
@@ -930,7 +931,7 @@ class NostrService {
             };
             controller.add(data);
           } catch (e) {
-            print('⚠️ Error parsing zap event: $e');
+            LoggerService.error('⚠️ Error parsing zap event: $e');
           }
         }, 'user_zaps_$targetNpub');
       }();
@@ -948,7 +949,7 @@ class NostrService {
       // First decode the bech32 nsec to get the hex private key
       final hexPrivateKey = _nsecToHex(nsec);
       if (hexPrivateKey == null) {
-        print('❌ Failed to decode nsec to hex');
+        LoggerService.error('❌ Failed to decode nsec to hex');
         return null;
       }
 
@@ -958,7 +959,7 @@ class NostrService {
       // Convert hex public key to npub (bech32)
       return _hexToNpub(hexPublicKey);
     } catch (e) {
-      print('❌ Error deriving public key: $e');
+      LoggerService.error('❌ Error deriving public key: $e');
       return null;
     }
   }
@@ -976,7 +977,7 @@ class NostrService {
 
       return data.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     } catch (e) {
-      print('❌ Error decoding nsec: $e');
+      LoggerService.error('❌ Error decoding nsec: $e');
       return null;
     }
   }
@@ -997,7 +998,7 @@ class NostrService {
 
       return const Bech32Codec().encode(Bech32('npub', converted));
     } catch (e) {
-      print('❌ Error encoding npub: $e');
+      LoggerService.error('❌ Error encoding npub: $e');
       return null;
     }
   }
@@ -1015,7 +1016,7 @@ class NostrService {
 
       return data.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     } catch (e) {
-      print('❌ Error decoding npub: $e');
+      LoggerService.error('❌ Error decoding npub: $e');
       return null;
     }
   }
@@ -1073,9 +1074,9 @@ class NostrService {
       await _storage.delete(key: _nsecKey);
       await _storage.delete(key: _npubKey);
       _nostr = null;
-      print('✅ Nostr keys cleared');
+      LoggerService.debug('✅ Nostr keys cleared');
     } catch (e) {
-      print('❌ Error clearing keys: $e');
+      LoggerService.error('❌ Error clearing keys: $e');
       rethrow;
     }
   }
@@ -1101,7 +1102,7 @@ class NostrService {
 
       return events;
     } catch (e) {
-      print('⚠️ Error fetching user events: $e');
+      LoggerService.error('⚠️ Error fetching user events: $e');
       return [];
     }
   }
@@ -1118,7 +1119,7 @@ class NostrService {
           status[relay] = true; // Assume connected for now
         }
       } catch (e) {
-        print('⚠️ Error getting relay status: $e');
+        LoggerService.error('⚠️ Error getting relay status: $e');
       }
     }
     return status;
@@ -1637,7 +1638,7 @@ class NostrService {
 
       return completer.future;
     } catch (e) {
-      print('❌ Error fetching global feed: $e');
+      LoggerService.error('❌ Error fetching global feed: $e');
       return posts;
     }
   }
@@ -1772,7 +1773,7 @@ class NostrService {
     final posts = <NostrFeedPost>[];
 
     if (followPubkeys.isEmpty) {
-      print('⚠️ No follows to fetch posts from');
+      LoggerService.warn('⚠️ No follows to fetch posts from');
       return posts;
     }
 
@@ -1780,7 +1781,7 @@ class NostrService {
       await init();
 
       if (_nostr == null) {
-        print('⚠️ Nostr not initialized');
+        LoggerService.warn('⚠️ Nostr not initialized');
         return posts;
       }
 
@@ -1811,7 +1812,7 @@ class NostrService {
             posts.add(NostrFeedPost.fromEvent(event));
           }
           posts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-          print('📰 Fetched ${posts.length} posts from follows');
+          LoggerService.debug('📰 Fetched ${posts.length} posts from follows');
           completer.complete(posts);
         }
       });
@@ -1829,7 +1830,7 @@ class NostrService {
                   posts.add(NostrFeedPost.fromEvent(e));
                 }
                 posts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-                print('📰 Fetched ${posts.length} posts from follows');
+                LoggerService.debug('📰 Fetched ${posts.length} posts from follows');
                 completer.complete(posts);
               }
             });
@@ -1839,7 +1840,7 @@ class NostrService {
 
       return completer.future;
     } catch (e) {
-      print('❌ Error fetching follows feed: $e');
+      LoggerService.error('❌ Error fetching follows feed: $e');
       return posts;
     }
   }
@@ -1945,7 +1946,7 @@ class NostrService {
 
       return completer.future;
     } catch (e) {
-      print('⚠️ Error fetching author metadata: $e');
+      LoggerService.error('⚠️ Error fetching author metadata: $e');
       return {};
     }
   }
@@ -2013,12 +2014,12 @@ class NostrService {
           metadata['lud06'] = jsonData['lud06'].toString();
         }
       } catch (e) {
-        print('⚠️ Error parsing metadata JSON: $e');
+        LoggerService.error('⚠️ Error parsing metadata JSON: $e');
       }
 
       return metadata;
     } catch (e) {
-      print('⚠️ Error fetching author metadata direct: $e');
+      LoggerService.error('⚠️ Error fetching author metadata direct: $e');
       return {};
     }
   }

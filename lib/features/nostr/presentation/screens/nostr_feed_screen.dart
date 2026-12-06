@@ -23,6 +23,7 @@ import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
 import 'package:sabi_wallet/features/nostr/providers/nostr_providers.dart';
 // ignore: unused_import
 import 'package:sabi_wallet/features/nostr/presentation/widgets/enhanced_zap_slider.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Filter types for the feed
 enum FeedFilter { global, following, trending24h }
@@ -151,7 +152,7 @@ class _NostrFeedScreenState extends ConsumerState<NostrFeedScreen> {
         }
       }
     } catch (e) {
-      print('Error loading cached content: $e');
+      LoggerService.error('Error loading cached content: $e');
       if (mounted) {
         setState(() => _isLoading = true);
       }

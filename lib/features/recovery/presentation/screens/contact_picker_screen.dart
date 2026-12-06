@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'package:sabi_wallet/features/recovery/services/nostr_invite_service.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Contact model for guardian selection
 class ContactWithStatus {
@@ -197,7 +198,7 @@ class _ContactPickerScreenState extends State<ContactPickerScreen>
         _nostrFollows = nostrContacts;
       });
     } catch (e) {
-      print('Error loading Nostr follows: $e');
+      LoggerService.error('Error loading Nostr follows: $e');
       if (!mounted) return;
       setState(() {
         _nostrFollows = [];
@@ -338,7 +339,7 @@ class _ContactPickerScreenState extends State<ContactPickerScreen>
         }
       }
     } catch (e) {
-      print('Error opening contact picker: $e');
+      LoggerService.error('Error opening contact picker: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
@@ -440,7 +441,7 @@ class _ContactPickerScreenState extends State<ContactPickerScreen>
         _isSearching = false;
       });
     } catch (e) {
-      print('Error searching Nostr users: $e');
+      LoggerService.error('Error searching Nostr users: $e');
       if (!mounted) return;
       setState(() {
         _searchResults = [];
@@ -806,7 +807,7 @@ class _ContactPickerScreenState extends State<ContactPickerScreen>
 
       return null;
     } catch (e) {
-      print('Error looking up Nostr user: $e');
+      LoggerService.error('Error looking up Nostr user: $e');
       return null;
     }
   }
@@ -1043,7 +1044,7 @@ class _ContactPickerScreenState extends State<ContactPickerScreen>
         ),
       );
     } catch (e) {
-      print('Error sending invite: $e');
+      LoggerService.error('Error sending invite: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

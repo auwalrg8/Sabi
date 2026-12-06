@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Bottom sheet modal for editing Nostr keys (npub/nsec)
 class NostrEditModal extends StatefulWidget {
@@ -87,7 +88,7 @@ class _NostrEditModalState extends State<NostrEditModal> {
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');
       });
-      print('❌ Error saving Nostr keys: $e');
+      LoggerService.error('❌ Error saving Nostr keys: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

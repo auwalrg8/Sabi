@@ -2,6 +2,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Model for contact with Nostr status
 class ContactWithStatus {
@@ -103,7 +104,7 @@ class NostrInviteService {
 
       return {'npub': npub, 'nsec': nsec, 'publicKey': publicKeyHash};
     } catch (e) {
-      print('❌ Error generating temporary keypair: $e');
+      LoggerService.error('❌ Error generating temporary keypair: $e');
       rethrow;
     }
   }
@@ -135,10 +136,10 @@ class NostrInviteService {
         value: jsonEncode(inviteData),
       );
 
-      print('✅ Created invite link: $inviteLink for $contactName');
+      LoggerService.debug('✅ Created invite link: $inviteLink for $contactName');
       return inviteLink;
     } catch (e) {
-      print('❌ Error creating invite link: $e');
+      LoggerService.error('❌ Error creating invite link: $e');
       rethrow;
     }
   }
@@ -174,7 +175,7 @@ This link creates your Nostr account in seconds. No password needed!''';
       }
       return null;
     } catch (e) {
-      print('❌ Error fetching invite: $e');
+      LoggerService.error('❌ Error fetching invite: $e');
       return null;
     }
   }
@@ -207,10 +208,10 @@ This link creates your Nostr account in seconds. No password needed!''';
           }),
         );
 
-        print('✅ Invite claimed: $claimedNpub for $inviteId');
+        LoggerService.debug('✅ Invite claimed: $claimedNpub for $inviteId');
       }
     } catch (e) {
-      print('❌ Error claiming invite: $e');
+      LoggerService.error('❌ Error claiming invite: $e');
       rethrow;
     }
   }
@@ -229,7 +230,7 @@ This link creates your Nostr account in seconds. No password needed!''';
 
       yield* _pollForClaimedInvites(inviteIds);
     } catch (e) {
-      print('❌ Error listening for claimed invites: $e');
+      LoggerService.error('❌ Error listening for claimed invites: $e');
     }
   }
 
@@ -258,7 +259,7 @@ This link creates your Nostr account in seconds. No password needed!''';
       // a workaround using SharedPreferences for metadata
       return [];
     } catch (e) {
-      print('❌ Error fetching all invites: $e');
+      LoggerService.error('❌ Error fetching all invites: $e');
       return [];
     }
   }
@@ -284,7 +285,7 @@ This link creates your Nostr account in seconds. No password needed!''';
       }
       return null;
     } catch (e) {
-      print('❌ Error getting temp public key: $e');
+      LoggerService.error('❌ Error getting temp public key: $e');
       return null;
     }
   }

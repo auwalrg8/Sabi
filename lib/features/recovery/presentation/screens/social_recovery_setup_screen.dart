@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/features/recovery/services/social_recovery_service.dart';
 import 'package:sabi_wallet/features/recovery/presentation/widgets/recovery_contact_picker.dart';
 import 'social_recovery_success_screen.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Screen for setting up social recovery with trusted contacts
 class SocialRecoverySetupScreen extends StatefulWidget {
@@ -67,7 +68,7 @@ class _SocialRecoverySetupScreenState extends State<SocialRecoverySetupScreen> {
         _isLoading = false;
       });
     } catch (e) {
-      print('❌ Error loading contacts: $e');
+      LoggerService.error('❌ Error loading contacts: $e');
       setState(() => _isLoading = false);
     }
   }

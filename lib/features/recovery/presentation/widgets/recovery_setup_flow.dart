@@ -6,6 +6,7 @@ import 'package:sabi_wallet/features/recovery/services/nostr_invite_service.dart
     hide ContactWithStatus;
 import 'package:sabi_wallet/features/recovery/services/social_recovery_service.dart';
 import 'package:sabi_wallet/features/recovery/presentation/screens/social_recovery_success_screen.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Recovery setup flow orchestrator
 /// - Shows contact picker
@@ -85,7 +86,7 @@ class _RecoverySetupFlowState extends ConsumerState<RecoverySetupFlow> {
         selectedContacts: recoveryContacts,
       );
 
-      print('✅ Sent encrypted shares to all contacts');
+      LoggerService.debug('✅ Sent encrypted shares to all contacts');
 
       if (!mounted) return;
 
@@ -106,7 +107,7 @@ class _RecoverySetupFlowState extends ConsumerState<RecoverySetupFlow> {
       // Navigate back with result
       Navigator.pop(context, result ?? true);
     } catch (e) {
-      print('❌ Error setting up recovery: $e');
+      LoggerService.error('❌ Error setting up recovery: $e');
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -134,7 +135,7 @@ class _RecoverySetupFlowState extends ConsumerState<RecoverySetupFlow> {
       inviteLink: inviteLink,
     );
 
-    print('📱 Share link: $message');
+    LoggerService.debug('📱 Share link: $message');
   }
 
   String _generateDummyPublicKey(String npub) {

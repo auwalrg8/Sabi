@@ -7,6 +7,7 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/features/recovery/services/social_recovery_service.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'wallet_success_screen.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 enum RecoveryState { input, searching, requestingShares, restored, failed }
 
@@ -117,7 +118,7 @@ class _RecoverWithGuysScreenState extends State<RecoverWithGuysScreen>
       // Request shares from all contacts
       await SocialRecoveryService.requestRecoveryShares();
     } catch (e) {
-      print('❌ Recovery error: $e');
+      LoggerService.error('❌ Recovery error: $e');
       setState(() {
         _state = RecoveryState.failed;
         _errorMessage = 'Failed to start recovery: ${e.toString()}';
@@ -163,7 +164,7 @@ class _RecoverWithGuysScreenState extends State<RecoverWithGuysScreen>
         }
       },
       onError: (error) {
-        print('❌ Share listening error: $error');
+        LoggerService.error('❌ Share listening error: $error');
       },
     );
 

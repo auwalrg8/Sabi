@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:uuid/uuid.dart';
 import 'package:sabi_wallet/core/models/notification_model.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Service to listen to Breez SDK events and trigger notifications
 /// - Listens to PaymentReceived events
@@ -46,12 +47,12 @@ class NotificationListenerService {
         onDidReceiveNotificationResponse: _onNotificationTap,
       );
 
-      print('✅ Notification service initialized');
+      LoggerService.debug('✅ Notification service initialized');
 
       // Start listening to Breez SDK events
       _startListeningToBreezEvents();
     } catch (e) {
-      print('❌ Error initializing notification service: $e');
+      LoggerService.error('❌ Error initializing notification service: $e');
     }
   }
 
@@ -62,9 +63,9 @@ class NotificationListenerService {
       // This assumes BreezSparkService.eventsStream is available
       // PaymentReceived event handling
 
-      print('🔔 Started listening to Breez SDK events');
+      LoggerService.debug('🔔 Started listening to Breez SDK events');
     } catch (e) {
-      print('❌ Error listening to Breez events: $e');
+      LoggerService.error('❌ Error listening to Breez events: $e');
     }
   }
 
@@ -104,9 +105,9 @@ class NotificationListenerService {
       // Trigger in-app banner
       _triggerInAppBanner(notification);
 
-      print('✅ Payment received notification created: ${notification.id}');
+      LoggerService.debug('✅ Payment received notification created: ${notification.id}');
     } catch (e) {
-      print('❌ Error handling payment received: $e');
+      LoggerService.error('❌ Error handling payment received: $e');
     }
   }
 
@@ -133,9 +134,9 @@ class NotificationListenerService {
       await _showLocalNotification(notification);
       _triggerInAppBanner(notification);
 
-      print('✅ Zap notification created');
+      LoggerService.debug('✅ Zap notification created');
     } catch (e) {
-      print('❌ Error handling zap received: $e');
+      LoggerService.error('❌ Error handling zap received: $e');
     }
   }
 
@@ -166,7 +167,7 @@ class NotificationListenerService {
         ),
       );
     } catch (e) {
-      print('❌ Error showing local notification: $e');
+      LoggerService.error('❌ Error showing local notification: $e');
     }
   }
 
@@ -174,7 +175,7 @@ class NotificationListenerService {
   void _triggerInAppBanner(NotificationItem notification) {
     // This will be handled by a Riverpod provider that listens to this service
     // For now, just log it
-    print('📢 In-app banner triggered for: ${notification.title}');
+    LoggerService.debug('📢 In-app banner triggered for: ${notification.title}');
   }
 
   /// Add notification to in-memory storage
@@ -182,7 +183,7 @@ class NotificationListenerService {
     try {
       _notifications.insert(0, notification); // Newest first
     } catch (e) {
-      print('❌ Error adding notification: $e');
+      LoggerService.error('❌ Error adding notification: $e');
     }
   }
 
@@ -191,7 +192,7 @@ class NotificationListenerService {
     try {
       return List.from(_notifications);
     } catch (e) {
-      print('❌ Error getting notifications: $e');
+      LoggerService.error('❌ Error getting notifications: $e');
       return [];
     }
   }
@@ -203,7 +204,7 @@ class NotificationListenerService {
           .where((notification) => !notification.isRead)
           .length;
     } catch (e) {
-      print('❌ Error getting unread count: $e');
+      LoggerService.error('❌ Error getting unread count: $e');
       return 0;
     }
   }
@@ -214,10 +215,10 @@ class NotificationListenerService {
       final index = _notifications.indexWhere((n) => n.id == notificationId);
       if (index >= 0) {
         _notifications[index].isRead = true;
-        print('✅ Notification marked as read: $notificationId');
+        LoggerService.debug('✅ Notification marked as read: $notificationId');
       }
     } catch (e) {
-      print('❌ Error marking notification as read: $e');
+      LoggerService.error('❌ Error marking notification as read: $e');
     }
   }
 
@@ -227,9 +228,9 @@ class NotificationListenerService {
       for (final notification in _notifications) {
         notification.isRead = true;
       }
-      print('✅ All notifications marked as read');
+      LoggerService.debug('✅ All notifications marked as read');
     } catch (e) {
-      print('❌ Error marking all as read: $e');
+      LoggerService.error('❌ Error marking all as read: $e');
     }
   }
 
@@ -237,9 +238,9 @@ class NotificationListenerService {
   Future<void> deleteNotification(String notificationId) async {
     try {
       _notifications.removeWhere((n) => n.id == notificationId);
-      print('✅ Notification deleted: $notificationId');
+      LoggerService.debug('✅ Notification deleted: $notificationId');
     } catch (e) {
-      print('❌ Error deleting notification: $e');
+      LoggerService.error('❌ Error deleting notification: $e');
     }
   }
 
@@ -247,15 +248,15 @@ class NotificationListenerService {
   Future<void> clearAllNotifications() async {
     try {
       _notifications.clear();
-      print('✅ All notifications cleared');
+      LoggerService.debug('✅ All notifications cleared');
     } catch (e) {
-      print('❌ Error clearing notifications: $e');
+      LoggerService.error('❌ Error clearing notifications: $e');
     }
   }
 
   /// Handle notification tap
   void _onNotificationTap(NotificationResponse response) {
-    print('📱 Notification tapped: ${response.payload}');
+    LoggerService.debug('📱 Notification tapped: ${response.payload}');
     // Navigate to notification center or specific transaction
     // This will be handled by the app router
   }
@@ -273,9 +274,9 @@ class NotificationListenerService {
   Future<void> dispose() async {
     try {
       _notifications.clear();
-      print('✅ Notification service disposed');
+      LoggerService.debug('✅ Notification service disposed');
     } catch (e) {
-      print('❌ Error disposing notification service: $e');
+      LoggerService.error('❌ Error disposing notification service: $e');
     }
   }
 }

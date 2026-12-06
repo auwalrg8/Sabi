@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../hodl_hodl_service.dart';
 import '../models/hodl_hodl_models.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Provider for the HodlHodl service singleton
 final hodlHodlServiceProvider = Provider<HodlHodlService>((ref) {
@@ -75,7 +76,7 @@ final hodlHodlOffersProvider = FutureProvider<List<HodlHodlOffer>>((ref) async {
     );
   } catch (e) {
     // Return empty list on error but log it
-    print('Error fetching HodlHodl offers: $e');
+    LoggerService.error('Error fetching HodlHodl offers: $e');
     return [];
   }
 });
@@ -87,7 +88,7 @@ final hodlHodlOfferProvider = FutureProvider.family<HodlHodlOffer?, String>((ref
   try {
     return await service.getOffer(offerId);
   } catch (e) {
-    print('Error fetching HodlHodl offer $offerId: $e');
+    LoggerService.error('Error fetching HodlHodl offer $offerId: $e');
     return null;
   }
 });
@@ -102,7 +103,7 @@ final hodlHodlContractsProvider = FutureProvider<List<HodlHodlContract>>((ref) a
   try {
     return await service.getMyContracts();
   } catch (e) {
-    print('Error fetching HodlHodl contracts: $e');
+    LoggerService.error('Error fetching HodlHodl contracts: $e');
     return [];
   }
 });
@@ -117,7 +118,7 @@ final hodlHodlActiveContractsProvider = FutureProvider<List<HodlHodlContract>>((
   try {
     return await service.getActiveContracts();
   } catch (e) {
-    print('Error fetching active HodlHodl contracts: $e');
+    LoggerService.error('Error fetching active HodlHodl contracts: $e');
     return [];
   }
 });
@@ -129,7 +130,7 @@ final hodlHodlContractProvider = FutureProvider.family<HodlHodlContract?, String
   try {
     return await service.getContract(contractId);
   } catch (e) {
-    print('Error fetching HodlHodl contract $contractId: $e');
+    LoggerService.error('Error fetching HodlHodl contract $contractId: $e');
     return null;
   }
 });
@@ -141,7 +142,7 @@ final hodlHodlChatMessagesProvider = FutureProvider.family<List<HodlHodlChatMess
   try {
     return await service.getChatMessages(contractId);
   } catch (e) {
-    print('Error fetching chat messages for contract $contractId: $e');
+    LoggerService.error('Error fetching chat messages for contract $contractId: $e');
     return [];
   }
 });
@@ -153,7 +154,7 @@ final hodlHodlCurrenciesProvider = FutureProvider<List<Map<String, dynamic>>>((r
   try {
     return await service.getCurrencies();
   } catch (e) {
-    print('Error fetching currencies: $e');
+    LoggerService.error('Error fetching currencies: $e');
     return [];
   }
 });
@@ -165,7 +166,7 @@ final hodlHodlPaymentMethodsProvider = FutureProvider<List<Map<String, dynamic>>
   try {
     return await service.getPaymentMethods(country: 'Nigeria');
   } catch (e) {
-    print('Error fetching payment methods: $e');
+    LoggerService.error('Error fetching payment methods: $e');
     return [];
   }
 });

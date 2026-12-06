@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Health status for a guardian
 enum GuardianHealthStatus {
@@ -228,10 +229,10 @@ class SocialRecoveryService {
         }),
       );
 
-      print('✅ Split seed into 5 Shamir shares (3-of-5 threshold)');
+      LoggerService.debug('✅ Split seed into 5 Shamir shares (3-of-5 threshold)');
       return shares;
     } catch (e) {
-      print('❌ Error splitting seed: $e');
+      LoggerService.error('❌ Error splitting seed: $e');
       rethrow;
     }
   }
@@ -292,7 +293,7 @@ class SocialRecoveryService {
 
       return utf8.decode(reconstructedBytes);
     } catch (e) {
-      print('❌ Error reconstructing seed: $e');
+      LoggerService.error('❌ Error reconstructing seed: $e');
       rethrow;
     }
   }
@@ -345,15 +346,15 @@ class SocialRecoveryService {
           message: dmContent,
         );
 
-        print('✅ Sent recovery share ${shareIndex + 1} to ${contact.name}');
+        LoggerService.debug('✅ Sent recovery share ${shareIndex + 1} to ${contact.name}');
       }
 
       // Store recovery contact info securely
       await _storeRecoveryContacts(selectedContacts);
 
-      print('✅ Recovery shares sent to ${shareAssignments.length} contacts');
+      LoggerService.debug('✅ Recovery shares sent to ${shareAssignments.length} contacts');
     } catch (e) {
-      print('❌ Error sending recovery shares: $e');
+      LoggerService.error('❌ Error sending recovery shares: $e');
       rethrow;
     }
   }
@@ -366,9 +367,9 @@ class SocialRecoveryService {
       await init();
       final contactsJson = jsonEncode(contacts.map((c) => c.toJson()).toList());
       await _secureStorage.write(key: _storageKey, value: contactsJson);
-      print('✅ Recovery contacts stored');
+      LoggerService.debug('✅ Recovery contacts stored');
     } catch (e) {
-      print('❌ Error storing contacts: $e');
+      LoggerService.error('❌ Error storing contacts: $e');
       rethrow;
     }
   }
@@ -385,7 +386,7 @@ class SocialRecoveryService {
           .map((json) => RecoveryContact.fromJson(json as Map<String, dynamic>))
           .toList();
     } catch (e) {
-      print('❌ Error reading contacts: $e');
+      LoggerService.error('❌ Error reading contacts: $e');
       return [];
     }
   }
@@ -423,12 +424,12 @@ class SocialRecoveryService {
           targetNpub: contact.npub,
           message: requestContent,
         );
-        print('✅ Sent recovery request to ${contact.name}');
+        LoggerService.debug('✅ Sent recovery request to ${contact.name}');
       }
 
-      print('✅ Recovery requests sent to ${contacts.length} contacts');
+      LoggerService.debug('✅ Recovery requests sent to ${contacts.length} contacts');
     } catch (e) {
-      print('❌ Error requesting recovery shares: $e');
+      LoggerService.error('❌ Error requesting recovery shares: $e');
       rethrow;
     }
   }
@@ -483,11 +484,11 @@ class SocialRecoveryService {
           }
         } catch (e) {
           // Skip unparseable DMs
-          print('⚠️ Could not parse DM: $e');
+          LoggerService.warn('⚠️ Could not parse DM: $e');
         }
       }
     } catch (e) {
-      print('❌ Error listening for recovery shares: $e');
+      LoggerService.error('❌ Error listening for recovery shares: $e');
       rethrow;
     }
   }
@@ -504,11 +505,11 @@ class SocialRecoveryService {
           ownerNpub: share.senderNpub,
           receivedAt: share.timestamp,
         );
-        print(
+        LoggerService.debug(
           '✅ Stored received share #${share.index} from ${share.senderNpub}',
         );
       } catch (e) {
-        print('⚠️ Could not store received share: $e');
+        LoggerService.warn('⚠️ Could not store received share: $e');
       }
       yield share;
     }
@@ -544,7 +545,7 @@ class SocialRecoveryService {
           receivedAt: share.timestamp,
         );
 
-        print('✅ Received and stored recovery share #${share.index}');
+        LoggerService.debug('✅ Received and stored recovery share #${share.index}');
         return share;
       }
 
@@ -569,10 +570,10 @@ class SocialRecoveryService {
       // Reconstruct the seed
       final recoveredSeed = reconstructSeedFromShares(shareData);
 
-      print('✅ Successfully recovered wallet seed');
+      LoggerService.debug('✅ Successfully recovered wallet seed');
       return recoveredSeed;
     } catch (e) {
-      print('❌ Error recovering wallet: $e');
+      LoggerService.error('❌ Error recovering wallet: $e');
       return null;
     }
   }
@@ -584,9 +585,9 @@ class SocialRecoveryService {
       await _secureStorage.delete(key: _storageKey);
       await _secureStorage.delete(key: _recoverySharesKey);
       await _secureStorage.delete(key: _shareKeysKey);
-      print('✅ Recovery data cleared');
+      LoggerService.debug('✅ Recovery data cleared');
     } catch (e) {
-      print('❌ Error clearing recovery data: $e');
+      LoggerService.error('❌ Error clearing recovery data: $e');
       rethrow;
     }
   }
@@ -618,10 +619,10 @@ class SocialRecoveryService {
       // Update stored contacts with new lastSeen times
       await _storeRecoveryContacts(updatedContacts);
 
-      print('✅ Pinged ${contacts.length} guardians');
+      LoggerService.debug('✅ Pinged ${contacts.length} guardians');
       return updatedContacts;
     } catch (e) {
-      print('❌ Error pinging guardians: $e');
+      LoggerService.error('❌ Error pinging guardians: $e');
       return [];
     }
   }
@@ -650,7 +651,7 @@ class SocialRecoveryService {
 
       return null;
     } catch (e) {
-      print('⚠️ Could not check activity for $npub: $e');
+      LoggerService.warn('⚠️ Could not check activity for $npub: $e');
       return null;
     }
   }
@@ -665,10 +666,10 @@ class SocialRecoveryService {
       if (index >= 0) {
         contacts[index] = updatedContact;
         await _storeRecoveryContacts(contacts);
-        print('✅ Updated guardian: ${updatedContact.name}');
+        LoggerService.debug('✅ Updated guardian: ${updatedContact.name}');
       }
     } catch (e) {
-      print('❌ Error updating guardian: $e');
+      LoggerService.error('❌ Error updating guardian: $e');
       rethrow;
     }
   }
@@ -729,7 +730,7 @@ class SocialRecoveryService {
         );
       } catch (e) {
         // Non-critical if revocation notice fails
-        print('⚠️ Could not send revocation notice: $e');
+        LoggerService.warn('⚠️ Could not send revocation notice: $e');
       }
 
       // Update stored contacts
@@ -742,9 +743,9 @@ class SocialRecoveryService {
       contacts[index] = updatedNewGuardian;
       await _storeRecoveryContacts(contacts);
 
-      print('✅ Replaced guardian ${oldGuardian.name} with ${newGuardian.name}');
+      LoggerService.debug('✅ Replaced guardian ${oldGuardian.name} with ${newGuardian.name}');
     } catch (e) {
-      print('❌ Error replacing guardian: $e');
+      LoggerService.error('❌ Error replacing guardian: $e');
       rethrow;
     }
   }
@@ -759,7 +760,7 @@ class SocialRecoveryService {
 
       final contacts = await getRecoveryContacts();
       if (contacts.length >= 5) {
-        print('⚠️ Cannot add more than 5 guardians');
+        LoggerService.warn('⚠️ Cannot add more than 5 guardians');
         return false;
       }
 
@@ -773,7 +774,7 @@ class SocialRecoveryService {
       }
 
       if (nextIndex > 5) {
-        print('⚠️ All share indices used');
+        LoggerService.warn('⚠️ All share indices used');
         return false;
       }
 
@@ -808,10 +809,10 @@ class SocialRecoveryService {
       contacts.add(updatedGuardian);
       await _storeRecoveryContacts(contacts);
 
-      print('✅ Added guardian: ${newGuardian.name} with share $nextIndex');
+      LoggerService.debug('✅ Added guardian: ${newGuardian.name} with share $nextIndex');
       return true;
     } catch (e) {
-      print('❌ Error adding guardian: $e');
+      LoggerService.error('❌ Error adding guardian: $e');
       return false;
     }
   }
@@ -823,7 +824,7 @@ class SocialRecoveryService {
 
       final contacts = await getRecoveryContacts();
       if (contacts.length <= 3) {
-        print('⚠️ Cannot have fewer than 3 guardians');
+        LoggerService.warn('⚠️ Cannot have fewer than 3 guardians');
         return false;
       }
 
@@ -844,17 +845,17 @@ class SocialRecoveryService {
           message: revokeContent,
         );
       } catch (e) {
-        print('⚠️ Could not send revocation notice: $e');
+        LoggerService.warn('⚠️ Could not send revocation notice: $e');
       }
 
       // Remove from stored contacts
       contacts.removeWhere((c) => c.npub == guardian.npub);
       await _storeRecoveryContacts(contacts);
 
-      print('✅ Removed guardian: ${guardian.name}');
+      LoggerService.debug('✅ Removed guardian: ${guardian.name}');
       return true;
     } catch (e) {
-      print('❌ Error removing guardian: $e');
+      LoggerService.error('❌ Error removing guardian: $e');
       return false;
     }
   }
@@ -914,7 +915,7 @@ class SocialRecoveryService {
         'overallStatus': overall,
       };
     } catch (e) {
-      print('❌ Error getting recovery health: $e');
+      LoggerService.error('❌ Error getting recovery health: $e');
       return {
         'isSetUp': false,
         'healthyCount': 0,
@@ -973,20 +974,20 @@ class SocialRecoveryService {
             ),
           );
 
-          print('✅ Sent share $shareIndex to ${contact.name}');
+          LoggerService.debug('✅ Sent share $shareIndex to ${contact.name}');
         } catch (e) {
           // Mark as not delivered
           updatedContacts.add(
             contact.copyWith(shareIndex: shareIndex, shareDelivered: false),
           );
-          print('❌ Failed to send share to ${contact.name}: $e');
+          LoggerService.error('❌ Failed to send share to ${contact.name}: $e');
         }
       }
 
       await _storeRecoveryContacts(updatedContacts);
       return updatedContacts;
     } catch (e) {
-      print('❌ Error sending recovery shares: $e');
+      LoggerService.error('❌ Error sending recovery shares: $e');
       rethrow;
     }
   }
@@ -1046,9 +1047,9 @@ class SocialRecoveryService {
           }).toList();
 
       await _storeRecoveryContacts(updatedContacts);
-      print('✅ Re-sent share to ${guardian.name}');
+      LoggerService.debug('✅ Re-sent share to ${guardian.name}');
     } catch (e) {
-      print('❌ Error re-sending share: $e');
+      LoggerService.error('❌ Error re-sending share: $e');
       rethrow;
     }
   }
@@ -1079,7 +1080,7 @@ class SocialRecoveryService {
             message: revokeContent,
           );
         } catch (e) {
-          print('⚠️ Could not send revocation notice to ${guardian.name}: $e');
+          LoggerService.warn('⚠️ Could not send revocation notice to ${guardian.name}: $e');
         }
       }
 
@@ -1133,19 +1134,19 @@ class SocialRecoveryService {
             ),
           );
 
-          print('✅ Sent new share $shareIndex to ${guardian.name}');
+          LoggerService.debug('✅ Sent new share $shareIndex to ${guardian.name}');
         } catch (e) {
           updatedContacts.add(
             guardian.copyWith(shareIndex: shareIndex, shareDelivered: false),
           );
-          print('❌ Failed to send new share to ${guardian.name}: $e');
+          LoggerService.error('❌ Failed to send new share to ${guardian.name}: $e');
         }
       }
 
       await _storeRecoveryContacts(updatedContacts);
-      print('✅ Revoked and regenerated all shares');
+      LoggerService.debug('✅ Revoked and regenerated all shares');
     } catch (e) {
-      print('❌ Error revoking and regenerating shares: $e');
+      LoggerService.error('❌ Error revoking and regenerating shares: $e');
       rethrow;
     }
   }
@@ -1172,7 +1173,7 @@ class SocialRecoveryService {
       'received_at': receivedAt.toIso8601String(),
     });
     await _secureStorage.write(key: _guardianReceivedShareKey, value: data);
-    print('✅ Stored received recovery share (index $shareIndex)');
+    LoggerService.debug('✅ Stored received recovery share (index $shareIndex)');
   }
 
   /// Get the stored received share (if this user is a guardian for someone)
@@ -1194,7 +1195,7 @@ class SocialRecoveryService {
   static Future<void> deleteReceivedShare() async {
     await init();
     await _secureStorage.delete(key: _guardianReceivedShareKey);
-    print('✅ Deleted received recovery share');
+    LoggerService.debug('✅ Deleted received recovery share');
   }
 
   /// Send the stored share to a requester (when guardian approves recovery request)
@@ -1223,7 +1224,7 @@ class SocialRecoveryService {
       message: dmContent,
     );
 
-    print('✅ Sent stored share to requester $requesterNpub');
+    LoggerService.debug('✅ Sent stored share to requester $requesterNpub');
   }
 
   /// Get the share data formatted for manual copy/paste
@@ -1261,7 +1262,7 @@ class SocialRecoveryService {
         timestamp: DateTime.now(),
       );
     } catch (e) {
-      print('❌ Failed to parse manual share: $e');
+      LoggerService.error('❌ Failed to parse manual share: $e');
       return null;
     }
   }
