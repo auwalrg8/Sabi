@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
 import 'package:sabi_wallet/features/vtu/presentation/screens/utilities_hub_screen.dart';
@@ -80,6 +82,24 @@ class MoreScreen extends StatelessWidget {
                 },
               ),
               SizedBox(height: 16.h),
+
+              // Hidden behind a compile-time flag (off by default).
+              if (FeatureFlags.ecashBeta) ...[
+                _MoreActionButton(
+                  icon: Icons.toll_outlined,
+                  label: 'Ecash (beta)',
+                  description: 'Cashu test wallet. Not real money',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EcashBetaScreen(),
+                      ),
+                    );
+                  },
+                ),
+                SizedBox(height: 16.h),
+              ],
 
               // Placeholder for future services
               Expanded(

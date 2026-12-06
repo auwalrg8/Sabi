@@ -1,0 +1,242 @@
+import 'dart:convert';
+
+import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
+
+/// In-memory [CashuWallet] for development, UI work and tests.
+///
+/// No network, no mint, no real money. Tokens look like
+/// `cashuFake<base64>` and only this fake (sharing a [FakeCashuLedger])
+/// accepts them. Mint quotes must be marked paid with [simulatePayment],
+/// standing in for paying the Lightning invoice.
+class FakeCashuWallet implements CashuWallet {
+  FakeCashuWallet({
+    this.mintUrl = 'https://fake-mint.invalid',
+    FakeCashuLedger? ledger,
+    DateTime Function()? clock,
+  }) : _ledger = ledger ?? FakeCashuLedger(),
+       _now = clock ?? DateTime.now;
+
+  static const String tokenPrefix = 'cashuFake';
+
+  @override
+  final String mintUrl;
+
+  final FakeCashuLedger _ledger;
+  final DateTime Function() _now;
+  final Map<String, MintQuote> _mintQuotes = {};
+  final Map<String, MeltQuote> _meltQuotes = {};
+  int _balance = 0;
+  int _counter = 0;
+
+  String _nextId(String kind) => '$kind-${++_counter}';
+
+  @override
+  Future<int> balance() async => _balance;
+
+  @override
+  Future<MintQuote> mintQuote(int amountSats) async {
+    _requirePositive(amountSats);
+    final id = _nextId('mintq');
+    final quote = MintQuote(
+      id: id,
+      request: 'lnbcfake${amountSats}n1$id',
+      amountSats: amountSats,
+      state: MintQuoteState.unpaid,
+      expiry: _now().add(const Duration(minutes: 10)),
+    );
+    _mintQuotes[id] = quote;
+    return quote;
+  }
+
+  /// Test/dev helper: pretend the quote's Lightning invoice was paid.
+  void simulatePayment(String quoteId) {
+    final quote = _requireMintQuote(quoteId);
+    if (quote.state == MintQuoteState.unpaid) {
+      _mintQuotes[quoteId] = quote.copyWith(state: MintQuoteState.paid);
+    }
+  }
+
+  @override
+  Future<MintQuote> checkMintQuote(String quoteId) async =>
+      _requireMintQuote(quoteId);
+
+  @override
+  Future<int> mint(String quoteId) async {
+    final quote = _requireMintQuote(quoteId);
+    switch (quote.state) {
+      case MintQuoteState.unpaid:
+        throw const CashuException(
+          CashuErrorCode.quoteNotPaid,
+          'Mint quote has not been paid',
+        );
+      case MintQuoteState.issued:
+        throw const CashuException(
+          CashuErrorCode.quoteAlreadyIssued,
+          'Ecash for this quote was already minted',
+        );
+      case MintQuoteState.paid:
+        _mintQuotes[quoteId] = quote.copyWith(state: MintQuoteState.issued);
+        _balance += quote.amountSats;
+        return quote.amountSats;
+    }
+  }
+
+  @override
+  Future<String> sendToken(int amountSats) async {
+    _requirePositive(amountSats);
+    _requireBalance(amountSats);
+    final tokenId = _ledger.issue(amountSats, mintUrl);
+    _balance -= amountSats;
+    final payload = jsonEncode({'id': tokenId, 'amount': amountSats});
+    return '$tokenPrefix${base64Url.encode(utf8.encode(payload))}';
+  }
+
+  @override
+  Future<int> receiveToken(String token) async {
+    final tokenId = _decodeTokenId(token.trim());
+    final amount = _ledger.redeem(tokenId, mintUrl);
+    _balance += amount;
+    return amount;
+  }
+
+  @override
+  Future<MeltQuote> meltQuote(String bolt11Invoice) async {
+    final amount = parseBolt11AmountSats(bolt11Invoice);
+    if (amount == null || amount <= 0) {
+      throw const CashuException(
+        CashuErrorCode.invalidInvoice,
+        'Invoice must be a BOLT11 invoice with an amount',
+      );
+    }
+    final id = _nextId('meltq');
+    final quote = MeltQuote(
+      id: id,
+      request: bolt11Invoice,
+      amountSats: amount,
+      feeReserveSats: amount ~/ 100 < 1 ? 1 : amount ~/ 100,
+      expiry: _now().add(const Duration(minutes: 10)),
+    );
+    _meltQuotes[id] = quote;
+    return quote;
+  }
+
+  @override
+  Future<MeltResult> melt(String quoteId) async {
+    final quote = _meltQuotes.remove(quoteId);
+    if (quote == null) {
+      throw const CashuException(
+        CashuErrorCode.quoteNotFound,
+        'Unknown melt quote',
+      );
+    }
+    final total = quote.amountSats + quote.feeReserveSats;
+    _requireBalance(total);
+    // The fake "routes" for free: the whole fee reserve is returned as change.
+    _balance -= quote.amountSats;
+    return MeltResult(paid: true, amountSats: quote.amountSats, feePaidSats: 0);
+  }
+
+  MintQuote _requireMintQuote(String quoteId) {
+    final quote = _mintQuotes[quoteId];
+    if (quote == null) {
+      throw const CashuException(
+        CashuErrorCode.quoteNotFound,
+        'Unknown mint quote',
+      );
+    }
+    return quote;
+  }
+
+  void _requirePositive(int amountSats) {
+    if (amountSats <= 0) {
+      throw const CashuException(
+        CashuErrorCode.invalidAmount,
+        'Amount must be greater than zero',
+      );
+    }
+  }
+
+  void _requireBalance(int amountSats) {
+    if (amountSats > _balance) {
+      throw const CashuException(
+        CashuErrorCode.insufficientBalance,
+        'Not enough ecash',
+      );
+    }
+  }
+
+  String _decodeTokenId(String token) {
+    const invalid = CashuException(
+      CashuErrorCode.invalidToken,
+      'Not a valid ecash token',
+    );
+    if (!token.startsWith(tokenPrefix)) throw invalid;
+    try {
+      final json = utf8.decode(
+        base64Url.decode(token.substring(tokenPrefix.length)),
+      );
+      final map = jsonDecode(json) as Map<String, dynamic>;
+      return map['id'] as String;
+    } catch (_) {
+      throw invalid;
+    }
+  }
+
+  /// Amount in sats encoded in a BOLT11 human-readable part, e.g.
+  /// `lnbc2500u1...` = 250,000 sats. Returns null if there is no amount.
+  static int? parseBolt11AmountSats(String invoice) {
+    final match = RegExp(
+      r'^ln(?:bc|tb|bcrt|tbs)(\d+)([munp]?)1',
+    ).firstMatch(invoice.trim().toLowerCase());
+    if (match == null) return null;
+    final value = BigInt.parse(match.group(1)!);
+    // 1 BTC = 100,000,000 sats; multipliers are fractions of a BTC.
+    final millisats = switch (match.group(2)) {
+      'm' => value * BigInt.from(100000000),
+      'u' => value * BigInt.from(100000),
+      'n' => value * BigInt.from(100),
+      'p' => value ~/ BigInt.from(10),
+      _ => value * BigInt.from(100000000000),
+    };
+    return (millisats ~/ BigInt.from(1000)).toInt();
+  }
+}
+
+/// Shared record of issued fake tokens, so tokens can move between
+/// [FakeCashuWallet] instances (sender and receiver) and be spent only once.
+class FakeCashuLedger {
+  final Map<String, _FakeToken> _tokens = {};
+  int _counter = 0;
+
+  String issue(int amountSats, String mintUrl) {
+    final id = 'tok-${++_counter}-${DateTime.now().microsecondsSinceEpoch}';
+    _tokens[id] = _FakeToken(amountSats, mintUrl);
+    return id;
+  }
+
+  int redeem(String tokenId, String mintUrl) {
+    final token = _tokens[tokenId];
+    if (token == null || token.mintUrl != mintUrl) {
+      throw const CashuException(
+        CashuErrorCode.invalidToken,
+        'Token is not from this mint',
+      );
+    }
+    if (token.spent) {
+      throw const CashuException(
+        CashuErrorCode.tokenAlreadySpent,
+        'Token has already been claimed',
+      );
+    }
+    token.spent = true;
+    return token.amountSats;
+  }
+}
+
+class _FakeToken {
+  _FakeToken(this.amountSats, this.mintUrl);
+
+  final int amountSats;
+  final String mintUrl;
+  bool spent = false;
+}
