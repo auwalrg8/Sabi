@@ -30,6 +30,7 @@ class PaymentRecord {
   final int paymentTime; // Unix timestamp in milliseconds from Breez SDK
   final String description;
   final String? bolt11;
+  final String? txid;
   final bool isIncoming;
 
   PaymentRecord({
@@ -39,6 +40,7 @@ class PaymentRecord {
     required this.paymentTime,
     this.description = '',
     this.bolt11,
+    this.txid,
     this.isIncoming = true,
   });
 }
@@ -841,14 +843,16 @@ class BreezSparkService {
     try {
       debugPrint('💸 Sending to: $identifier');
 
-      // Step 1: Prepare
+      // Step 1: Prepare (with timeout guard)
       final prepReq = PrepareSendPaymentRequest(
         paymentRequest: identifier,
         amount: sats != null ? BigInt.from(sats) : null,
       );
-      final prepResponse = await _sdk!.prepareSendPayment(request: prepReq);
+      final prepResponse = await _sdk!
+          .prepareSendPayment(request: prepReq)
+          .timeout(const Duration(seconds: 10));
 
-      // Step 2: Send with options
+      // Step 2: Send with options (with timeout guard)
       final options = SendPaymentOptions.bolt11Invoice(
         preferSpark: false,
         completionTimeoutSecs: 30,
@@ -858,7 +862,9 @@ class BreezSparkService {
         options: options,
         idempotencyKey: const Uuid().v4(),
       );
-      final sendResponse = await _sdk!.sendPayment(request: sendReq);
+      final sendResponse = await _sdk!.sendPayment(request: sendReq).timeout(
+            const Duration(seconds: 45),
+          );
 
       debugPrint('✅ Payment sent: ${sendResponse.payment.id}');
 
@@ -871,6 +877,11 @@ class BreezSparkService {
         'amount': sendResponse.payment.amount,
         'fees': sendResponse.payment.fees,
       };
+    } on TimeoutException catch (e) {
+      debugPrint('❌ Send timed out: $e');
+      // The SDK call is not cancelled by .timeout(); the payment may still
+      // complete. Never invite a blind retry (new idempotency key = double pay).
+      throw Exception(paymentMayStillBeProcessingMessage);
     } catch (e) {
       debugPrint('❌ Send failed: $e');
       rethrow;
@@ -929,6 +940,7 @@ class BreezSparkService {
             paymentTime: _timestampToMillis(p.timestamp),
             description: _extractDescription(p.details),
             bolt11: _extractInvoice(p.details),
+            txid: _extractOnchainTxId(p.details),
             // isIncoming: check if amount indicates incoming
             isIncoming: p.paymentType == PaymentType.receive,
           ),
@@ -955,6 +967,17 @@ class BreezSparkService {
     // Invoice info is in the sealed class variants
     // For now return null - actual invoice is from payment request
     return null;
+  }
+
+  // Helper to extract the on-chain transaction id from PaymentDetails.
+  // Only withdrawals and deposits have one; Lightning/Spark payments return
+  // null (their 64-hex payment hash is NOT a Bitcoin txid).
+  static String? _extractOnchainTxId(PaymentDetails? details) {
+    return switch (details) {
+      PaymentDetails_Withdraw(:final txId) => txId,
+      PaymentDetails_Deposit(:final txId) => txId,
+      _ => null,
+    };
   }
 
   // Helper to extract amount from payment details if p.amount is 0
@@ -1130,6 +1153,7 @@ class BreezSparkService {
         paymentTime: DateTime.now().millisecondsSinceEpoch,
         description: 'Auto-claimed on-chain deposit $txid:$vout',
         bolt11: null,
+        txid: txid,
         isIncoming: true,
       );
 
@@ -1151,6 +1175,7 @@ class BreezSparkService {
           'paymentTime': rec.paymentTime,
           'description': rec.description,
           'bolt11': rec.bolt11,
+          'txid': rec.txid,
           'isIncoming': rec.isIncoming,
         });
         await _box.put('payments', list);
@@ -1284,6 +1309,18 @@ class BreezSparkService {
     String? recipientName,
   }) async {
     if (_sdk == null) {
+      // Simulated sends are debug-only: in release a missing native library
+      // must surface as an error, never as a fake successful payment.
+      if (_useMockSDK && kDebugMode) {
+        debugPrint('ℹ️ Mock SDK active - simulating sendBitcoinPayment');
+        await Future.delayed(const Duration(seconds: 1));
+        final mockAmount = prepareResponse.amount;
+        return {
+          'payment': null,
+          'amount': mockAmount,
+          'fees': BigInt.zero,
+        };
+      }
       throw Exception('SDK not initialized');
     }
     
@@ -1305,27 +1342,34 @@ class BreezSparkService {
     
     try {
       debugPrint('💸 Sending Bitcoin payment with speed: $speed');
-      final response = await _sdk!.sendPayment(
-        request: SendPaymentRequest(
-          prepareResponse: prepareResponse,
-          options: SendPaymentOptions.bitcoinAddress(
-            confirmationSpeed: speed,
-          ),
-          idempotencyKey: pendingId,
-        ),
-      );
-      
+
+      final response = await _sdk!
+          .sendPayment(
+            request: SendPaymentRequest(
+              prepareResponse: prepareResponse,
+              options: SendPaymentOptions.bitcoinAddress(
+                confirmationSpeed: speed,
+              ),
+              idempotencyKey: pendingId,
+            ),
+          )
+          .timeout(const Duration(seconds: 60));
+
       debugPrint('✅ Bitcoin payment sent: ${response.payment.id}');
-      
+
       // Update balance
       final balance = await getBalance();
       _balanceStream.add(balance);
-      
+
       return {
         'payment': response.payment,
         'amount': response.payment.amount,
         'fees': response.payment.fees,
+        'txid': _extractOnchainTxId(response.payment.details),
       };
+    } on TimeoutException catch (e) {
+      debugPrint('❌ Bitcoin payment timed out: $e');
+      throw Exception(paymentMayStillBeProcessingMessage);
     } catch (e) {
       debugPrint('❌ Bitcoin payment failed: $e');
       rethrow;
@@ -1382,8 +1426,18 @@ class BreezSparkService {
   // ============================================================================
   
   /// Converts SDK errors into user-friendly messages
+  /// Shown when a send call times out. The payment may still settle, so the
+  /// user must check history rather than retry blindly.
+  static const String paymentMayStillBeProcessingMessage =
+      'Payment may still be processing. Check your transaction history '
+      'before trying again.';
+
   static String getUserFriendlyErrorMessage(dynamic error) {
     final errorString = error.toString().toLowerCase();
+
+    if (errorString.contains('may still be processing')) {
+      return paymentMayStillBeProcessingMessage;
+    }
     
     // Spark internal validation errors (signing/leaf issues)
     if (errorString.contains('signing jobs') || 

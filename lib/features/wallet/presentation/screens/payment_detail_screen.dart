@@ -89,7 +89,7 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
         timestamp: DateTime.fromMillisecondsSinceEpoch(
           widget.payment.paymentTime * 1000,
         ),
-        transactionId: widget.payment.id,
+        transactionId: widget.payment.txid ?? widget.payment.id,
       );
       await ReceiptService.shareAsPdf(data);
     } finally {
@@ -395,6 +395,18 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                                     _buildInvoiceRow(
                                       context,
                                       widget.payment.bolt11!,
+                                    ),
+                                  ],
+                                  if (widget.payment.txid != null && widget.payment.txid!.isNotEmpty) ...[
+                                    Divider(
+                                      color: AppColors.textSecondary,
+                                      height: 32.h,
+                                    ),
+                                    _buildDetailRow(
+                                      'Transaction ID',
+                                      widget.payment.txid!,
+                                      Icons.link,
+                                      AppColors.textSecondary,
                                     ),
                                   ],
                                 ],

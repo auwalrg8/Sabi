@@ -477,7 +477,7 @@ class _SendScreenState extends ConsumerState<SendScreen>
       final amountSats = BreezSparkService.extractSendAmountSats(result);
       final feeFiat = _fiatPerSat != null ? feeSats * _fiatPerSat! : 0.0;
       final amountFiat = _fiatPerSat != null ? _amountFiat() : 0.0;
-      final transactionId = (result['payment'] as dynamic)?.id as String?;
+      final transactionId = (result['txid'] as String?) ?? (result['payment'] as dynamic)?.id as String?;
       final transaction = SendTransaction(
         recipient: _recipient!,
         amount: amountFiat,
@@ -512,14 +512,17 @@ class _SendScreenState extends ConsumerState<SendScreen>
           builder: (_) => PaymentSuccessScreen(transaction: transaction),
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      // Map to a user-friendly message and log details
+      final friendly = BreezSparkService.getUserFriendlyErrorMessage(e);
+      debugPrint('Send error: $e\n$st');
       // Send push notification for failed payment
       BreezWebhookBridgeService().sendPaymentFailedNotification(
         amountSats: sats,
         errorMessage: e.toString(),
         recipientName: _recipient?.name,
       );
-      _showSnack('Send failed: $e');
+      _showSnack('Send failed: $friendly');
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
