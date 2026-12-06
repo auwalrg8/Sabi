@@ -142,6 +142,11 @@ class BreezSparkService {
   static const _boxName = 'breez_spark_data';
   static late Box _box;
   static BreezSdk? _sdk;
+
+  /// Test-only: replace the SDK with a fake (pass null to reset).
+  @visibleForTesting
+  static void debugSetSdk(BreezSdk? sdk) => _sdk = sdk;
+
   static final StreamController<PaymentRecord> _paymentStream =
       StreamController.broadcast();
   static final Map<String, PendingPaymentRecord> _pendingPayments = {};
