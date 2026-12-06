@@ -1,4 +1,4 @@
-package com.example.sabi_wallet
+package com.sabi.app
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
