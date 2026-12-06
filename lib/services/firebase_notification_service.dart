@@ -239,7 +239,6 @@ enum PushNotificationType {
   p2pNewInquiry,
   vtuOrderComplete,
   vtuOrderFailed,
-  socialRecoveryRequest,
   rateAlert,
   general,
 }
@@ -614,11 +613,6 @@ class FirebaseNotificationService {
         debugPrint('→ Navigate to VTU orders');
         break;
 
-      case PushNotificationType.socialRecoveryRequest:
-        // Navigate to social recovery
-        debugPrint('→ Navigate to social recovery');
-        break;
-
       default:
         // Navigate to notification center
         debugPrint('→ Navigate to notifications');
@@ -697,8 +691,6 @@ class FirebaseNotificationService {
         return PushNotificationType.vtuOrderComplete;
       case 'vtu_order_failed':
         return PushNotificationType.vtuOrderFailed;
-      case 'social_recovery_request':
-        return PushNotificationType.socialRecoveryRequest;
       case 'rate_alert':
         return PushNotificationType.rateAlert;
       default:

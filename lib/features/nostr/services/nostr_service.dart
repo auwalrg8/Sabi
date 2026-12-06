@@ -597,8 +597,7 @@ class NostrService {
   }
 
   /// Send an encrypted DM using NIP-04 style encryption (kind 4)
-  /// Used for social recovery and private messages
-  /// Note: This uses a simplified encryption for recovery shares
+  /// Used for private messages
   static Future<String?> sendEncryptedDM({
     required String targetNpub,
     required String message,

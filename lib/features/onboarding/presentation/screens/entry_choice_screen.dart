@@ -8,7 +8,6 @@ import 'package:sabi_wallet/features/onboarding/presentation/screens/backup_choi
 
 import '../providers/onboarding_provider.dart';
 import 'import_nostr_screen.dart';
-import 'restore_choice_screen.dart';
 import 'seed_recovery_screen.dart';
 
 class EntryChoiceScreen extends ConsumerStatefulWidget {
@@ -111,45 +110,12 @@ class _EntryChoiceScreenState extends ConsumerState<EntryChoiceScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const RestoreChoiceScreen(),
+                      builder: (_) => const SeedRecoveryScreen(),
                     ),
                   );
                 },
               ),
               const SizedBox(height: 24),
-              TextButton(
-                onPressed:
-                    walletCreationState.isLoading
-                        ? null
-                        : () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const SeedRecoveryScreen(),
-                            ),
-                          );
-                        },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.key_outlined,
-                      size: 16,
-                      color: AppColors.borderColor,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Restore from seed phrase',
-                      style: TextStyle(
-                        color: AppColors.borderColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
               TextButton(
                 onPressed:
                     walletCreationState.isLoading
@@ -175,7 +141,7 @@ class _EntryChoiceScreenState extends ConsumerState<EntryChoiceScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'I already get Nostr keys',
+                      'I already have Nostr keys',
                       style: TextStyle(
                         color: AppColors.borderColor,
                         fontSize: 12,
@@ -252,7 +218,7 @@ class _CreateWalletCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           const Text(
-            'Start fresh with your own Bitcoin wallet. E go \ntake less than 2 minutes.',
+            'Start fresh with your own Bitcoin wallet. It takes \nless than 2 minutes.',
             style: TextStyle(
               color: AppColors.textTertiary,
               fontSize: 12,
@@ -333,7 +299,7 @@ class _RecoverWalletCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           const Text(
-            'Recover with your guys',
+            'Restore existing wallet',
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 20,
@@ -343,7 +309,7 @@ class _RecoverWalletCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           const Text(
-            'Lost your phone? Your trusted contacts go \nhelp you get your wallet back.',
+            'Lost your phone or switching devices? Restore \nyour wallet with your recovery phrase.',
             style: TextStyle(
               color: AppColors.textTertiary,
               fontSize: 12,
@@ -366,7 +332,7 @@ class _RecoverWalletCard extends StatelessWidget {
                 ),
               ),
               child: const Text(
-                'Start Recovery',
+                'Restore Wallet',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,

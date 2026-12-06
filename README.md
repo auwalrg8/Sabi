@@ -33,7 +33,7 @@ Sabi Wallet is an open-source, non-custodial Bitcoin Lightning wallet designed s
 - **Lightning Network** for instant, low-fee Bitcoin payments
 - **Nostr Protocol** for decentralized social identity and messaging
 - **P2P Trading** for buying/selling Bitcoin with local currencies
-- **Social Recovery** for seedless wallet backup using trusted contacts
+- **12-word recovery phrase** (BIP39) backup with mandatory verification; 12- and 24-word phrases can be restored
 
 **100% open source – MIT License**
 
@@ -47,10 +47,10 @@ Sabi Wallet is an open-source, non-custodial Bitcoin Lightning wallet designed s
 | ⚡ **Instant Payments** | Lightning-fast payments with low fees |
 | 💬 **Nostr Integration** | zaps, DMs, and profile management |
 | 🔄 **P2P Trading** | Buy/sell Bitcoin with Naira, escrow-protected |
-| 🛡️ **Social Recovery** | Pick 3 trusted contacts - no seed phrase needed |
+| 🛡️ **Secure Backup** | 12-word recovery phrase, verified before the wallet counts as backed up (24-word restore supported) |
 | 📲 **Lightning Address** | Get your own `username@sabi.wallet` address |
 | 🏦 **Bill Payments** | Airtime, data, electricity, cable TV |
-| 🌍 **Multi-language** | Hausa, Pidgin, Yoruba, Igbo, English |
+| 🌍 **Multi-language** | English, Hausa, Yoruba |
 
 ---
 
@@ -111,7 +111,6 @@ lib/
 │   ├── onboarding/              # User onboarding
 │   ├── p2p/                     # P2P trading
 │   ├── profile/                 # User profile
-│   ├── recovery/                # Social recovery
 │   ├── vtu/                     # Bill payments
 │   ├── wallet/                  # Core wallet
 │   └── zaps/                    # Lightning zaps

@@ -7,7 +7,6 @@ import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
 import 'app_localizations_ha.dart';
-import 'app_localizations_pcm.dart';
 import 'app_localizations_yo.dart';
 
 // ignore_for_file: type=lint
@@ -98,7 +97,6 @@ abstract class AppLocalizations {
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('ha'),
-    Locale('pcm'),
     Locale('yo'),
   ];
 
@@ -117,13 +115,13 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeDescription.
   ///
   /// In en, this message translates to:
-  /// **'Keep your Bitcoin safe. Nobody fit block your money or freeze your account.'**
+  /// **'Keep your Bitcoin safe. Nobody can block your money or freeze your account.'**
   String get welcomeDescription;
 
   /// No description provided for @letsStart.
   ///
   /// In en, this message translates to:
-  /// **'Let\'s Sabi ₿'**
+  /// **'Get Started'**
   String get letsStart;
 
   /// No description provided for @restore.
@@ -317,12 +315,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yoruba'**
   String get yoruba;
-
-  /// No description provided for @pidgin.
-  ///
-  /// In en, this message translates to:
-  /// **'Pidgin'**
-  String get pidgin;
 
   /// No description provided for @amount.
   ///
@@ -1017,7 +1009,7 @@ abstract class AppLocalizations {
   /// No description provided for @depositsRequireConfirmations.
   ///
   /// In en, this message translates to:
-  /// **'Deposits require 1+ confirmations'**
+  /// **'Deposits are usually credited after 3 confirmations (~30 min)'**
   String get depositsRequireConfirmations;
 
   /// No description provided for @fundsAutoClaimedToBalance.
@@ -1043,6 +1035,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bitcoin Payment'**
   String get bitcoinPayment;
+
+  /// No description provided for @walletOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the network'**
+  String get walletOfflineTitle;
+
+  /// No description provided for @walletSyncErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance not updated'**
+  String get walletSyncErrorTitle;
+
+  /// No description provided for @walletBalanceMayBeStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Your balance may be out of date. It will update when the connection is back.'**
+  String get walletBalanceMayBeStale;
+
+  /// No description provided for @walletLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {time}'**
+  String walletLastUpdated(String time);
+
+  /// No description provided for @recoverableFundsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Funds to recover'**
+  String get recoverableFundsTitle;
+
+  /// No description provided for @recoverableFundsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} sats left your wallet balance and can be moved to your own Bitcoin address.'**
+  String recoverableFundsBody(String amount);
+
+  /// No description provided for @recoverFundsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover'**
+  String get recoverFundsAction;
+
+  /// No description provided for @stableBalanceFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t convert to USD. Your money stays in sats for now. We\'ll try again in about {minutes} min.'**
+  String stableBalanceFailedRetry(int minutes);
+
+  /// No description provided for @stableBalanceFailedNoRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t convert to USD. Your money stays in sats for now.'**
+  String get stableBalanceFailedNoRetry;
 }
 
 class _AppLocalizationsDelegate
@@ -1056,7 +1102,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'ha', 'pcm', 'yo'].contains(locale.languageCode);
+      <String>['en', 'ha', 'yo'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -1069,8 +1115,6 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsEn();
     case 'ha':
       return AppLocalizationsHa();
-    case 'pcm':
-      return AppLocalizationsPcm();
     case 'yo':
       return AppLocalizationsYo();
   }

@@ -5,21 +5,21 @@ labels: ["enhancement", "flutter"]
 body:
   - type: textarea
     attributes:
-      label: Wetin you want make we add or change
-      placeholder: e.g. Add animation when balance flip to sats
+      label: What would you like us to add or change?
+      placeholder: e.g. Add animation when the balance flips to sats
     validations:
       required: true
   - type: dropdown
     attributes:
       label: Which screen/flow?
-      options: [Onboarding, Home, Send, Receive, Cash tab, Zaps, Recovery, Settings, Other]
+      options: [Onboarding, Home, Send, Receive, Cash tab, Zaps, Backup, Settings, Other]
       multiple: true
     validations:
       required: true
   - type: checkboxes
     attributes:
-      label: You fit help?
+      label: Can you help?
       options:
-        - label: I fit design am for Figma
-        - label: I fit code am (Flutter/Dart)
-        - label: I fit translate Hausa/Pidgin
+        - label: I can design it in Figma
+        - label: I can code it (Flutter/Dart)
+        - label: I can translate it (Hausa/Yoruba)

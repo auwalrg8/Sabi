@@ -23,21 +23,21 @@ class _OnboardingCarouselScreenState extends State<OnboardingCarouselScreen> {
       title: 'Your Bitcoin, Your Control',
       subtitle: 'No problems with banks or government',
       description:
-          'Keep your Bitcoin safe. Nobody fit block your money or freeze your account.',
+          'Keep your Bitcoin safe. Nobody can block your money or freeze your account.',
     ),
     _Slide(
       icon: Image.asset('assets/images/lightening.png'),
       title: 'Send Money Fast',
       subtitle: 'Lightning fast payments',
       description:
-          'Send Bitcoin to anybody for free or small fee. e reach in seconds, not days.',
+          'Send Bitcoin to anyone for free or a small fee. It arrives in seconds, not days.',
     ),
     _Slide(
       icon: Image.asset('assets/images/handshake.png'),
       title: 'Trade P2P, No Middleman',
       subtitle: 'Buy and sell Bitcoin directly',
       description:
-          'Connect with other Nigerians to buy and sell Bitcoin. Your money, your rules.',
+          'Buy and sell Bitcoin directly with other people. Your money, your rules.',
     ),
   ];
 

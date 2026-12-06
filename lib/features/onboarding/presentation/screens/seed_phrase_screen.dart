@@ -1,17 +1,32 @@
+import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
+import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
 import 'package:sabi_wallet/features/onboarding/presentation/screens/wallet_creation_animation_screen.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bip39/bip39.dart' as bip39;
+
+/// Number of words the user must re-enter to prove they wrote the phrase down.
+const int _kVerifyWordCount = 4;
 
 class SeedPhraseScreen extends ConsumerStatefulWidget {
   final bool isRestoring;
 
-  const SeedPhraseScreen({super.key, this.isRestoring = false});
+  /// True when backing up a wallet that already exists (from Home/Settings).
+  /// After verification the user is returned to where they came from instead
+  /// of the wallet-creation animation.
+  final bool isExistingWallet;
+
+  const SeedPhraseScreen({
+    super.key,
+    this.isRestoring = false,
+    this.isExistingWallet = false,
+  });
 
   @override
   ConsumerState<SeedPhraseScreen> createState() => _SeedPhraseScreenState();
@@ -21,42 +36,55 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
   List<String> _seedWords = [];
   bool _isRevealed = false;
   bool _isLoading = true;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
+    SeedPhraseSecurity.enableSecureScreen();
     _loadMnemonic();
   }
 
+  @override
+  void dispose() {
+    SeedPhraseSecurity.disableSecureScreen();
+    _seedWords = [];
+    super.dispose();
+  }
+
+  /// Load the wallet's actual mnemonic. This screen never generates a seed of
+  /// its own: a phrase that does not belong to the wallet would give the user
+  /// a backup that cannot restore their funds.
   Future<void> _loadMnemonic() async {
+    String? mnemonic;
     try {
-      // Try to get existing mnemonic from secure storage
-      final storage = ref.read(secureStorageServiceProvider);
-      String? mnemonic = await storage.getMnemonic();
-
-      // If no mnemonic exists, generate a new one (shouldn't happen in normal flow)
+      mnemonic = await BreezSparkService.getMnemonic();
       if (mnemonic == null || mnemonic.isEmpty) {
-        mnemonic = bip39.generateMnemonic(strength: 256); // 256 bits = 24 words
-        await storage.saveMnemonic(mnemonic);
+        final storage = ref.read(secureStorageServiceProvider);
+        mnemonic = await storage.getMnemonic();
       }
-
-      setState(() {
-        _seedWords = mnemonic!.split(' ');
-        _isLoading = false;
-      });
     } catch (e) {
-      // Fallback: generate new mnemonic
-      final mnemonic = bip39.generateMnemonic(
-        strength: 256,
-      ); // 256 bits = 24 words
-      final storage = ref.read(secureStorageServiceProvider);
-      await storage.saveMnemonic(mnemonic);
-
-      setState(() {
-        _seedWords = mnemonic.split(' ');
-        _isLoading = false;
-      });
+      debugPrint('SeedPhraseScreen: failed to load mnemonic: $e');
     }
+
+    if (!mounted) return;
+
+    final normalized = mnemonic?.trim().split(RegExp(r'\s+')).join(' ');
+    if (normalized == null ||
+        normalized.isEmpty ||
+        !bip39.validateMnemonic(normalized)) {
+      setState(() {
+        _isLoading = false;
+        _loadError =
+            'Your recovery phrase could not be loaded. Please restart the app and try again.';
+      });
+      return;
+    }
+
+    setState(() {
+      _seedWords = normalized.split(' ');
+      _isLoading = false;
+    });
   }
 
   void _onRevealPressed() {
@@ -67,28 +95,16 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
     setState(() => _isRevealed = false);
   }
 
-  void _onCopyToClipboard() {
-    final seedPhrase = _seedWords.join(' ');
-    Clipboard.setData(ClipboardData(text: seedPhrase));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Seed phrase copied to clipboard',
-          style: TextStyle(color: AppColors.surface),
-        ),
-        backgroundColor: AppColors.accentGreen,
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-    );
-  }
-
   void _onWroteThemDown() {
+    setState(() => _isRevealed = false);
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => VerifyBackupScreen(seedWords: _seedWords),
+        builder:
+            (_) => VerifyBackupScreen(
+              seedWords: _seedWords,
+              isExistingWallet: widget.isExistingWallet,
+            ),
       ),
     );
   }
@@ -103,6 +119,8 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
         ),
       );
     }
+
+    final wordCount = _seedWords.length;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -128,7 +146,9 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Your 24-Word Backup',
+                          _loadError != null
+                              ? 'Recovery Phrase'
+                              : 'Your $wordCount-Word Recovery Phrase',
                           style: TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 18.sp,
@@ -136,15 +156,16 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
                             height: 32 / 18,
                           ),
                         ),
-                        Text(
-                          'Write down all 24 words in order',
-                          style: TextStyle(
-                            color: AppColors.textTertiary,
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w400,
-                            height: 20 / 12,
+                        if (_loadError == null)
+                          Text(
+                            'Write down all $wordCount words in order',
+                            style: TextStyle(
+                              color: AppColors.textTertiary,
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w400,
+                              height: 20 / 12,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -153,18 +174,28 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
               SizedBox(height: 28.h),
               Expanded(
                 child: SingleChildScrollView(
-                  child: Column(
-                    spacing: 25.h,
-                    children: [
-                      _buildWarningCard(),
-                      _buildSeedPhraseCard(),
-                      _buildSecurityTipsCard(),
-                    ],
-                  ),
+                  child:
+                      _loadError != null
+                          ? Text(
+                            _loadError!,
+                            style: TextStyle(
+                              color: AppColors.accentRed,
+                              fontSize: 14.sp,
+                              height: 1.5,
+                            ),
+                          )
+                          : Column(
+                            spacing: 25.h,
+                            children: [
+                              _buildWarningCard(),
+                              _buildSeedPhraseCard(),
+                              _buildSecurityTipsCard(),
+                            ],
+                          ),
                 ),
               ),
               SizedBox(height: 24.h),
-              _buildBottomButton(),
+              if (_loadError == null) _buildBottomButton(),
             ],
           ),
         ),
@@ -201,7 +232,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Never share your seed phrase',
+                  'Never share your recovery phrase',
                   style: TextStyle(
                     color: AppColors.accentRed,
                     fontSize: 14.sp,
@@ -211,7 +242,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
                 ),
                 SizedBox(height: 7.h),
                 Text(
-                  'Anyone with these 12 words can steal your Bitcoin. Write am down for paper and keep am safe.',
+                  'Anyone with these ${_seedWords.length} words can take your Bitcoin. Write them on paper and store them somewhere safe and offline.',
                   style: TextStyle(
                     color: Color(0xFFD1D5DB),
                     fontSize: 12.sp,
@@ -259,7 +290,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
             ],
           ),
           SizedBox(height: 16.h),
-          if (!_isRevealed) _buildRevealButton() else _buildActionButtons(),
+          if (!_isRevealed) _buildRevealButton() else _buildHideButton(),
         ],
       ),
     );
@@ -296,7 +327,9 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
               ),
               SizedBox(width: 12.w),
               Text(
-                _seedWords[index],
+                // Keep the words out of the widget tree until revealed so the
+                // blur is not the only thing protecting them.
+                _isRevealed ? _seedWords[index] : '••••••',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 14.sp,
@@ -335,7 +368,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
             ),
             SizedBox(width: 8.w),
             Text(
-              'Reveal Seed Phrase',
+              'Reveal Recovery Phrase',
               style: TextStyle(
                 fontSize: 14.sp,
                 color: AppColors.surface,
@@ -349,81 +382,41 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
     );
   }
 
-  Widget _buildActionButtons() {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 52.h,
-          child: OutlinedButton(
-            onPressed: _onHidePressed,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary, width: 1),
-              elevation: 0,
-              backgroundColor: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16.r),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 20.w,
-                  height: 20.h,
-                  child: CustomPaint(painter: EyeOffIconPainter()),
-                ),
-                SizedBox(width: 8.w),
-                Text(
-                  'Hide Seed Phrase',
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w500,
-                    height: 24 / 14,
-                  ),
-                ),
-              ],
-            ),
+  Widget _buildHideButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 52.h,
+      child: OutlinedButton(
+        onPressed: _onHidePressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          side: const BorderSide(color: AppColors.primary, width: 1),
+          elevation: 0,
+          backgroundColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
           ),
         ),
-        SizedBox(height: 12.h),
-        SizedBox(
-          width: double.infinity,
-          height: 52.h,
-          child: ElevatedButton(
-            onPressed: _onCopyToClipboard,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.surface,
-              foregroundColor: AppColors.textPrimary,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16.r),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 20.w,
+              height: 20.h,
+              child: CustomPaint(painter: EyeOffIconPainter()),
+            ),
+            SizedBox(width: 8.w),
+            Text(
+              'Hide Recovery Phrase',
+              style: TextStyle(
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w500,
+                height: 24 / 14,
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 20.w,
-                  height: 20.h,
-                  child: CustomPaint(painter: CopyIconPainter()),
-                ),
-                SizedBox(width: 8.w),
-                Text(
-                  'Copy to Clipboard',
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    color: AppColors.textPrimary.withValues(alpha: 0.75),
-                    fontWeight: FontWeight.w500,
-                    height: 24 / 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -455,9 +448,13 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
             ),
           ),
 
-          _buildSecurityTip('Write am down for paper, no screenshot'),
-          _buildSecurityTip('Keep multiple copies for different safe places'),
-          _buildSecurityTip('Never share am with anybody, even Sabi support'),
+          _buildSecurityTip(
+            'Write it on paper. Never take a screenshot, copy it, or save it in notes, email, chat or cloud storage.',
+          ),
+          _buildSecurityTip('Keep copies in more than one safe place'),
+          _buildSecurityTip(
+            'Never share it with anyone, including Sabi support',
+          ),
         ],
       ),
     );
@@ -519,55 +516,75 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
   }
 }
 
-class VerifyBackupScreen extends StatefulWidget {
+class VerifyBackupScreen extends ConsumerStatefulWidget {
   final List<String> seedWords;
+  final bool isExistingWallet;
 
-  const VerifyBackupScreen({super.key, required this.seedWords});
+  const VerifyBackupScreen({
+    super.key,
+    required this.seedWords,
+    this.isExistingWallet = false,
+  });
 
   @override
-  State<VerifyBackupScreen> createState() => _VerifyBackupScreenState();
+  ConsumerState<VerifyBackupScreen> createState() => _VerifyBackupScreenState();
 }
 
-class _VerifyBackupScreenState extends State<VerifyBackupScreen> {
-  final _word3Controller = TextEditingController();
-  final _word7Controller = TextEditingController();
-  final _word11Controller = TextEditingController();
+class _VerifyBackupScreenState extends ConsumerState<VerifyBackupScreen> {
+  final _random = Random.secure();
+  late List<int> _positions;
+  late List<TextEditingController> _controllers;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllers = List.generate(
+      _kVerifyWordCount,
+      (_) => TextEditingController(),
+    );
+    _pickPositions();
+  }
+
+  /// Pick distinct random word positions (0-based), sorted ascending, so the
+  /// user cannot pass by remembering a fixed handful of words.
+  void _pickPositions() {
+    final all = List<int>.generate(widget.seedWords.length, (i) => i)
+      ..shuffle(_random);
+    _positions = all.take(_kVerifyWordCount).toList()..sort();
+    for (final c in _controllers) {
+      c.clear();
+    }
+  }
 
   @override
   void dispose() {
-    _word3Controller.dispose();
-    _word7Controller.dispose();
-    _word11Controller.dispose();
+    for (final c in _controllers) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  bool _canVerify() {
-    return _word3Controller.text.isNotEmpty &&
-        _word7Controller.text.isNotEmpty &&
-        _word11Controller.text.isNotEmpty;
-  }
+  bool _canVerify() =>
+      !_isSaving && _controllers.every((c) => c.text.trim().isNotEmpty);
 
-  void _onVerify() {
-    final word3 = _word3Controller.text.trim().toLowerCase();
-    final word7 = _word7Controller.text.trim().toLowerCase();
-    final word11 = _word11Controller.text.trim().toLowerCase();
+  Future<void> _onVerify() async {
+    var allCorrect = true;
+    for (var i = 0; i < _positions.length; i++) {
+      final entered = _controllers[i].text.trim().toLowerCase();
+      if (entered != widget.seedWords[_positions[i]]) {
+        allCorrect = false;
+        break;
+      }
+    }
 
-    if (word3 == widget.seedWords[2] &&
-        word7 == widget.seedWords[6] &&
-        word11 == widget.seedWords[10]) {
-      // Show wallet creation animation, then navigate to home
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const WalletCreationAnimationScreen(),
-        ),
-        (route) => false,
-      );
-    } else {
+    if (!allCorrect) {
+      // Ask for a fresh set of words on every failed attempt.
+      setState(_pickPositions);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Incorrect words. Please try again.',
+            'Some words did not match. Check your written copy and try these words.',
             style: TextStyle(color: AppColors.surface),
           ),
           backgroundColor: AppColors.accentRed,
@@ -577,7 +594,43 @@ class _VerifyBackupScreenState extends State<VerifyBackupScreen> {
           ),
         ),
       );
+      return;
     }
+
+    setState(() => _isSaving = true);
+
+    // Only now is the wallet considered backed up.
+    final storage = ref.read(secureStorageServiceProvider);
+    await storage.saveBackupStatus('seed');
+    try {
+      await ref
+          .read(suggestionsProvider.notifier)
+          .markCompleted(SuggestionType.backup);
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    if (widget.isExistingWallet) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Backup verified. Your wallet is protected.',
+            style: TextStyle(color: AppColors.surface),
+          ),
+          backgroundColor: AppColors.accentGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // Show wallet creation animation, then navigate to home
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const WalletCreationAnimationScreen()),
+      (route) => false,
+    );
   }
 
   @override
@@ -615,7 +668,7 @@ class _VerifyBackupScreenState extends State<VerifyBackupScreen> {
                           ),
                         ),
                         Text(
-                          'Enter the missing words to confirm',
+                          'Enter the requested words to confirm',
                           style: TextStyle(
                             color: Color(0xFF9CA3AF),
                             fontSize: 12.sp,
@@ -652,7 +705,7 @@ class _VerifyBackupScreenState extends State<VerifyBackupScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Enter the missing words to verify you wrote them down correctly',
+                          'Using your written copy, enter the words at these positions.',
                           style: TextStyle(
                             color: Color(0xFF9CA3AF),
                             fontSize: 12.sp,
@@ -660,9 +713,11 @@ class _VerifyBackupScreenState extends State<VerifyBackupScreen> {
                             height: 20 / 12,
                           ),
                         ),
-                        _buildWordInput('Word #3', _word3Controller),
-                        _buildWordInput('Word #7', _word7Controller),
-                        _buildWordInput('Word #11', _word11Controller),
+                        for (var i = 0; i < _positions.length; i++)
+                          _buildWordInput(
+                            'Word #${_positions[i] + 1}',
+                            _controllers[i],
+                          ),
                       ],
                     ),
                   ),
@@ -723,6 +778,10 @@ class _VerifyBackupScreenState extends State<VerifyBackupScreen> {
           ),
           child: TextField(
             controller: controller,
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            keyboardType: TextInputType.visiblePassword,
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 16.sp,
@@ -1126,95 +1185,6 @@ class EyeOffIconPainter extends CustomPainter {
       Offset(size.width * 0.917, size.width * 0.917),
       paint,
     );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class CopyIconPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint =
-        Paint()
-          ..color = AppColors.textPrimary.withValues(alpha: 0.75)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
-
-    final path1 = Path();
-    path1.moveTo(size.width * 0.833, size.width * 0.333);
-    path1.lineTo(size.width * 0.417, size.width * 0.333);
-    path1.cubicTo(
-      size.width * 0.371,
-      size.width * 0.333,
-      size.width * 0.333,
-      size.width * 0.371,
-      size.width * 0.333,
-      size.width * 0.417,
-    );
-    path1.lineTo(size.width * 0.333, size.width * 0.833);
-    path1.cubicTo(
-      size.width * 0.333,
-      size.width * 0.879,
-      size.width * 0.371,
-      size.width * 0.917,
-      size.width * 0.417,
-      size.width * 0.917,
-    );
-    path1.lineTo(size.width * 0.833, size.width * 0.917);
-    path1.cubicTo(
-      size.width * 0.879,
-      size.width * 0.917,
-      size.width * 0.917,
-      size.width * 0.879,
-      size.width * 0.917,
-      size.width * 0.833,
-    );
-    path1.lineTo(size.width * 0.917, size.width * 0.417);
-    path1.cubicTo(
-      size.width * 0.917,
-      size.width * 0.371,
-      size.width * 0.879,
-      size.width * 0.333,
-      size.width * 0.833,
-      size.width * 0.333,
-    );
-    path1.close();
-
-    canvas.drawPath(path1, paint);
-
-    final path2 = Path();
-    path2.moveTo(size.width * 0.167, size.width * 0.667);
-    path2.cubicTo(
-      size.width * 0.121,
-      size.width * 0.667,
-      size.width * 0.083,
-      size.width * 0.629,
-      size.width * 0.083,
-      size.width * 0.583,
-    );
-    path2.lineTo(size.width * 0.083, size.width * 0.167);
-    path2.cubicTo(
-      size.width * 0.083,
-      size.width * 0.121,
-      size.width * 0.121,
-      size.width * 0.083,
-      size.width * 0.167,
-      size.width * 0.083,
-    );
-    path2.lineTo(size.width * 0.583, size.width * 0.083);
-    path2.cubicTo(
-      size.width * 0.629,
-      size.width * 0.083,
-      size.width * 0.667,
-      size.width * 0.121,
-      size.width * 0.667,
-      size.width * 0.167,
-    );
-
-    canvas.drawPath(path2, paint);
   }
 
   @override

@@ -87,5 +87,5 @@ class BreezConfig {
   }
 
   static const String environment = 'production';
-  static const String appName = 'Sabi Wallet Naija';
+  static const String appName = 'Sabi Wallet';
 }

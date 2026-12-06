@@ -92,7 +92,7 @@ class _SkipWarningScreenState extends State<SkipWarningScreen> {
                       ),
                       children: [
                         TextSpan(
-                          text: 'If phone loss or spoil, ',
+                          text: 'If your phone is lost or damaged, ',
                           style: TextStyle(
                             color: Color(0xFFD1D5DB),
                             fontWeight: FontWeight.w400,

@@ -481,7 +481,7 @@ class _ImportNostrScreenState extends State<ImportNostrScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'We will still ask you to set up backup (social recovery or seed phrase) even if you get Nostr keys. Phone can loss anytime.',
+                  'You will still need to back up your recovery phrase, even if you have Nostr keys. Phones can be lost or damaged at any time.',
                   style: TextStyle(
                     color: const Color(0xFFD1D5DB),
                     fontFamily: 'Inter',
@@ -610,7 +610,7 @@ class _ImportNostrScreenState extends State<ImportNostrScreen> {
                             .fadeIn(duration: 400.ms),
                         const SizedBox(height: 13),
                         const Text(
-                          'We see you are Nostr OG!',
+                          'Welcome back, Nostr user!',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,

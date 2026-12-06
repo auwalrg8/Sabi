@@ -152,7 +152,7 @@ class ReviewSaleScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'We go generate Lightning invoice. Pay from your Sabi balance, then we send Naira to your bank within 2–5 minutes.',
+                            'We will generate a Lightning invoice. Pay it from your Sabi balance, then we send Naira to your bank within 2–5 minutes.',
                             style: TextStyle(
                               color: Color(0xFFD1D5DB),
                               fontSize: 12.sp,

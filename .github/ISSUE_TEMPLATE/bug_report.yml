@@ -1,16 +1,16 @@
 name: 🐞 UI / Flutter Bug
-description: Something no display well or crash
+description: Something displays incorrectly or crashes
 title: "[FLUTTER BUG] "
 labels: ["bug", "flutter", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report! Help us fix am sharp.
+        Thank you for the report! Help us fix it quickly.
   - type: dropdown
     attributes:
-      label: Where e happen?
-      options: [Onboarding, Home, Send, Receive, Cash tab, Zaps, Recovery picker, USSD screen, Other]
+      label: Where did it happen?
+      options: [Onboarding, Home, Send, Receive, Cash tab, Zaps, Backup / Recovery phrase, USSD screen, Other]
     validations:
       required: true
   - type: dropdown
@@ -25,8 +25,8 @@ body:
       placeholder: e.g. Tecno Spark 10 – Android 14
   - type: textarea
     attributes:
-      label: Wetin happen vs wetin you expect
-      placeholder: I tap Buy → app close, or QR code no show
+      label: What happened vs. what you expected
+      placeholder: I tapped Buy and the app closed, or the QR code did not show
     validations:
       required: true
   - type: textarea

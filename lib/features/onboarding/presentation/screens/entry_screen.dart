@@ -6,7 +6,7 @@ import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/home_screen.dart';
-import 'restore_choice_screen.dart';
+import 'seed_recovery_screen.dart';
 
 class EntryScreen extends ConsumerStatefulWidget {
   const EntryScreen({super.key});
@@ -58,7 +58,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     if (mounted) {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const RestoreChoiceScreen()),
+        MaterialPageRoute(builder: (_) => const SeedRecoveryScreen()),
       );
     }
   }
@@ -95,7 +95,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                     ),
                     SizedBox(height: 14.h),
                     Text(
-                      'Keep your Bitcoin safe. Nobody fit block your money or freeze your account.',
+                      'Keep your Bitcoin safe. Nobody can block your money or freeze your account.',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 16.sp,
@@ -141,7 +141,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                               )
                               : Icon(Icons.add, color: AppColors.background),
                       label: Text(
-                        _isLoading ? 'Creating...' : "Let's Sabi ₿",
+                        _isLoading ? 'Creating...' : 'Get Started',
                         style: TextStyle(
                           // color: Colors.black.withValues(alpha: 0.8),
                           color: AppColors.background,

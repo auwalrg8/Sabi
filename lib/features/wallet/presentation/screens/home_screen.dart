@@ -779,15 +779,10 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const BackupChoiceScreen(),
-                              ),
-                            );
-                            break;
-                          case SuggestionType.socialRecovery:
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const BackupChoiceScreen(),
+                                builder:
+                                    (_) => const BackupChoiceScreen(
+                                      isExistingWallet: true,
+                                    ),
                               ),
                             );
                             break;

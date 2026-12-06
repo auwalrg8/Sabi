@@ -8,7 +8,6 @@ class Localization {
     Locale('en'), // English
     Locale('ha'), // Hausa
     Locale('yo'), // Yoruba
-    Locale('pcm'), // Pidgin (Nigerian Creole - ISO 639-3 code)
   ];
 
   static const List<LocalizationsDelegate<dynamic>> delegates = [
@@ -29,8 +28,6 @@ class Localization {
         return 'ha';
       case 'Yoruba':
         return 'yo';
-      case 'Pidgin':
-        return 'pcm';
       default:
         return 'en';
     }
@@ -45,8 +42,6 @@ class Localization {
         return 'Hausa';
       case 'yo':
         return 'Yoruba';
-      case 'pcm':
-        return 'Pidgin';
       default:
         return 'English';
     }
@@ -61,8 +56,6 @@ class Localization {
         return const Locale('ha');
       case 'yo':
         return const Locale('yo');
-      case 'pcm':
-        return const Locale('pcm');
       default:
         return const Locale('en');
     }

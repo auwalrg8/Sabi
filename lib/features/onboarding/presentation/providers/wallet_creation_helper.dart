@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:bip39/bip39.dart' as bip39;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
@@ -19,8 +20,20 @@ class WalletCreationHelper {
     final storage = ref.read(secureStorageServiceProvider);
 
     try {
-      // Initialize Spark SDK (2025 Nodeless/Spark)
-      await BreezSparkService.initializeSparkSDK();
+      // Never replace an existing wallet seed with a freshly generated one.
+      // If a mnemonic already exists (e.g. the user is backing up an existing
+      // wallet, which may be an older 24-word one), re-use it. Otherwise
+      // create a new 12-word (128-bit) BIP39 phrase for the new wallet.
+      String? existingMnemonic = await BreezSparkService.getMnemonic();
+      if (existingMnemonic == null || existingMnemonic.isEmpty) {
+        existingMnemonic = await storage.getMnemonic();
+      }
+      await BreezSparkService.initializeSparkSDK(
+        mnemonic:
+            (existingMnemonic != null && existingMnemonic.isNotEmpty)
+                ? existingMnemonic
+                : bip39.generateMnemonic(strength: 128),
+      );
 
       final mnemonic = await BreezSparkService.getMnemonic() ?? '';
       await BreezSparkService.getBalance();
@@ -58,10 +71,12 @@ class WalletCreationHelper {
         // OK if this fails; app works offline
       }
 
-      // Save backup status locally
-      await storage.saveBackupStatus(
-        backupType == 'none' ? 'skipped' : backupType,
-      );
+      // Backup status is only recorded as complete once the user has
+      // verified their recovery phrase (see VerifyBackupScreen). Here we only
+      // record an explicit skip.
+      if (backupType == 'none') {
+        await storage.saveBackupStatus('skipped');
+      }
 
       // Refresh global wallet info provider (best-effort)
       try {

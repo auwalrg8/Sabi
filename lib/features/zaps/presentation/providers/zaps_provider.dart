@@ -34,7 +34,7 @@ class ZapsNotifier extends _$ZapsNotifier {
         authorInitial: 'M',
         zapAmount: '₦2500',
         timestamp: 'Yesterday',
-        content: 'Bitcoin don reach new high! E go still go up? 📈',
+        content: 'Bitcoin just hit a new high! Will it keep going up? 📈',
         likes: 50,
         comments: 2,
       ),

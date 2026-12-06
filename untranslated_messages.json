@@ -26,37 +26,16 @@
     "fundsAutoClaimedToBalance",
     "networkFeesApply",
     "enterBitcoinAddress",
-    "bitcoinPayment"
-  ],
-
-  "pcm": [
-    "onchainBitcoin",
-    "bitcoinDeposits",
-    "pendingDeposits",
-    "unclaimedDeposits",
-    "noPendingDeposits",
-    "allDepositsClaimedDesc",
-    "claimDeposit",
-    "refundDeposit",
-    "depositAmount",
-    "claimFee",
-    "feeExceeded",
-    "utxoNotFound",
-    "claimFailed",
-    "depositClaimedSuccess",
-    "refundBroadcast",
-    "transactionSpeed",
-    "economySpeed",
-    "standardSpeed",
-    "fastSpeed",
-    "staticBitcoinAddress",
-    "onchainDepositsInfo",
-    "reusableAddress",
-    "depositsRequireConfirmations",
-    "fundsAutoClaimedToBalance",
-    "networkFeesApply",
-    "enterBitcoinAddress",
-    "bitcoinPayment"
+    "bitcoinPayment",
+    "walletOfflineTitle",
+    "walletSyncErrorTitle",
+    "walletBalanceMayBeStale",
+    "walletLastUpdated",
+    "recoverableFundsTitle",
+    "recoverableFundsBody",
+    "recoverFundsAction",
+    "stableBalanceFailedRetry",
+    "stableBalanceFailedNoRetry"
   ],
 
   "yo": [
@@ -86,6 +65,15 @@
     "fundsAutoClaimedToBalance",
     "networkFeesApply",
     "enterBitcoinAddress",
-    "bitcoinPayment"
+    "bitcoinPayment",
+    "walletOfflineTitle",
+    "walletSyncErrorTitle",
+    "walletBalanceMayBeStale",
+    "walletLastUpdated",
+    "recoverableFundsTitle",
+    "recoverableFundsBody",
+    "recoverFundsAction",
+    "stableBalanceFailedRetry",
+    "stableBalanceFailedNoRetry"
   ]
 }

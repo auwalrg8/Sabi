@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
@@ -19,7 +21,7 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
   final TextEditingController _pasteController = TextEditingController();
   List<TextEditingController> _controllers = [];
   List<FocusNode> _focusNodes = [];
-  int _wordCount = 12; // Default to 12 words
+  int _wordCount = 12; // New wallets use 12 words; older wallets use 24
   bool _isRestoring = false;
   String? _errorMessage;
   bool _usePasteMode = true; // Start in paste mode
@@ -27,6 +29,7 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
   @override
   void initState() {
     super.initState();
+    SeedPhraseSecurity.enableSecureScreen();
     _initializeControllers();
   }
 
@@ -49,6 +52,8 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
 
   @override
   void dispose() {
+    SeedPhraseSecurity.disableSecureScreen();
+    _pasteController.dispose();
     for (var controller in _controllers) {
       controller.dispose();
     }
@@ -129,10 +134,11 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
       return;
     }
 
-    // Validate word count
+    // Normalise whitespace (newlines, double spaces) and validate word count
     final wordList = mnemonic.split(RegExp(r'\s+'));
-    if (wordList.length < 12 || wordList.length > 24) {
-      setState(() => _errorMessage = 'Seed phrase must be 12-24 words');
+    mnemonic = wordList.join(' ');
+    if (wordList.length != 12 && wordList.length != 24) {
+      setState(() => _errorMessage = 'Recovery phrase must be 12 or 24 words');
       return;
     }
 
@@ -162,6 +168,11 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
       final storage = ref.read(secureStorageServiceProvider);
       await storage.saveWalletSeed(mnemonic);
       await storage.saveBackupStatus('seed');
+
+      // Don't leave a pasted recovery phrase sitting on the clipboard.
+      if (_usePasteMode) {
+        await Clipboard.setData(const ClipboardData(text: ''));
+      }
 
       // CRITICAL: Mark onboarding complete so app never loops back
       await BreezSparkService.setOnboardingComplete();
@@ -227,7 +238,7 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
                   children: [
                     Text(
                       _usePasteMode
-                          ? 'Paste your seed phrase (12-24 words)'
+                          ? 'Paste your 12 or 24-word recovery phrase'
                           : 'Enter your $_wordCount-word seed phrase',
                       style: TextStyle(
                         color: AppColors.textSecondary,
@@ -302,7 +313,7 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
                           SizedBox(width: 12.w),
                           Expanded(
                             child: Text(
-                              'Supports 12-24 word BIP39 seed phrases. Paste your full phrase or type word by word.',
+                              'Supports 12-word and 24-word BIP39 recovery phrases. Paste your full phrase or type word by word.',
                               style: TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 12.sp,
@@ -332,12 +343,16 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
       padding: EdgeInsets.all(16.r),
       child: TextField(
         controller: _pasteController,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        keyboardType: TextInputType.visiblePassword,
         style: TextStyle(color: AppColors.textPrimary, fontSize: 14.sp),
         maxLines: 6,
         decoration: InputDecoration(
           border: InputBorder.none,
           hintText:
-              'Paste your seed phrase here...\n\ne.g., word1 word2 word3 ... word12',
+              'Paste your recovery phrase here...\n\ne.g., word1 word2 word3 ... word12',
           hintStyle: TextStyle(color: AppColors.textTertiary, fontSize: 13.sp),
         ),
         onChanged: _onPasteChanged,
@@ -455,6 +470,10 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
             child: TextField(
               controller: _controllers[index],
               focusNode: _focusNodes[index],
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              keyboardType: TextInputType.visiblePassword,
               style: TextStyle(color: Colors.white, fontSize: 14.sp),
               decoration: InputDecoration(
                 border: InputBorder.none,

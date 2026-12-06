@@ -118,9 +118,6 @@ class AppLocalizationsHa extends AppLocalizations {
   String get yoruba => 'Yarbawa';
 
   @override
-  String get pidgin => 'Pidgin';
-
-  @override
   String get amount => 'Adadi';
 
   @override
@@ -471,7 +468,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get depositsRequireConfirmations =>
-      'Deposits require 1+ confirmations';
+      'Deposits are usually credited after 3 confirmations (~30 min)';
 
   @override
   String get fundsAutoClaimedToBalance =>
@@ -485,4 +482,39 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get bitcoinPayment => 'Bitcoin Payment';
+
+  @override
+  String get walletOfflineTitle => 'Can\'t reach the network';
+
+  @override
+  String get walletSyncErrorTitle => 'Balance not updated';
+
+  @override
+  String get walletBalanceMayBeStale =>
+      'Your balance may be out of date. It will update when the connection is back.';
+
+  @override
+  String walletLastUpdated(String time) {
+    return 'Last updated $time';
+  }
+
+  @override
+  String get recoverableFundsTitle => 'Funds to recover';
+
+  @override
+  String recoverableFundsBody(String amount) {
+    return '$amount sats left your wallet balance and can be moved to your own Bitcoin address.';
+  }
+
+  @override
+  String get recoverFundsAction => 'Recover';
+
+  @override
+  String stableBalanceFailedRetry(int minutes) {
+    return 'Couldn\'t convert to USD. Your money stays in sats for now. We\'ll try again in about $minutes min.';
+  }
+
+  @override
+  String get stableBalanceFailedNoRetry =>
+      'Couldn\'t convert to USD. Your money stays in sats for now.';
 }

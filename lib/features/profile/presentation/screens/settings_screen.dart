@@ -461,7 +461,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _showLanguagePicker(BuildContext context, WidgetRef ref) {
-    final languages = ['English', 'Hausa', 'Yoruba', 'Pidgin'];
+    final languages = ['English', 'Hausa', 'Yoruba'];
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
