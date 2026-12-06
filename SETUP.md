@@ -98,3 +98,19 @@ the `.example` templates above.
   file): you skipped step 3.
 - **Gradle error about `google-services.json` / no matching client**: the
   `package_name` in that file must be `com.sabi.app`.
+
+## Releasing
+
+Signed release APKs are built locally, so the upload keystore never leaves
+your machine:
+
+```bash
+scripts/release.sh 1.0.8               # published as the Latest release
+scripts/release.sh 1.0.8 --prerelease  # published as a pre-release
+```
+
+The script refuses to run with uncommitted changes or placeholder config. It
+bumps the build number, builds and verifies the signed APK, commits and tags
+`v1.0.8`, pushes, and creates the GitHub release with the APK attached. A
+copy of each APK is kept in `../sabi_wallet-releases/`. Requires `gh auth
+login` and the real config files plus `android/key.properties` from step 3.
