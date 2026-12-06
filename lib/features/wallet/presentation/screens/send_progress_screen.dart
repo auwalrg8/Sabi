@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart' show PaymentStatus;
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
@@ -25,9 +26,12 @@ class _SendProgressScreenState extends State<SendProgressScreen>
   String _errorMessage = '';
   String _technicalError = '';
   bool _isRetryable = false;
-  bool _isRetrying = false;
-  Timer? _successTimer;
   bool _navigatedToSuccess = false;
+
+  /// The send's outcome is not known yet (SDK returned it pending, or the
+  /// call timed out). We keep checking instead of guessing.
+  PaymentPendingException? _pending;
+  bool _checkingStatus = false;
 
   @override
   void initState() {
@@ -57,8 +61,9 @@ class _SendProgressScreenState extends State<SendProgressScreen>
         recipientName: widget.transaction.recipient.name,
       );
 
-      _successTimer = Timer(const Duration(seconds: 5), _navigateToSuccess);
-
+      // Previously a 5s timer opened the success screen whatever happened,
+      // and a later failure was ignored. Now success is shown only once the
+      // SDK confirms the payment.
       final result = await sendFuture;
 
       // Extract actual fees and amounts from SDK response
@@ -76,32 +81,60 @@ class _SendProgressScreenState extends State<SendProgressScreen>
       debugPrint(
         '✅ Payment sent: $actualAmountSats sats, fee: $actualFeeSats sats',
       );
+      _navigateToSuccess();
+    } on PaymentPendingException catch (e) {
+      debugPrint('⏳ Payment outcome unknown, following it: $e');
+      if (!mounted) return;
+      setState(() => _pending = e);
+      _checkPendingStatus(waitFor: const Duration(minutes: 2));
     } catch (e) {
       debugPrint('❌ Payment failed: $e');
-      _successTimer?.cancel();
-      if (_navigatedToSuccess) return;
+      _showFailure(e);
+    }
+  }
 
-      // Send push notification for failed payment
-      BreezWebhookBridgeService().sendPaymentFailedNotification(
-        amountSats: widget.transaction.amountInSats.toInt(),
-        errorMessage: e.toString(),
-        recipientName: widget.transaction.recipient.name,
-      );
+  void _showFailure(Object e) {
+    if (_navigatedToSuccess || !mounted) return;
 
-      setState(() {
-        _hasError = true;
-        _errorMessage = BreezSparkService.getUserFriendlyErrorMessage(e);
-        _technicalError = e.toString();
-        _isRetryable = BreezSparkService.isRetryableError(e);
-        _isRetrying = false;
-      });
+    // Send push notification for failed payment
+    BreezWebhookBridgeService().sendPaymentFailedNotification(
+      amountSats: widget.transaction.amountInSats.toInt(),
+      errorMessage: e.toString(),
+      recipientName: widget.transaction.recipient.name,
+    );
+
+    setState(() {
+      _pending = null;
+      _hasError = true;
+      _errorMessage = BreezSparkService.getUserFriendlyErrorMessage(e);
+      _technicalError = e.toString();
+      _isRetryable = BreezSparkService.isRetryableError(e);
+    });
+  }
+
+  /// Ask the SDK how the pending send ended (Lightning send status lookup,
+  /// SDK 0.28.4+, plus payment events).
+  Future<void> _checkPendingStatus({Duration? waitFor}) async {
+    final pending = _pending;
+    if (pending == null || _checkingStatus) return;
+    setState(() => _checkingStatus = true);
+    final status = await BreezSparkService.checkSendOutcome(
+      paymentId: pending.paymentId,
+      invoice: pending.invoice,
+      waitFor: waitFor,
+    );
+    if (!mounted) return;
+    setState(() => _checkingStatus = false);
+    if (status == PaymentStatus.completed) {
+      _navigateToSuccess();
+    } else if (status == PaymentStatus.failed) {
+      _showFailure(Exception('Payment failed'));
     }
   }
 
   void _navigateToSuccess() {
     if (_navigatedToSuccess || !mounted) return;
     _navigatedToSuccess = true;
-    _successTimer?.cancel();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -114,7 +147,6 @@ class _SendProgressScreenState extends State<SendProgressScreen>
   @override
   void dispose() {
     _animationController.dispose();
-    _successTimer?.cancel();
     super.dispose();
   }
 
@@ -123,7 +155,6 @@ class _SendProgressScreenState extends State<SendProgressScreen>
       _hasError = false;
       _errorMessage = '';
       _technicalError = '';
-      _isRetrying = true;
     });
     _executePayment();
   }
@@ -182,8 +213,111 @@ class _SendProgressScreenState extends State<SendProgressScreen>
     );
   }
 
+  Widget _buildProcessing() {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(30.h),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.hourglass_top_rounded,
+                  color: AppColors.accentYellow,
+                  size: 80.sp,
+                ),
+                SizedBox(height: 24.h),
+                Text(
+                  'Payment processing',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 16.h),
+                Text(
+                  'This is taking longer than usual. The payment may still '
+                  'go through, so please don\'t send it again. We\'re '
+                  'checking its status.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 14.sp,
+                  ),
+                ),
+                SizedBox(height: 32.h),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _checkingStatus ? null : _checkPendingStatus,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      disabledBackgroundColor: AppColors.primary.withValues(
+                        alpha: 0.5,
+                      ),
+                      padding: EdgeInsets.symmetric(vertical: 16.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                    ),
+                    child: Text(
+                      _checkingStatus ? 'Checking...' : 'Check status',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: 12.h),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed:
+                        () => Navigator.of(
+                          context,
+                        ).popUntil((route) => route.isFirst),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.surface,
+                      padding: EdgeInsets.symmetric(vertical: 16.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                    ),
+                    child: Text(
+                      'Back to home',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: 16.h),
+                Text(
+                  'You\'ll see the result in your transaction history.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.sp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_pending != null) return _buildProcessing();
     if (_hasError) {
       return Scaffold(
         backgroundColor: AppColors.background,

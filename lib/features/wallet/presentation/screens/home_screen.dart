@@ -43,6 +43,7 @@ import 'package:sabi_wallet/features/vtu/vtu.dart';
 import 'notifications_screen.dart';
 import 'payment_detail_screen.dart';
 import 'payment_received_screen.dart';
+import '../widgets/wallet_health_banner.dart';
 import 'package:sabi_wallet/features/onboarding/data/models/wallet_model.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -57,6 +58,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   int _currentIndex = 0;
   bool _isBalanceVisible = true;
   Timer? _refreshTimer;
+  Timer? _refreshDebounce;
+  StreamSubscription<void>? _walletChangedSub;
+  StreamSubscription<StableBalanceFailure>? _stableBalanceSub;
 
   late final List<Widget> _screens;
 
@@ -107,6 +111,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         await ref.read(allTransactionsNotifierProvider.notifier).refresh();
         _pollPaymentsForConfetti();
         _initEventStream();
+        _listenForStableBalanceFailures();
         _startAutoRefresh();
       } catch (e) {
         debugPrint('❌ Failed to initialize wallet services: $e');
@@ -117,26 +122,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _startAutoRefresh() {
-    // Poll balance and transactions every 3 seconds using Breez SDK
-    _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
-      if (mounted && BreezSparkService.isInitialized) {
-        try {
-          // Fetch fresh balance from Breez SDK
-          await BreezSparkService.getBalance();
-          // Refresh the balance provider directly
-          ref.read(balanceNotifierProvider.notifier).refresh();
-          // Also refresh wallet info provider
-          ref.read(walletInfoProvider.notifier).refresh();
-          // Refresh recent transactions
-          ref.read(recentTransactionsProvider.notifier).refresh();
-          // Refresh all transactions
-          ref.read(allTransactionsNotifierProvider.notifier).refresh();
-        } catch (e) {
-          debugPrint('⚠️ Auto-refresh error: $e');
-        }
-      } else if (mounted && !BreezSparkService.isInitialized) {
-        debugPrint('⚠️ SDK not initialized during auto-refresh, skipping');
-      }
+    // Refresh when the SDK reports a change (sync finished, payment settled,
+    // deposit changed) instead of polling every 3 seconds. Bursts of events
+    // are coalesced into one refresh.
+    _walletChangedSub?.cancel();
+    _walletChangedSub = BreezSparkService.walletChanged.listen((_) {
+      _refreshDebounce?.cancel();
+      _refreshDebounce = Timer(
+        const Duration(milliseconds: 500),
+        _refreshWalletProviders,
+      );
+    });
+    // Slow safety net in case an event is missed.
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshWalletProviders(),
+    );
+  }
+
+  void _refreshWalletProviders() {
+    if (!mounted || !BreezSparkService.isInitialized) return;
+    try {
+      ref.read(balanceNotifierProvider.notifier).refresh();
+      ref.read(walletInfoProvider.notifier).refresh();
+      ref.read(recentTransactionsProvider.notifier).refresh();
+      ref.read(allTransactionsNotifierProvider.notifier).refresh();
+    } catch (e) {
+      debugPrint('⚠️ Auto-refresh error: $e');
+    }
+  }
+
+  /// Tell the user when a Stable Balance (USD) conversion fails. The SDK
+  /// retries by itself and refunds sats that were already sent.
+  void _listenForStableBalanceFailures() {
+    _stableBalanceSub?.cancel();
+    _stableBalanceSub = BreezSparkService.stableBalanceFailures.listen((
+      failure,
+    ) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
+      final retryIn = failure.retryIn;
+      final message =
+          retryIn == null
+              ? l10n.stableBalanceFailedNoRetry
+              : l10n.stableBalanceFailedRetry(
+                retryIn.inMinutes < 1 ? 1 : retryIn.inMinutes,
+              );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: AppColors.surface,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 6),
+          ),
+        );
     });
   }
 
@@ -330,6 +372,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    _refreshDebounce?.cancel();
+    _walletChangedSub?.cancel();
+    _stableBalanceSub?.cancel();
     super.dispose();
   }
 
@@ -628,6 +673,8 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                 SizedBox(height: 4.h),
                 // Spark inbound status / first-channel loading banner
                 _InboundStatusBanner(walletAsync: walletAsync),
+                // Sync health + recoverable funds (Breez SDK 0.27/0.28)
+                const WalletHealthBanner(),
                 SizedBox(height: 12.h),
                 // Balance card with direct Breez SDK balance
                 Consumer(

@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../config/breez_config.dart';
@@ -65,6 +66,76 @@ class PendingPaymentRecord {
     this.status = PendingPaymentStatus.pending,
     this.memo,
   });
+}
+
+/// Wallet health as reported by the SDK: sync result (SDK 0.28+) and
+/// funds that left the balance and wait to be recovered on-chain (0.27+).
+class WalletSyncStatus {
+  final DateTime? lastSyncedAt;
+  final SyncError? lastSyncError;
+  final int recoverableFundsSats;
+
+  const WalletSyncStatus({
+    this.lastSyncedAt,
+    this.lastSyncError,
+    this.recoverableFundsSats = 0,
+  });
+
+  /// The latest sync could not reach the network.
+  bool get isOffline => lastSyncError is SyncError_Network;
+
+  /// The latest sync failed, so the shown balance may be out of date.
+  bool get hasSyncError => lastSyncError != null;
+
+  bool get hasRecoverableFunds => recoverableFundsSats > 0;
+}
+
+/// A failed Stable Balance (USD) conversion, from
+/// [SdkEvent_StableBalanceConversionFailed]. The SDK retries on its own and
+/// refunds sats that were already sent.
+class StableBalanceFailure {
+  final StableBalanceConversionKind kind;
+  final String error;
+
+  /// When the SDK retries; null when it will not retry on its own.
+  final Duration? retryIn;
+
+  const StableBalanceFailure({
+    required this.kind,
+    required this.error,
+    this.retryIn,
+  });
+}
+
+/// A send whose outcome is not known yet: it may still complete or fail.
+/// Never retry it blindly (a new idempotency key could pay twice); check it
+/// with [BreezSparkService.checkSendOutcome] instead.
+class PaymentPendingException implements Exception {
+  final String? paymentId;
+  final String? invoice;
+
+  const PaymentPendingException({this.paymentId, this.invoice});
+
+  @override
+  String toString() => BreezSparkService.paymentMayStillBeProcessingMessage;
+}
+
+/// A deposit claim that returned without claiming anything (SDK 0.23+).
+class ClaimDeferredException implements Exception {
+  final ClaimDeferredReason reason;
+
+  const ClaimDeferredException(this.reason);
+
+  @override
+  String toString() => switch (reason) {
+    ClaimDeferredReason_NoEarlyClaimAvailable() =>
+      'A faster claim is not available yet. It usually opens up after the '
+          'next confirmation (about 10 minutes).',
+    ClaimDeferredReason_MaxFeeExceeded() =>
+      'The fee went up since the quote. Please review the new fee.',
+    ClaimDeferredReason_ProviderDeclined() =>
+      'The faster claim was declined. You can still use the standard claim.',
+  };
 }
 
 class BreezSparkService {
@@ -133,56 +204,215 @@ class BreezSparkService {
   static Timer? _paymentPollingTimer;
   static String? _lastPaymentId;
 
-  // Start balance polling
+  // SDK events are the primary source of balance/payment updates. Polling
+  // below only runs as a slow safety net in case an event is missed.
+  static const Duration _fallbackPollInterval = Duration(seconds: 30);
+  static StreamSubscription<SdkEvent>? _eventSubscription;
+
+  // Payment ids already sent to [paymentStream], so an event and the
+  // fallback poll never report the same payment twice.
+  static final Set<String> _emittedPaymentIds = <String>{};
+
+  // Raw SDK payment updates (pending/succeeded/failed), used to follow a
+  // send whose outcome is not known yet.
+  static final StreamController<Payment> _sdkPaymentUpdates =
+      StreamController.broadcast();
+
+  /// Fires whenever wallet data changed (sync finished, payment settled,
+  /// deposit changed). Screens refresh their providers on it.
+  static final StreamController<void> _walletChanged =
+      StreamController.broadcast();
+  static Stream<void> get walletChanged => _walletChanged.stream;
+
+  /// Fires when on-chain deposits were detected, claimed or left unclaimed.
+  static final StreamController<void> _depositsChanged =
+      StreamController.broadcast();
+  static Stream<void> get depositsChanged => _depositsChanged.stream;
+
+  static final StreamController<StableBalanceFailure> _stableBalanceFailures =
+      StreamController.broadcast();
+  static Stream<StableBalanceFailure> get stableBalanceFailures =>
+      _stableBalanceFailures.stream;
+
+  static WalletSyncStatus _syncStatus = const WalletSyncStatus();
+  static WalletSyncStatus get currentSyncStatus => _syncStatus;
+  static final StreamController<WalletSyncStatus> _syncStatusController =
+      StreamController.broadcast();
+
+  /// Current [WalletSyncStatus] first, then every change.
+  static Stream<WalletSyncStatus> get syncStatusStream =>
+      Stream.multi((controller) {
+        controller.add(_syncStatus);
+        final sub = _syncStatusController.stream.listen(controller.add);
+        controller.onCancel = sub.cancel;
+      }, isBroadcast: true);
+
+  static void _setSyncStatus(WalletSyncStatus status) {
+    // getBalance() runs often (many screens call it); only publish changes.
+    if (status.lastSyncedAt == _syncStatus.lastSyncedAt &&
+        status.lastSyncError == _syncStatus.lastSyncError &&
+        status.recoverableFundsSats == _syncStatus.recoverableFundsSats) {
+      return;
+    }
+    _syncStatus = status;
+    if (!_syncStatusController.isClosed) _syncStatusController.add(status);
+  }
+
+  static void _updateSyncStatusFromInfo(GetInfoResponse info) {
+    final syncedAt = info.lastSyncedAt;
+    _setSyncStatus(
+      WalletSyncStatus(
+        lastSyncedAt:
+            syncedAt == null
+                ? _syncStatus.lastSyncedAt
+                : DateTime.fromMillisecondsSinceEpoch(syncedAt.toInt() * 1000),
+        lastSyncError: info.lastSyncError,
+        recoverableFundsSats: info.recoverableFundsSats.toInt(),
+      ),
+    );
+  }
+
+  static void _notifyWalletChanged() {
+    if (!_walletChanged.isClosed) _walletChanged.add(null);
+  }
+
+  /// Subscribe to SDK events (balance, payments, deposits, health).
+  static void _startEventListener() {
+    final sdk = _sdk;
+    if (sdk == null) return;
+    _eventSubscription?.cancel();
+    _eventSubscription = sdk.addEventListener().listen(
+      (event) {
+        // An exception escaping the listener can break the SDK, so every
+        // handler error is caught here.
+        _handleSdkEvent(event).catchError((Object e) {
+          debugPrint('⚠️ SDK event handler error ($event): $e');
+        });
+      },
+      onError: (Object e) => debugPrint('⚠️ SDK event stream error: $e'),
+    );
+    debugPrint('🎧 SDK event listener started');
+  }
+
+  static Future<void> _handleSdkEvent(SdkEvent event) async {
+    switch (event) {
+      case SdkEvent_Synced():
+        await _refreshBalanceAndStatus();
+        await _checkLatestPayment();
+        _notifyWalletChanged();
+      case SdkEvent_PaymentSucceeded(:final payment):
+        _sdkPaymentUpdates.add(payment);
+        _emitPayment(_toPaymentRecord(payment));
+        await _refreshBalanceAndStatus();
+        _notifyWalletChanged();
+      case SdkEvent_PaymentPending(:final payment):
+        _sdkPaymentUpdates.add(payment);
+        _notifyWalletChanged();
+      case SdkEvent_PaymentFailed(:final payment):
+        _sdkPaymentUpdates.add(payment);
+        await _refreshBalanceAndStatus();
+        _notifyWalletChanged();
+      case SdkEvent_PaymentMetadataUpdated():
+        _notifyWalletChanged();
+      case SdkEvent_NewDeposits() ||
+          SdkEvent_UnclaimedDeposits() ||
+          SdkEvent_ClaimedDeposits():
+        if (!_depositsChanged.isClosed) _depositsChanged.add(null);
+        _notifyWalletChanged();
+      case SdkEvent_RecoverableFunds(:final recoverableFundsSats):
+        _setSyncStatus(
+          WalletSyncStatus(
+            lastSyncedAt: _syncStatus.lastSyncedAt,
+            lastSyncError: _syncStatus.lastSyncError,
+            recoverableFundsSats: recoverableFundsSats.toInt(),
+          ),
+        );
+      case SdkEvent_StableBalanceConversionFailed(
+        :final conversion,
+        :final error,
+        :final retryInSecs,
+      ):
+        debugPrint('⚠️ Stable balance conversion failed ($conversion): $error');
+        if (!_stableBalanceFailures.isClosed) {
+          _stableBalanceFailures.add(
+            StableBalanceFailure(
+              kind: conversion,
+              error: error,
+              retryIn:
+                  retryInSecs == null
+                      ? null
+                      : Duration(seconds: retryInSecs.toInt()),
+            ),
+          );
+        }
+      case SdkEvent_LightningAddressChanged(:final lightningAddress):
+        await _cacheLightningAddress(
+          lightningAddress == null
+              ? null
+              : _buildLightningAddressDetails(lightningAddress),
+        );
+      case SdkEvent_AutoOptimization() || SdkEvent_UnilateralExitStateChanged():
+        break;
+    }
+  }
+
+  /// Read the cached balance + health and publish both.
+  static Future<void> _refreshBalanceAndStatus() async {
+    final balance = await getBalance();
+    if (!_balanceStream.isClosed) _balanceStream.add(balance);
+  }
+
+  /// Send a payment to [paymentStream] once.
+  static void _emitPayment(PaymentRecord record) {
+    if (!_emittedPaymentIds.add(record.id)) return;
+    if (_emittedPaymentIds.length > 500) {
+      _emittedPaymentIds.remove(_emittedPaymentIds.first);
+    }
+    _lastPaymentId = record.id;
+    debugPrint(
+      '🔔 Payment ${record.isIncoming ? "received" : "sent"}: '
+      '${record.amountSats} sats (${record.id})',
+    );
+    _paymentStream.add(record);
+  }
+
+  /// Report the newest payment if it was not reported yet. Used by the
+  /// fallback poll and after a sync.
+  static Future<void> _checkLatestPayment() async {
+    final payments = await listPayments(limit: 1);
+    if (payments.isEmpty) return;
+    final latest = payments.first;
+    if (_lastPaymentId == null) {
+      // First look: remember it without notifying about old payments.
+      _lastPaymentId = latest.id;
+      _emittedPaymentIds.add(latest.id);
+      return;
+    }
+    if (latest.id != _lastPaymentId) _emitPayment(latest);
+  }
+
+  // Fallback balance poll (events are the primary source).
   static void _startBalancePolling() {
     _balancePollingTimer?.cancel();
-    _balancePollingTimer = Timer.periodic(const Duration(seconds: 3), (
-      _,
-    ) async {
+    _balancePollingTimer = Timer.periodic(_fallbackPollInterval, (_) async {
       try {
-        final balance = await getBalance();
-        _balanceStream.add(balance);
+        await _refreshBalanceAndStatus();
       } catch (e) {
         debugPrint('⚠️ Balance polling error: $e');
       }
     });
   }
 
-  // Start payment polling to detect new payments
+  // Fallback payment poll (events are the primary source).
   static void _startPaymentPolling() {
     _paymentPollingTimer?.cancel();
-
-    // Initialize _lastPaymentId with current latest payment to avoid
-    // triggering notification for existing payments
-    listPayments(limit: 1).then((payments) {
-      if (payments.isNotEmpty) {
-        _lastPaymentId = payments.first.id;
-        debugPrint('📋 Initial lastPaymentId set to: $_lastPaymentId');
-      }
+    // Remember the current newest payment so existing ones never notify.
+    _checkLatestPayment().catchError((Object e) {
+      debugPrint('⚠️ Initial payment check error: $e');
     });
-
-    _paymentPollingTimer = Timer.periodic(const Duration(seconds: 2), (
-      _,
-    ) async {
+    _paymentPollingTimer = Timer.periodic(_fallbackPollInterval, (_) async {
       try {
-        final payments = await listPayments(limit: 1);
-        if (payments.isNotEmpty) {
-          final latestPayment = payments.first;
-          if (_lastPaymentId != null && _lastPaymentId != latestPayment.id) {
-            debugPrint('🔔 NEW PAYMENT DETECTED!');
-            debugPrint('   Previous ID: $_lastPaymentId');
-            debugPrint('   New ID: ${latestPayment.id}');
-            debugPrint('   Amount: ${latestPayment.amountSats} sats');
-            debugPrint('   IsIncoming: ${latestPayment.isIncoming}');
-            _lastPaymentId = latestPayment.id;
-            _paymentStream.add(latestPayment);
-            debugPrint('📢 Payment added to stream');
-          } else if (_lastPaymentId == null) {
-            // First poll - just set the ID without triggering notification
-            _lastPaymentId = latestPayment.id;
-            debugPrint('📋 First poll - lastPaymentId set to: $_lastPaymentId');
-          }
-        }
+        await _checkLatestPayment();
       } catch (e) {
         debugPrint('⚠️ Payment polling error: $e');
       }
@@ -263,14 +493,26 @@ class BreezSparkService {
   static Future<void> setStableBalanceActive(bool active) async {
     await _secureStorage.write(key: _stableBalanceStorageKey, value: active.toString());
 
-    // If SDK initialized, we may apply the preference via SDK APIs later.
-    // For now, persist to secure storage and log; SDK initialization path
-    // should read this key and apply the preference when available.
-    if (_sdk != null) {
-      debugPrint('ℹ️ SDK initialized — stable balance pref saved: $active (SDK update deferred)');
-    } else {
+    if (_sdk == null || _useMockSDK) {
       debugPrint('ℹ️ SDK not initialized; stable balance pref saved for later: $active');
+      return;
     }
+    // Apply now, both ways. Previously this was deferred to the next start,
+    // and turning it off never reached the SDK (which persists the setting
+    // itself), so conversions kept running.
+    await _applyStableBalancePreference(active);
+  }
+
+  static Future<void> _applyStableBalancePreference(bool active) async {
+    await _sdk!.updateUserSettings(
+      request: UpdateUserSettingsRequest(
+        stableBalanceActiveLabel:
+            active
+                ? const StableBalanceActiveLabel.set_(label: 'USDB')
+                : const StableBalanceActiveLabel.unset(),
+      ),
+    );
+    debugPrint('✅ Stable balance ${active ? "enabled (USDB)" : "disabled"} in SDK');
   }
 
   // ============================================================================
@@ -323,6 +565,10 @@ class BreezSparkService {
       // Connect to SDK (Bitcoin mainnet) - WRAPPED IN TRY/CATCH
       try {
         debugPrint('🔗 Attempting to connect to Breez Spark SDK...');
+        // Start from the SDK's own defaults so fields added in future SDK
+        // releases get sane values. Fields below are pinned to keep the
+        // behaviour this app had on SDK 0.13.4.
+        final defaults = defaultConfig(network: Network.mainnet);
         _sdk = await connect(
           request: ConnectRequest(
             config: Config(
@@ -332,10 +578,23 @@ class BreezSparkService {
               preferSparkOverLightning: true,
               useDefaultExternalInputParsers: true,
               privateEnabledDefault: true,
-              optimizationConfig: OptimizationConfig(
+              // Kept null (as on 0.13.4): AutoClaimManager decides deposit
+              // claims itself. The SDK default would auto-claim at
+              // 1 sat/vB + 0.1%, racing the app's own claim logic.
+              maxDepositClaimFee: null,
+              // Kept null (as on 0.13.4): no Breez real-time sync server.
+              realTimeSyncServerUrl: null,
+              // 0.15.0 split OptimizationConfig into leaf + token configs.
+              leafOptimizationConfig: const LeafOptimizationConfig(
                 autoEnabled: true,
                 multiplicity: 1,
               ),
+              tokenOptimizationConfig: defaults.tokenOptimizationConfig,
+              exitChainAutoFetchEnabled: defaults.exitChainAutoFetchEnabled,
+              watchtowerFeeLadderEnabled: defaults.watchtowerFeeLadderEnabled,
+              sparkConfig: defaults.sparkConfig,
+              // true = normal mobile mode (false is the server-mode profile).
+              backgroundTasksEnabled: true,
               lnurlDomain: lightningAddressDomain,
               // Stable Balance configuration (USDB for USD stability against BTC volatility)
               stableBalanceConfig: StableBalanceConfig(
@@ -410,14 +669,18 @@ class BreezSparkService {
       debugPrint('🔒 ONBOARDING FLAG SAVED — WILL NEVER SHOW AGAIN');
       debugPrint('✅ Wallet state saved to AppStateService');
 
-      // Start payment polling to detect new incoming/outgoing payments
+      // SDK events drive balance/payment updates; the polls are a slow
+      // safety net only.
+      if (!_useMockSDK) _startEventListener();
       _startPaymentPolling();
-      debugPrint('🔔 Payment polling started');
-
       _isInitializing = false;
-
-      // Start balance polling immediately
       _startBalancePolling();
+      // Publish the first balance + sync health right away.
+      unawaited(
+        _refreshBalanceAndStatus().catchError((Object e) {
+          debugPrint('⚠️ Initial balance refresh error: $e');
+        }),
+      );
 
       await _syncLightningAddress();
 
@@ -428,24 +691,15 @@ class BreezSparkService {
       debugPrint('❌ SDK init failed: $e');
       rethrow;
     }
-      // Apply saved Stable Balance preference (if any) to the SDK user settings.
+      // Re-apply the saved Stable Balance preference, both ways. Re-applying
+      // "off" also heals wallets where an earlier build never sent it.
       try {
         final saved = await _secureStorage.read(key: _stableBalanceStorageKey);
-        if (saved == 'true' && !_useMockSDK && _sdk != null) {
-          try {
-            final req = UpdateUserSettingsRequest(
-              stableBalanceActiveLabel: StableBalanceActiveLabel.set_(label: 'USDB'),
-            );
-            await _sdk!.updateUserSettings(request: req);
-            debugPrint('✅ Applied saved stable-balance preference to SDK (USDB)');
-          } catch (e) {
-            debugPrint('⚠️ Failed to apply stable-balance pref to SDK: $e');
-          }
-        } else if (saved == 'true') {
-          debugPrint('ℹ️ Stable-balance pref present but SDK unavailable; will apply later');
+        if (saved != null && !_useMockSDK && _sdk != null) {
+          await _applyStableBalancePreference(saved == 'true');
         }
       } catch (e) {
-        debugPrint('⚠️ Could not read stable-balance pref from storage: $e');
+        debugPrint('⚠️ Failed to apply stable-balance pref to SDK: $e');
       }
   }
 
@@ -487,31 +741,26 @@ class BreezSparkService {
     }
 
     try {
-      // First try with ensureSynced: true for fresh balance
-      // If network fails, fall back to cached balance
-      GetInfoResponse info;
-      try {
-        info = await _sdk!
-            .getInfo(request: GetInfoRequest(ensureSynced: true))
-            .timeout(const Duration(seconds: 5));
-      } catch (syncError) {
-        debugPrint('⚠️ Synced balance fetch failed, using cached: $syncError');
-        // Fall back to cached balance (ensureSynced: false)
-        info = await _sdk!
-            .getInfo(request: GetInfoRequest(ensureSynced: false))
-            .timeout(const Duration(seconds: 5));
-      }
+      // Read the SDK's cached balance. The SDK keeps it fresh with its own
+      // background sync and tells us via SdkEvent.synced. (ensureSynced:true
+      // only waits for the *initial* sync; it never forced a fresh sync.)
+      final info = await _sdk!
+          .getInfo(request: GetInfoRequest(ensureSynced: false))
+          .timeout(const Duration(seconds: 5));
+      _updateSyncStatusFromInfo(info);
 
       // balanceSats is already in sats (not msat)
       final balanceSats = info.balanceSats.toInt();
-
-      debugPrint('💰 Balance: $balanceSats sats (raw: ${info.balanceSats})');
+      _lastKnownBalance = balanceSats;
       return balanceSats;
     } catch (e) {
       debugPrint('❌ Get balance error: $e');
-      return 0;
+      // Keep the last known balance instead of flashing 0 sats.
+      return _lastKnownBalance;
     }
   }
+
+  static int _lastKnownBalance = 0;
 
   // ============================================================================
   // Lightning address helpers
@@ -720,22 +969,8 @@ class BreezSparkService {
       final response = await _sdk!.receivePayment(request: req);
 
       debugPrint('✅ Invoice: ${response.paymentRequest}');
-
-      // Poll balance after creating invoice (will update when payment received)
-      Timer.periodic(const Duration(seconds: 2), (timer) async {
-        if (timer.tick > 30) {
-          // Stop after 60 seconds
-          timer.cancel();
-          return;
-        }
-        try {
-          final balance = await getBalance();
-          _balanceStream.add(balance);
-        } catch (e) {
-          debugPrint('⚠️ Balance check error: $e');
-        }
-      });
-
+      // No balance polling needed: SdkEvent.paymentSucceeded updates the
+      // balance and paymentStream when this invoice is paid.
       return response.paymentRequest; // Returns bolt11 string
     } catch (e) {
       debugPrint('❌ Invoice creation failed: $e');
@@ -801,7 +1036,7 @@ class BreezSparkService {
       debugPrint('🔍 Preparing payment for: $identifier');
 
       final prepReq = PrepareSendPaymentRequest(
-        paymentRequest: identifier,
+        paymentRequest: PaymentRequest.input(input: identifier),
         amount: null,
       );
       final prepResponse = await _sdk!.prepareSendPayment(request: prepReq);
@@ -840,17 +1075,23 @@ class BreezSparkService {
         memo: comment.isEmpty ? null : comment,
       ),
     );
+    // Known once prepared: lets a send whose outcome is unknown be looked up.
+    String? invoice;
     try {
       debugPrint('💸 Sending to: $identifier');
 
       // Step 1: Prepare (with timeout guard)
       final prepReq = PrepareSendPaymentRequest(
-        paymentRequest: identifier,
+        paymentRequest: PaymentRequest.input(input: identifier),
         amount: sats != null ? BigInt.from(sats) : null,
       );
       final prepResponse = await _sdk!
           .prepareSendPayment(request: prepReq)
           .timeout(const Duration(seconds: 10));
+      if (prepResponse.paymentMethod
+          case SendPaymentMethod_Bolt11Invoice(:final invoiceDetails)) {
+        invoice = invoiceDetails.invoice.bolt11;
+      }
 
       // Step 2: Send with options (with timeout guard)
       final options = SendPaymentOptions.bolt11Invoice(
@@ -866,27 +1107,128 @@ class BreezSparkService {
             const Duration(seconds: 45),
           );
 
-      debugPrint('✅ Payment sent: ${sendResponse.payment.id}');
+      // After completionTimeoutSecs the SDK returns the payment still
+      // pending instead of failing. Treating that as "sent" would let
+      // callers (VTU, P2P, ...) deliver for a payment that may yet fail.
+      var payment = sendResponse.payment;
+      if (payment.status == PaymentStatus.pending) {
+        debugPrint('⏳ Payment ${payment.id} still pending, following it...');
+        final status = await checkSendOutcome(
+          paymentId: payment.id,
+          invoice: invoice,
+          waitFor: const Duration(seconds: 30),
+        );
+        if (status == PaymentStatus.failed) {
+          throw Exception('Payment failed');
+        }
+        if (status != PaymentStatus.completed) {
+          throw PaymentPendingException(paymentId: payment.id, invoice: invoice);
+        }
+        payment = (await _sdk!.getPayment(
+          request: GetPaymentRequest(paymentId: payment.id),
+        )).payment;
+      } else if (payment.status == PaymentStatus.failed) {
+        throw Exception('Payment failed');
+      }
+
+      debugPrint('✅ Payment sent: ${payment.id}');
 
       // Update balance immediately after send
-      final balance = await getBalance();
-      _balanceStream.add(balance);
+      await _refreshBalanceAndStatus();
 
       return {
-        'payment': sendResponse.payment,
-        'amount': sendResponse.payment.amount,
-        'fees': sendResponse.payment.fees,
+        'payment': payment,
+        'amount': payment.amount,
+        'fees': payment.fees,
       };
     } on TimeoutException catch (e) {
       debugPrint('❌ Send timed out: $e');
       // The SDK call is not cancelled by .timeout(); the payment may still
       // complete. Never invite a blind retry (new idempotency key = double pay).
-      throw Exception(paymentMayStillBeProcessingMessage);
+      // For an invoice, ask the SDK once before giving up (SDK 0.28.4+).
+      if (invoice != null) {
+        final status = await checkSendOutcome(invoice: invoice);
+        if (status == PaymentStatus.completed) {
+          await _refreshBalanceAndStatus();
+          return {'payment': null, 'amount': BigInt.from(sats ?? 0), 'fees': BigInt.zero};
+        }
+        if (status == PaymentStatus.failed) throw Exception('Payment failed');
+      }
+      throw PaymentPendingException(invoice: invoice);
     } catch (e) {
       debugPrint('❌ Send failed: $e');
       rethrow;
     } finally {
       _removePendingPayment(pendingId);
+    }
+  }
+
+  /// Find out how a send ended: [PaymentStatus.completed], [PaymentStatus.failed],
+  /// or [PaymentStatus.pending] / null while still unknown.
+  ///
+  /// Uses the local payment record (by [paymentId]), the SDK's Lightning
+  /// send status lookup (by [invoice], SDK 0.28.4+) and payment events.
+  /// With [waitFor] it keeps watching until the outcome is known or the time
+  /// is up; without it, it checks once.
+  static Future<PaymentStatus?> checkSendOutcome({
+    String? paymentId,
+    String? invoice,
+    Duration? waitFor,
+  }) async {
+    final sdk = _sdk;
+    if (sdk == null || (paymentId == null && invoice == null)) return null;
+
+    Future<PaymentStatus?> checkOnce() async {
+      if (paymentId != null) {
+        try {
+          final status = (await sdk.getPayment(
+            request: GetPaymentRequest(paymentId: paymentId),
+          )).payment.status;
+          if (status != PaymentStatus.pending) return status;
+        } catch (e) {
+          debugPrint('⚠️ getPayment($paymentId) failed: $e');
+        }
+      }
+      if (invoice != null) {
+        try {
+          final response = await sdk.fetchLightningSendStatus(
+            request: FetchLightningSendStatusRequest(invoice: invoice),
+          );
+          if (response.status != null) return response.status;
+        } catch (e) {
+          debugPrint('⚠️ fetchLightningSendStatus failed: $e');
+        }
+      }
+      return paymentId != null ? PaymentStatus.pending : null;
+    }
+
+    final first = await checkOnce();
+    if (waitFor == null || first == PaymentStatus.completed || first == PaymentStatus.failed) {
+      return first;
+    }
+
+    // Watch events for this payment, and re-check every few seconds.
+    final done = Completer<PaymentStatus?>();
+    StreamSubscription<Payment>? sub;
+    if (paymentId != null) {
+      sub = _sdkPaymentUpdates.stream.listen((p) {
+        if (p.id == paymentId && p.status != PaymentStatus.pending && !done.isCompleted) {
+          done.complete(p.status);
+        }
+      });
+    }
+    final ticker = Timer.periodic(const Duration(seconds: 5), (_) async {
+      final status = await checkOnce();
+      if ((status == PaymentStatus.completed || status == PaymentStatus.failed) &&
+          !done.isCompleted) {
+        done.complete(status);
+      }
+    });
+    try {
+      return await done.future.timeout(waitFor, onTimeout: () => first);
+    } finally {
+      ticker.cancel();
+      await sub?.cancel();
     }
   }
 
@@ -911,47 +1253,30 @@ class BreezSparkService {
         request: ListPaymentsRequest(limit: limit),
       );
 
-      debugPrint('📋 Total payments: ${response.payments.length}');
-
-      // Loop through .payments list (not .map)
-      final records = <PaymentRecord>[];
-      for (var p in response.payments) {
-        // DEBUG: Log raw values
-        debugPrint('💾 Payment: id=${p.id}');
-        debugPrint('   amount=${p.amount} (type: ${p.amount.runtimeType})');
-        debugPrint('   fees=${p.fees} (type: ${p.fees.runtimeType})');
-        debugPrint('   timestamp=${p.timestamp}');
-        debugPrint('   type=${p.paymentType}');
-
-        // Try multiple conversion approaches for debugging
-        final amountSats =
-            p.amount > BigInt.zero
-                ? _toSats(p.amount)
-                : _extractAmountFromDetails(p.details, p.amount);
-        final feeSats = _toSats(p.fees);
-
-        debugPrint('   Final: amountSats=$amountSats, feeSats=$feeSats');
-
-        records.add(
-          PaymentRecord(
-            id: p.id,
-            amountSats: amountSats,
-            feeSats: feeSats,
-            paymentTime: _timestampToMillis(p.timestamp),
-            description: _extractDescription(p.details),
-            bolt11: _extractInvoice(p.details),
-            txid: _extractOnchainTxId(p.details),
-            // isIncoming: check if amount indicates incoming
-            isIncoming: p.paymentType == PaymentType.receive,
-          ),
-        );
-      }
-      debugPrint('✅ Processed ${records.length} payment records');
-      return records;
+      // Per-payment debug logging removed: this now also runs from SDK
+      // events and the fallback poll.
+      return response.payments.map(_toPaymentRecord).toList();
     } catch (e) {
       debugPrint('❌ List payments error: $e');
       return [];
     }
+  }
+
+  static PaymentRecord _toPaymentRecord(Payment p) {
+    final amountSats =
+        p.amount > BigInt.zero
+            ? _toSats(p.amount)
+            : _extractAmountFromDetails(p.details, p.amount);
+    return PaymentRecord(
+      id: p.id,
+      amountSats: amountSats,
+      feeSats: _toSats(p.fees),
+      paymentTime: _timestampToMillis(p.timestamp),
+      description: _extractDescription(p.details),
+      bolt11: _extractInvoice(p.details),
+      txid: _extractOnchainTxId(p.details),
+      isIncoming: p.paymentType == PaymentType.receive,
+    );
   }
 
   // Helper to safely extract description from PaymentDetails sealed class
@@ -1157,12 +1482,9 @@ class BreezSparkService {
         isIncoming: true,
       );
 
-      // Emit to payment stream for UI listeners
-      try {
-        _paymentStream.add(rec);
-      } catch (e) {
-        debugPrint('Failed to emit paymentStream for claim: $e');
-      }
+      // Not emitted to paymentStream: the SDK reports the claimed deposit as
+      // its own payment (SdkEvent.paymentSucceeded), so emitting here would
+      // show the "payment received" screen and notifications twice.
 
       // Persist to Hive payments list if box available
       try {
@@ -1208,9 +1530,25 @@ class BreezSparkService {
       rethrow;
     }
   }
-  
-  /// Manually claim an on-chain deposit with specified max fee
-  static Future<void> claimDeposit({
+
+  /// Price claiming a deposit (SDK 0.26+): the standard claim ([mature],
+  /// always present) and, when the provider offers one, an instant or
+  /// expedited claim ([instant]). Asks the provider each call, so call it
+  /// while the user is deciding, not on a timer.
+  static Future<FetchClaimDepositQuoteResponse> fetchClaimDepositQuote({
+    required String txid,
+    required int vout,
+  }) async {
+    if (_sdk == null) throw Exception('SDK not initialized');
+    return _sdk!.fetchClaimDepositQuote(
+      request: FetchClaimDepositQuoteRequest(txid: txid, vout: vout),
+    );
+  }
+
+  /// Manually claim an on-chain deposit with specified max fee.
+  /// Returns [ClaimDepositOutcome_Settled] or [ClaimDepositOutcome_Submitted];
+  /// throws [ClaimDeferredException] when nothing was claimed.
+  static Future<ClaimDepositOutcome> claimDeposit({
     required String txid,
     required int vout,
     required int maxFeeSats,
@@ -1221,14 +1559,30 @@ class BreezSparkService {
     
     try {
       debugPrint('📥 Claiming deposit $txid:$vout with max fee $maxFeeSats sats');
-      await _sdk!.claimDeposit(
+      final response = await _sdk!.claimDeposit(
         request: ClaimDepositRequest(
           txid: txid,
           vout: vout,
-          maxFee: MaxFee.fixed(amount: BigInt.from(maxFeeSats)),
+          // 0.28 MaxFee is {onchain cap, optional proportional share}.
+          maxFee: MaxFee(
+            onchain: MaxOnchainFee.fixed(amount: BigInt.from(maxFeeSats)),
+          ),
         ),
       );
-      debugPrint('✅ Deposit claimed successfully');
+      // Since 0.23 a claim can return without claiming anything (Deferred),
+      // e.g. the provider would not front an early claim. Callers treat a
+      // normal return as "claimed" (history record + notification), so a
+      // deferral must surface as an error.
+      switch (response.outcome) {
+        case ClaimDepositOutcome_Settled():
+          debugPrint('✅ Deposit claimed (settled)');
+        case ClaimDepositOutcome_Submitted():
+          debugPrint('✅ Deposit claim submitted (instant/expedited)');
+        case ClaimDepositOutcome_Deferred(:final reason):
+          debugPrint('⏳ Deposit claim deferred: $reason');
+          throw ClaimDeferredException(reason);
+      }
+      return response.outcome;
     } catch (e) {
       debugPrint('❌ Failed to claim deposit: $e');
       rethrow;
@@ -1265,6 +1619,110 @@ class BreezSparkService {
   }
 
   // ============================================================================
+  // Recover funds that left the balance (SDK 0.27+)
+  // ============================================================================
+  //
+  // Only the cooperative path is supported: the Spark operators co-sign one
+  // transaction per leaf that pays the leaf's funds (less its fee) to the
+  // user's address, so no extra Bitcoin is needed. A unilateral exit needs a
+  // funding UTXO the user controls and days of follow-up, which this app
+  // does not offer.
+
+  /// Quote recovering the recoverable funds to [destination] at
+  /// [feeRateSatPerVbyte], restricted to cooperative leaves.
+  /// Returns null when there is nothing the app can recover cooperatively.
+  static Future<PrepareRecoverFundsResponse?> prepareCooperativeRecovery({
+    required String destination,
+    required int feeRateSatPerVbyte,
+  }) async {
+    if (_sdk == null) throw Exception('SDK not initialized');
+    final feeRate = BigInt.from(feeRateSatPerVbyte);
+    var quote = await _sdk!.prepareRecoverFunds(
+      request: PrepareRecoverFundsRequest(
+        feeRateSatPerVbyte: feeRate,
+        destination: destination,
+        selection: const ExitLeafSelection.recoverableOnly(),
+      ),
+    );
+    final hasUnilateral = quote.leaves.any(
+      (l) => l.method == RecoveryMethod.unilateral,
+    );
+    if (hasUnilateral || quote.funding != null) {
+      final cooperativeIds =
+          quote.leaves
+              .where((l) => l.method == RecoveryMethod.cooperative)
+              .map((l) => l.leafId)
+              .toList();
+      if (cooperativeIds.isEmpty) return null;
+      quote = await _sdk!.prepareRecoverFunds(
+        request: PrepareRecoverFundsRequest(
+          feeRateSatPerVbyte: feeRate,
+          destination: destination,
+          selection: ExitLeafSelection.specific(leafIds: cooperativeIds),
+        ),
+      );
+    }
+    return quote.leaves.isEmpty ? null : quote;
+  }
+
+  /// Amount that reaches the destination for a cooperative [quote].
+  static int recoveryArrivingSats(PrepareRecoverFundsResponse quote) {
+    final arriving =
+        quote.recoverableValueSats -
+        quote.cooperativeFeeSats -
+        quote.refundFeeSats -
+        quote.sweepFeeSats;
+    return arriving < BigInt.zero ? 0 : arriving.toInt();
+  }
+
+  /// Have the operators co-sign the recovery and broadcast its
+  /// transactions. Returns the broadcast txids. The SDK never broadcasts,
+  /// so the signed transactions are pushed through mempool.space, the
+  /// SDK's default mainnet chain service.
+  static Future<List<String>> executeCooperativeRecovery(
+    PrepareRecoverFundsResponse quote,
+  ) async {
+    if (_sdk == null) throw Exception('SDK not initialized');
+    final response = await _sdk!.recoverFunds(
+      request: RecoverFundsRequest(prepared: quote, fundingInputs: const []),
+    );
+    for (final failure in response.failed) {
+      debugPrint('⚠️ Leaf ${failure.leafId} not recovered: ${failure.error}');
+    }
+    final txids = <String>[];
+    for (final tx in response.transactions) {
+      if (tx.kind != RecoveryTxKind.cooperative) continue;
+      if (tx.status is! ExitTransactionStatus_Ready) continue;
+      txids.add(await _broadcastTransaction(tx.txHex));
+    }
+    if (txids.isEmpty) {
+      throw Exception(
+        response.failed.isNotEmpty
+            ? 'The network could not co-sign the recovery. Please try again later.'
+            : 'Nothing was ready to recover yet. Please try again later.',
+      );
+    }
+    // Let the SDK see the recovery so the recoverable total drops.
+    unawaited(
+      _sdk!
+          .checkRecoverFunds(request: CheckRecoverFundsRequest(recovery: response))
+          .then((_) => _refreshBalanceAndStatus())
+          .catchError((Object e) => debugPrint('⚠️ checkRecoverFunds: $e')),
+    );
+    return txids;
+  }
+
+  static Future<String> _broadcastTransaction(String txHex) async {
+    final res = await http
+        .post(Uri.parse('https://mempool.space/api/tx'), body: txHex)
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) {
+      throw Exception('Broadcast failed (${res.statusCode}): ${res.body}');
+    }
+    return res.body.trim();
+  }
+
+  // ============================================================================
   // Send to On-chain Bitcoin Address
   // ============================================================================
   
@@ -1281,7 +1739,7 @@ class BreezSparkService {
       debugPrint('🔍 Preparing Bitcoin payment: $amountSats sats to $bitcoinAddress');
       final response = await _sdk!.prepareSendPayment(
         request: PrepareSendPaymentRequest(
-          paymentRequest: bitcoinAddress,
+          paymentRequest: PaymentRequest.input(input: bitcoinAddress),
           amount: BigInt.from(amountSats),
         ),
       );

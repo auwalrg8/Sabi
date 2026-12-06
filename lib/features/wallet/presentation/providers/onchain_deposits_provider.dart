@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -9,47 +10,42 @@ class OnchainDeposit {
   final String txid;
   final int vout;
   final int amountSats;
-  final int confirmations;
+
+  /// Reached the standard claim depth (3 confirmations on mainnet).
+  /// The SDK does not expose a confirmation count on a deposit; that is
+  /// only available from a claim quote.
+  final bool isMature;
   final int firstSeenMs;
 
   OnchainDeposit({
     required this.txid,
     required this.vout,
     required this.amountSats,
-    required this.confirmations,
+    required this.isMature,
     required this.firstSeenMs,
   });
 
-  factory OnchainDeposit.fromDynamic(dynamic d) {
-    try {
-      final txid = (d as dynamic).txid ?? (d as dynamic).txHash ?? '';
-      final vout = (d as dynamic).vout ?? 0;
-      final amount = (d as dynamic).amountSats ?? (d as dynamic).amount ?? 0;
-      final confs = (d as dynamic).confirmations ?? 0;
-      return OnchainDeposit(
-        txid: txid.toString(),
-        vout: (vout is int) ? vout : int.tryParse(vout.toString()) ?? 0,
-        amountSats: (amount is int) ? amount : (int.tryParse(amount.toString()) ?? 0),
-        confirmations: (confs is int) ? confs : (int.tryParse(confs.toString()) ?? 0),
-        firstSeenMs: DateTime.now().millisecondsSinceEpoch,
-      );
-    } catch (e) {
-      debugPrint('Failed to parse deposit: $e');
-      return OnchainDeposit(
-        txid: '',
-        vout: 0,
-        amountSats: 0,
-        confirmations: 0,
-        firstSeenMs: DateTime.now().millisecondsSinceEpoch,
-      );
-    }
+  /// Built from the SDK's [DepositInfo]. The previous dynamic parser read a
+  /// `confirmations` field that DepositInfo never had, so every deposit was
+  /// replaced by an empty placeholder (no txid, 0 confirmations) and the
+  /// auto-claim never ran.
+  factory OnchainDeposit.fromDepositInfo(DepositInfo d, {int? firstSeenMs}) {
+    return OnchainDeposit(
+      txid: d.txid,
+      vout: d.vout,
+      amountSats: d.amountSats.toInt(),
+      isMature: d.isMature,
+      firstSeenMs: firstSeenMs ?? DateTime.now().millisecondsSinceEpoch,
+    );
   }
+
+  String get key => '$txid:$vout';
 
   Map<String, dynamic> toMap() => {
         'txid': txid,
         'vout': vout,
         'amountSats': amountSats,
-        'confirmations': confirmations,
+        'isMature': isMature,
         'firstSeenMs': firstSeenMs,
       };
 
@@ -57,13 +53,14 @@ class OnchainDeposit {
         txid: m['txid'] ?? '',
         vout: m['vout'] ?? 0,
         amountSats: m['amountSats'] ?? 0,
-        confirmations: m['confirmations'] ?? 0,
+        isMature: m['isMature'] == true,
         firstSeenMs: m['firstSeenMs'] ?? 0,
       );
 }
 
 class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
   Timer? _pollTimer;
+  StreamSubscription<void>? _depositEventsSub;
   final Box _box;
 
   OnchainDepositsNotifier._(this._box) : super([]) {
@@ -94,6 +91,11 @@ class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
       await pollOnce();
     });
+    // Refresh right away when the SDK reports deposit changes.
+    _depositEventsSub?.cancel();
+    _depositEventsSub = BreezSparkService.depositsChanged.listen((_) {
+      pollOnce();
+    });
     // initial
     pollOnce();
   }
@@ -101,7 +103,14 @@ class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
   Future<void> pollOnce() async {
     try {
       final deposits = await BreezSparkService.listUnclaimedDeposits();
-      final parsed = deposits.map((d) => OnchainDeposit.fromDynamic(d)).toList();
+      // Keep when each deposit was first seen across polls.
+      final firstSeen = {for (final d in state) d.key: d.firstSeenMs};
+      final parsed = deposits
+          .map((d) => OnchainDeposit.fromDepositInfo(
+                d,
+                firstSeenMs: firstSeen['${d.txid}:${d.vout}'],
+              ))
+          .toList();
       state = parsed;
       await _box.put('deposits', parsed.map((e) => e.toMap()).toList());
     } catch (e) {
@@ -127,6 +136,7 @@ class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _depositEventsSub?.cancel();
     super.dispose();
   }
 }
@@ -138,10 +148,11 @@ final onchainDepositsProvider = FutureProvider<OnchainDepositsNotifier>((ref) as
 });
 
 final onchainDepositsListProvider = Provider<List<OnchainDeposit>>((ref) {
-  final asyncNotifier = ref.watch(onchainDepositsProvider);
-  return asyncNotifier.when(
-    data: (notifier) => notifier.deposits,
-    loading: () => [],
-    error: (_, __) => [],
-  );
+  final notifier = ref.watch(onchainDepositsProvider).valueOrNull;
+  if (notifier == null) return [];
+  // Rebuild whenever the notifier's list changes (previously this provider
+  // only ever saw the first value, so AutoClaimManager missed new deposits).
+  final sub = notifier.stream.listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return notifier.deposits;
 });
