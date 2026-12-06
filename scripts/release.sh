@@ -95,18 +95,20 @@ APK="build/app/outputs/flutter-apk/app-release.apk"
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$LOCALAPPDATA/Android/sdk}}"
 command -v cygpath >/dev/null && SDK="$(cygpath -u "$SDK")"  # Git Bash on Windows
-BT="$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | while read -r d; do
-        [ -e "$d/aapt2" ] || [ -e "$d/aapt2.exe" ] && echo "$d"; done | tail -1)"
+BT=""
+for d in $(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V); do
+  if [ -e "$d/aapt2" ] || [ -e "$d/aapt2.exe" ]; then BT="$d"; fi
+done
 [ -n "$BT" ] || die "Android build-tools with aapt2 not found under $SDK"
 AAPT2="$BT/aapt2"; [ -e "$AAPT2.exe" ] && AAPT2="$AAPT2.exe"
 APKSIGNER="$BT/apksigner"; [ -e "$APKSIGNER.bat" ] && APKSIGNER="$APKSIGNER.bat"
 
 BADGING="$("$AAPT2" dump badging "$APK")"
-echo "$BADGING" | grep -q "name='com.sabi.app'" || die "APK package is not com.sabi.app"
-echo "$BADGING" | grep -q "versionCode='$NEW_BUILD'" || die "APK versionCode is not $NEW_BUILD"
-echo "$BADGING" | grep -q "versionName='$VERSION'" || die "APK versionName is not $VERSION"
+grep -q "name='com.sabi.app'" <<<"$BADGING" || die "APK package is not com.sabi.app"
+grep -q "versionCode='$NEW_BUILD'" <<<"$BADGING" || die "APK versionCode is not $NEW_BUILD"
+grep -q "versionName='$VERSION'" <<<"$BADGING" || die "APK versionName is not $VERSION"
 "$APKSIGNER" verify "$APK" || die "APK signature does not verify"
-CERT="$("$APKSIGNER" verify --print-certs "$APK" | grep 'certificate SHA-256' | head -1 | awk '{print $NF}')"
+CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk '/certificate SHA-256/ {print $NF; exit}')"
 
 OUT_DIR="../sabi_wallet-releases"
 mkdir -p "$OUT_DIR"
