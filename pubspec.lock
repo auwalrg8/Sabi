@@ -181,7 +181,7 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: main
+      ref: "6c486acc251342ce4c1acdaa888d4c9f4feaf0ac"
       resolved-ref: "6c486acc251342ce4c1acdaa888d4c9f4feaf0ac"
       url: "https://github.com/breez/breez-sdk-spark-flutter"
     source: git
