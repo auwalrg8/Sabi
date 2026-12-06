@@ -71,3 +71,7 @@ run_output.txt
 verbose_build.txt
 alignment_check.txt
 flutter_segments.txt
+
+# Vercel API env files (secrets). Template: vercel-api/.env.example
+vercel-api/.env*
+!vercel-api/.env.example
