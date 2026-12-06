@@ -400,88 +400,89 @@ class AppLocalizationsHa extends AppLocalizations {
   String get priority => 'Fifiko';
 
   @override
-  String get onchainBitcoin => 'On-chain Bitcoin';
+  String get onchainBitcoin => 'Bitcoin na On-chain';
 
   @override
-  String get bitcoinDeposits => 'Bitcoin Deposits';
+  String get bitcoinDeposits => 'Ajiyar Bitcoin';
 
   @override
-  String get pendingDeposits => 'Pending Deposits';
+  String get pendingDeposits => 'Ajiyar da Ake Jira';
 
   @override
-  String get unclaimedDeposits => 'Unclaimed Deposits';
+  String get unclaimedDeposits => 'Ajiyar da Ba a Karɓa Ba';
 
   @override
-  String get noPendingDeposits => 'No Pending Deposits';
+  String get noPendingDeposits => 'Babu Ajiyar da Ake Jira';
 
   @override
-  String get allDepositsClaimedDesc =>
-      'All your on-chain deposits have been claimed';
+  String get allDepositsClaimedDesc => 'An karɓi duk ajiyarka ta on-chain';
 
   @override
-  String get claimDeposit => 'Claim Deposit';
+  String get claimDeposit => 'Karɓi Ajiya';
 
   @override
-  String get refundDeposit => 'Refund Deposit';
+  String get refundDeposit => 'Mayar da Ajiya';
 
   @override
-  String get depositAmount => 'Deposit Amount';
+  String get depositAmount => 'Adadin Ajiya';
 
   @override
-  String get claimFee => 'Claim Fee';
+  String get claimFee => 'Kuɗin Karɓa';
 
   @override
-  String get feeExceeded => 'Fee too high - manual claim needed';
+  String get feeExceeded => 'Kuɗin ya yi yawa - sai an karɓa da hannu';
 
   @override
-  String get utxoNotFound => 'UTXO not found';
+  String get utxoNotFound => 'Ba a sami UTXO ba';
 
   @override
-  String get claimFailed => 'Claim failed';
+  String get claimFailed => 'Karɓa ya kasa';
 
   @override
-  String get depositClaimedSuccess => 'Deposit claimed successfully!';
+  String get depositClaimedSuccess => 'An karɓi ajiya cikin nasara!';
 
   @override
-  String get refundBroadcast => 'Refund transaction broadcast!';
+  String get refundBroadcast => 'An tura ma\'amalar mayar da kuɗi!';
 
   @override
-  String get transactionSpeed => 'Transaction Speed';
+  String get transactionSpeed => 'Saurin Ma\'amala';
 
   @override
-  String get economySpeed => 'Economy (~1 hour)';
+  String get economySpeed => 'Mai Araha (~awa 1)';
 
   @override
-  String get standardSpeed => 'Standard (~30 min)';
+  String get standardSpeed => 'Na Yau da Kullum (~minti 30)';
 
   @override
-  String get fastSpeed => 'Fast (~10 min)';
+  String get fastSpeed => 'Mai Sauri (~minti 10)';
 
   @override
-  String get staticBitcoinAddress => 'Static Bitcoin Address';
+  String get staticBitcoinAddress => 'Adireshin Bitcoin na Dindindin';
 
   @override
-  String get onchainDepositsInfo => 'On-chain Bitcoin Deposits';
+  String get onchainDepositsInfo => 'Ajiyar Bitcoin ta On-chain';
 
   @override
-  String get reusableAddress => 'This is a reusable static address';
+  String get reusableAddress =>
+      'Wannan adireshi ne da za a iya sake amfani da shi';
 
   @override
   String get depositsRequireConfirmations =>
-      'Deposits are usually credited after 3 confirmations (~30 min)';
+      'Ajiya na buƙatar tabbaci 1 ko fiye';
 
   @override
   String get fundsAutoClaimedToBalance =>
-      'Funds are auto-claimed to your balance';
+      'Ana saka kuɗin kai tsaye cikin asusunka';
 
   @override
-  String get networkFeesApply => 'Network fees apply for claiming deposits';
+  String get networkFeesApply =>
+      'Ana biyan kuɗin hanyar sadarwa don karɓar ajiya';
 
   @override
-  String get enterBitcoinAddress => 'Enter Bitcoin address';
+  String get enterBitcoinAddress => 'Shigar da adireshin Bitcoin';
 
   @override
-  String get bitcoinPayment => 'Bitcoin Payment';
+  String get bitcoinPayment => 'Biyan Bitcoin';
 
   @override
   String get walletOfflineTitle => 'Can\'t reach the network';

@@ -169,5 +169,140 @@
   
   "economy": "Tattalin Arziki",
   "normal": "Na yau da kullun",
-  "priority": "Fifiko"
+  "priority": "Fifiko",
+
+  "onchainBitcoin": "Bitcoin na On-chain",
+  "@onchainBitcoin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "bitcoinDeposits": "Ajiyar Bitcoin",
+  "@bitcoinDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "pendingDeposits": "Ajiyar da Ake Jira",
+  "@pendingDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "unclaimedDeposits": "Ajiyar da Ba a Karɓa Ba",
+  "@unclaimedDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "noPendingDeposits": "Babu Ajiyar da Ake Jira",
+  "@noPendingDeposits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "allDepositsClaimedDesc": "An karɓi duk ajiyarka ta on-chain",
+  "@allDepositsClaimedDesc": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "claimDeposit": "Karɓi Ajiya",
+  "@claimDeposit": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "refundDeposit": "Mayar da Ajiya",
+  "@refundDeposit": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "depositAmount": "Adadin Ajiya",
+  "@depositAmount": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "claimFee": "Kuɗin Karɓa",
+  "@claimFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "feeExceeded": "Kuɗin ya yi yawa - sai an karɓa da hannu",
+  "@feeExceeded": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "utxoNotFound": "Ba a sami UTXO ba",
+  "@utxoNotFound": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "claimFailed": "Karɓa ya kasa",
+  "@claimFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "depositClaimedSuccess": "An karɓi ajiya cikin nasara!",
+  "@depositClaimedSuccess": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "refundBroadcast": "An tura ma'amalar mayar da kuɗi!",
+  "@refundBroadcast": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "transactionSpeed": "Saurin Ma'amala",
+  "@transactionSpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "economySpeed": "Mai Araha (~awa 1)",
+  "@economySpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "standardSpeed": "Na Yau da Kullum (~minti 30)",
+  "@standardSpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "fastSpeed": "Mai Sauri (~minti 10)",
+  "@fastSpeed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "staticBitcoinAddress": "Adireshin Bitcoin na Dindindin",
+  "@staticBitcoinAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "onchainDepositsInfo": "Ajiyar Bitcoin ta On-chain",
+  "@onchainDepositsInfo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "reusableAddress": "Wannan adireshi ne da za a iya sake amfani da shi",
+  "@reusableAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "depositsRequireConfirmations": "Ajiya na buƙatar tabbaci 1 ko fiye",
+  "@depositsRequireConfirmations": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "fundsAutoClaimedToBalance": "Ana saka kuɗin kai tsaye cikin asusunka",
+  "@fundsAutoClaimedToBalance": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "networkFeesApply": "Ana biyan kuɗin hanyar sadarwa don karɓar ajiya",
+  "@networkFeesApply": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "enterBitcoinAddress": "Shigar da adireshin Bitcoin",
+  "@enterBitcoinAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "bitcoinPayment": "Biyan Bitcoin",
+  "@bitcoinPayment": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  }
 }
