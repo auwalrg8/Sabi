@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/connectivity_banner.dart';
 import 'package:sabi_wallet/features/auth/presentation/screens/biometric_auth_screen.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
@@ -386,10 +387,7 @@ class SabiWalletApp extends ConsumerWidget {
         '/splash': (context) => const EntryScreen(),
         '/entry': (context) => const EntryScreen(),
       },
-      theme: ThemeData(
-        fontFamily: 'Inter',
-        scaffoldBackgroundColor: const Color(0xFF0C0C1A),
-      ),
+      theme: AppTheme.dark,
     );
   }
 }

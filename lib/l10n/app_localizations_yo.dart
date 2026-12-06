@@ -516,4 +516,28 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get stableBalanceFailedNoRetry =>
       'A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí.';
+
+  @override
+  String get navHome => 'Ilé';
+
+  @override
+  String get navTrade => 'Ìṣòwò';
+
+  @override
+  String get navActivity => 'Ìṣẹ̀lẹ̀';
+
+  @override
+  String get utilities => 'Àwọn Ìwúlò';
+
+  @override
+  String get scan => 'Ṣàyẹ̀wò';
+
+  @override
+  String get goodMorning => 'Ẹ káàárọ̀';
+
+  @override
+  String get goodAfternoon => 'Ẹ káàsán';
+
+  @override
+  String get goodEvening => 'Ẹ kúùrọ̀lẹ́';
 }

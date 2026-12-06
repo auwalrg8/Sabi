@@ -3,7 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
@@ -14,7 +18,10 @@ import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.showBackButton = true});
+
+  /// False when shown as the Profile tab of the home shell.
+  final bool showBackButton;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -637,6 +644,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           Row(
                             children: [
+                              if (widget.showBackButton) ...[
                               GestureDetector(
                                 onTap: () => Navigator.pop(context),
                                 child: Container(
@@ -655,6 +663,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                               SizedBox(width: 12.w),
+                              ],
                               Text(
                                 'Profile',
                                 style: TextStyle(
@@ -827,33 +836,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           SizedBox(height: 16.h),
                         ],
 
-                        // Menu Items
-                        _MenuItemTile(
-                          icon: Icons.settings_outlined,
-                          iconColor: AppColors.primary,
-                          title: 'Settings',
-                          onTap:
-                              () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen(),
-                                ),
-                              ),
-                        ),
-                        SizedBox(height: 12.h),
-
-                        _MenuItemTile(
-                          icon: Icons.shield_outlined,
-                          iconColor: AppColors.accentYellow,
-                          title: 'Backup & Recovery',
-                          onTap:
-                              () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const BackupRecoveryScreen(),
-                                ),
-                              ),
-                        ),
+                        const ProfileMenuSection(),
 
                         SizedBox(height: 30.h),
                       ],
@@ -1345,51 +1328,99 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+/// Settings, Backup & Recovery and (behind [FeatureFlags.ecashBeta]) the
+/// Ecash beta wallet. These used to live on the removed "More" tab.
+class ProfileMenuSection extends StatelessWidget {
+  const ProfileMenuSection({super.key});
+
+  void _open(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _MenuItemTile(
+          icon: Iconsax.setting_2,
+          tone: SabiTone.orange,
+          title: 'Settings',
+          onTap: () => _open(context, const SettingsScreen()),
+        ),
+        SizedBox(height: 10.h),
+        _MenuItemTile(
+          icon: Iconsax.shield_tick,
+          tone: SabiTone.green,
+          title: 'Backup & Recovery',
+          onTap: () => _open(context, const BackupRecoveryScreen()),
+        ),
+        // Hidden behind a compile-time flag (off by default).
+        if (FeatureFlags.ecashBeta) ...[
+          SizedBox(height: 10.h),
+          _MenuItemTile(
+            icon: Icons.toll_outlined,
+            tone: SabiTone.purple,
+            title: 'Ecash (beta)',
+            subtitle: 'Cashu test wallet. Not real money',
+            onTap: () => _open(context, const EcashBetaScreen()),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _MenuItemTile extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
+  final SabiTone tone;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
 
   const _MenuItemTile({
     required this.icon,
-    required this.iconColor,
+    required this.tone,
     required this.title,
     required this.onTap,
+    this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return SabiCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16.r),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16.r),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: iconColor, size: 22.sp),
-            SizedBox(width: 14.w),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w400,
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      child: Row(
+        children: [
+          SabiToneIcon(icon: icon, tone: tone, size: 38.w),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+                if (subtitle != null) ...[
+                  SizedBox(height: 2.h),
+                  Text(
+                    subtitle!,
+                    style: TextStyle(
+                      color: AppColors.textTertiary,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            Icon(
-              Icons.chevron_right,
-              color: AppColors.textSecondary,
-              size: 22.sp,
-            ),
-          ],
-        ),
+          ),
+          Icon(Iconsax.arrow_right_3, color: AppColors.textMuted, size: 18.sp),
+        ],
       ),
     );
   }

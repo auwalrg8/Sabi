@@ -518,4 +518,28 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get stableBalanceFailedNoRetry =>
       'Ba a iya canza zuwa USD ba. Kuɗinka zai ci gaba da zama a sats a yanzu.';
+
+  @override
+  String get navHome => 'Gida';
+
+  @override
+  String get navTrade => 'Kasuwanci';
+
+  @override
+  String get navActivity => 'Ayyuka';
+
+  @override
+  String get utilities => 'Biyan Bukatu';
+
+  @override
+  String get scan => 'Duba';
+
+  @override
+  String get goodMorning => 'Barka da safiya';
+
+  @override
+  String get goodAfternoon => 'Barka da rana';
+
+  @override
+  String get goodEvening => 'Barka da yamma';
 }
