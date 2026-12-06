@@ -56,3 +56,18 @@ android/key.properties
 android/app/keystore/
 *.jks
 *.keystore
+
+# Node dependencies (install with `npm ci` in firebase/functions)
+node_modules/
+
+# Build / run logs and tool output dumps
+*.log
+hs_err_pid*
+android/.kotlin/
+build_output*.txt
+analyze_output.txt
+app_output.txt
+run_output.txt
+verbose_build.txt
+alignment_check.txt
+flutter_segments.txt
