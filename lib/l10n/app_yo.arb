@@ -304,5 +304,50 @@
   "bitcoinPayment": "Isanwo Bitcoin",
   "@bitcoinPayment": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletOfflineTitle": "A kò lè dé Nẹtiwọọki",
+  "@walletOfflineTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletSyncErrorTitle": "A kò tíì ṣe imudojuiwọn owo",
+  "@walletSyncErrorTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletBalanceMayBeStale": "Owo rẹ lè má jẹ́ ti lọ́wọ́lọ́wọ́. Yóò ṣe imudojuiwọn nígbà tí asopọ bá padà.",
+  "@walletBalanceMayBeStale": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletLastUpdated": "Imudojuiwọn ìkẹyìn {time}",
+  "@walletLastUpdated": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverableFundsTitle": "Owo láti gbà padà",
+  "@recoverableFundsTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverableFundsBody": "Sats {amount} ti kúrò nínú owo àpamọ́wọ́ rẹ, a sì lè gbé e lọ sí adirẹsi Bitcoin tìrẹ.",
+  "@recoverableFundsBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverFundsAction": "Gbà padà",
+  "@recoverFundsAction": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "stableBalanceFailedRetry": "A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí. A ó tún gbìyànjú ní nǹkan bí ìṣẹ́jú {minutes}.",
+  "@stableBalanceFailedRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "stableBalanceFailedNoRetry": "A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí.",
+  "@stableBalanceFailedNoRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

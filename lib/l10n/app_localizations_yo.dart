@@ -483,37 +483,37 @@ class AppLocalizationsYo extends AppLocalizations {
   String get bitcoinPayment => 'Isanwo Bitcoin';
 
   @override
-  String get walletOfflineTitle => 'Can\'t reach the network';
+  String get walletOfflineTitle => 'A kò lè dé Nẹtiwọọki';
 
   @override
-  String get walletSyncErrorTitle => 'Balance not updated';
+  String get walletSyncErrorTitle => 'A kò tíì ṣe imudojuiwọn owo';
 
   @override
   String get walletBalanceMayBeStale =>
-      'Your balance may be out of date. It will update when the connection is back.';
+      'Owo rẹ lè má jẹ́ ti lọ́wọ́lọ́wọ́. Yóò ṣe imudojuiwọn nígbà tí asopọ bá padà.';
 
   @override
   String walletLastUpdated(String time) {
-    return 'Last updated $time';
+    return 'Imudojuiwọn ìkẹyìn $time';
   }
 
   @override
-  String get recoverableFundsTitle => 'Funds to recover';
+  String get recoverableFundsTitle => 'Owo láti gbà padà';
 
   @override
   String recoverableFundsBody(String amount) {
-    return '$amount sats left your wallet balance and can be moved to your own Bitcoin address.';
+    return 'Sats $amount ti kúrò nínú owo àpamọ́wọ́ rẹ, a sì lè gbé e lọ sí adirẹsi Bitcoin tìrẹ.';
   }
 
   @override
-  String get recoverFundsAction => 'Recover';
+  String get recoverFundsAction => 'Gbà padà';
 
   @override
   String stableBalanceFailedRetry(int minutes) {
-    return 'Couldn\'t convert to USD. Your money stays in sats for now. We\'ll try again in about $minutes min.';
+    return 'A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí. A ó tún gbìyànjú ní nǹkan bí ìṣẹ́jú $minutes.';
   }
 
   @override
   String get stableBalanceFailedNoRetry =>
-      'Couldn\'t convert to USD. Your money stays in sats for now.';
+      'A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí.';
 }

@@ -485,37 +485,37 @@ class AppLocalizationsHa extends AppLocalizations {
   String get bitcoinPayment => 'Biyan Bitcoin';
 
   @override
-  String get walletOfflineTitle => 'Can\'t reach the network';
+  String get walletOfflineTitle => 'Ba a iya kaiwa ga hanyar sadarwa ba';
 
   @override
-  String get walletSyncErrorTitle => 'Balance not updated';
+  String get walletSyncErrorTitle => 'Ba a sabunta kuɗi ba';
 
   @override
   String get walletBalanceMayBeStale =>
-      'Your balance may be out of date. It will update when the connection is back.';
+      'Kuɗinka na iya zama ba na yanzu ba. Za a sabunta idan haɗin intanet ya dawo.';
 
   @override
   String walletLastUpdated(String time) {
-    return 'Last updated $time';
+    return 'An sabunta a ƙarshe $time';
   }
 
   @override
-  String get recoverableFundsTitle => 'Funds to recover';
+  String get recoverableFundsTitle => 'Kuɗin da za a dawo da su';
 
   @override
   String recoverableFundsBody(String amount) {
-    return '$amount sats left your wallet balance and can be moved to your own Bitcoin address.';
+    return 'Sats $amount sun bar jimlar kuɗinka kuma za a iya tura su zuwa adireshin Bitcoin naka.';
   }
 
   @override
-  String get recoverFundsAction => 'Recover';
+  String get recoverFundsAction => 'Dawo da su';
 
   @override
   String stableBalanceFailedRetry(int minutes) {
-    return 'Couldn\'t convert to USD. Your money stays in sats for now. We\'ll try again in about $minutes min.';
+    return 'Ba a iya canza zuwa USD ba. Kuɗinka zai ci gaba da zama a sats a yanzu. Za mu sake gwadawa nan da kusan minti $minutes.';
   }
 
   @override
   String get stableBalanceFailedNoRetry =>
-      'Couldn\'t convert to USD. Your money stays in sats for now.';
+      'Ba a iya canza zuwa USD ba. Kuɗinka zai ci gaba da zama a sats a yanzu.';
 }

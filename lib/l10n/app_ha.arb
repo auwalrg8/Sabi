@@ -304,5 +304,50 @@
   "bitcoinPayment": "Biyan Bitcoin",
   "@bitcoinPayment": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletOfflineTitle": "Ba a iya kaiwa ga hanyar sadarwa ba",
+  "@walletOfflineTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletSyncErrorTitle": "Ba a sabunta kuɗi ba",
+  "@walletSyncErrorTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletBalanceMayBeStale": "Kuɗinka na iya zama ba na yanzu ba. Za a sabunta idan haɗin intanet ya dawo.",
+  "@walletBalanceMayBeStale": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "walletLastUpdated": "An sabunta a ƙarshe {time}",
+  "@walletLastUpdated": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverableFundsTitle": "Kuɗin da za a dawo da su",
+  "@recoverableFundsTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverableFundsBody": "Sats {amount} sun bar jimlar kuɗinka kuma za a iya tura su zuwa adireshin Bitcoin naka.",
+  "@recoverableFundsBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "recoverFundsAction": "Dawo da su",
+  "@recoverFundsAction": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "stableBalanceFailedRetry": "Ba a iya canza zuwa USD ba. Kuɗinka zai ci gaba da zama a sats a yanzu. Za mu sake gwadawa nan da kusan minti {minutes}.",
+  "@stableBalanceFailedRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+
+  "stableBalanceFailedNoRetry": "Ba a iya canza zuwa USD ba. Kuɗinka zai ci gaba da zama a sats a yanzu.",
+  "@stableBalanceFailedNoRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }
