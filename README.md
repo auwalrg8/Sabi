@@ -1,10 +1,18 @@
-# Sabi Wallet ⚡₦
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo/svg/sabi-wordmark-dark.svg">
+    <img src="brand/logo/svg/sabi-wordmark-light.svg" alt="Sabi" height="96">
+  </picture>
+</p>
+
+<h1 align="center">Sabi Wallet</h1>
 
 <p align="center">
   <strong>A self-custodial Bitcoin and Lightning wallet built in Kaduna, Nigeria, for everyday money in naira.</strong>
 </p>
 
 <p align="center">
+  <a href="#screenshots">Screenshots</a> •
   <a href="#features">Features</a> •
   <a href="#download">Download</a> •
   <a href="#getting-started">Getting started</a> •
@@ -28,6 +36,23 @@ Sabi Wallet lets you hold, send and spend Bitcoin with balances shown in naira. 
 The wallet lives on your phone. Your recovery phrase is the only key to your money: Sabi never holds your funds and can't freeze or block them.
 
 **Open source under the MIT License.**
+
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/welcome.png" alt="Welcome screen" width="200">
+  <img src="docs/screenshots/home.png" alt="Home: balance, quick actions and recent transactions" width="200">
+  <img src="docs/screenshots/send.png" alt="Send: paste or scan a Lightning address, invoice or Bitcoin address" width="200">
+</p>
+<p align="center">
+  <img src="docs/screenshots/bills.png" alt="Utilities: airtime, data, electricity and cable TV" width="200">
+  <img src="docs/screenshots/profile.png" alt="Profile: Lightning address, Nostr and wallet settings" width="200">
+  <img src="docs/screenshots/settings.png" alt="Settings: PIN, biometrics, language and notifications" width="200">
+</p>
+
+<p align="center"><sub>Welcome · Home · Send · Utilities · Profile · Settings. Balances and transactions are demo data.</sub></p>
 
 ---
 
@@ -129,6 +154,13 @@ lib/
 ├── l10n/                     # English, Hausa and Yorùbá strings
 └── services/                 # Breez SDK, Firebase, Nostr, exchange rates, notifications
 ```
+
+Outside `lib/`:
+
+- `brand/`: the logo kit (SVG masters, PNGs, app icons, favicons) and the script that builds it. See [brand/README.md](brand/README.md) for usage rules.
+- `assets/brand/`: the wordmark images the app draws.
+- `docs/screenshots/`: the screenshots above.
+- `scripts/release.sh`: builds, signs and publishes a release.
 
 ### Built with
 
