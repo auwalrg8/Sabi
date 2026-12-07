@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
 
-/// Selectable amount chips for quick amount selection
+/// Selectable pills for quick amount selection.
 class AmountChips extends StatelessWidget {
   final List<int> amounts;
   final int? selectedAmount;
@@ -23,92 +24,74 @@ class AmountChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 10.w,
-      runSpacing: 10.h,
+      spacing: 8.w,
+      runSpacing: 8.h,
       alignment: WrapAlignment.center,
-      children:
-          amounts.map((amount) {
-            final isSelected = selectedAmount == amount;
-            return _AmountChip(
-              amount: amount,
-              isSelected: isSelected,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onSelected(isSelected ? null : amount);
-              },
-              formatAmount: formatAmount,
-              currency: currency,
-            );
-          }).toList(),
+      children: [
+        for (final amount in amounts)
+          _AmountChip(
+            label:
+                formatAmount != null
+                    ? formatAmount!(amount)
+                    : '${currency ?? ''}${_short(amount)}',
+            isSelected: selectedAmount == amount,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelected(selectedAmount == amount ? null : amount);
+            },
+          ),
+      ],
     );
+  }
+
+  static String _short(int number) {
+    if (number >= 1000 && number % 1000 == 0) return '${number ~/ 1000}k';
+    return number.toString();
   }
 }
 
 class _AmountChip extends StatelessWidget {
-  final int amount;
+  final String label;
   final bool isSelected;
   final VoidCallback onTap;
-  final String Function(int)? formatAmount;
-  final String? currency;
 
   const _AmountChip({
-    required this.amount,
+    required this.label,
     required this.isSelected,
     required this.onTap,
-    this.formatAmount,
-    this.currency,
   });
 
   @override
   Widget build(BuildContext context) {
-    final displayText =
-        formatAmount != null
-            ? formatAmount!(amount)
-            : '${currency ?? ''}${_formatNumber(amount)}';
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 12.h),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(24.r),
-          border: Border.all(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 9.h),
+          decoration: BoxDecoration(
             color:
                 isSelected
-                    ? AppColors.primary
-                    : AppColors.textSecondary.withValues(alpha: 0.2),
-            width: 1.5,
+                    ? AppColors.primary.withValues(alpha: 0.14)
+                    : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.line,
+            ),
           ),
-          boxShadow:
-              isSelected
-                  ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                  : null,
-        ),
-        child: Text(
-          displayText,
-          style: TextStyle(
-            color: isSelected ? Colors.white : AppColors.textSecondary,
-            fontSize: 14.sp,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),
     );
-  }
-
-  String _formatNumber(int number) {
-    if (number >= 1000) {
-      return '${(number / 1000).toStringAsFixed(0)}k';
-    }
-    return number.toString();
   }
 }

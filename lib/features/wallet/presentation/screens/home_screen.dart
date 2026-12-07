@@ -584,6 +584,16 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
+  /// Scans a QR code and opens Send with it filled in.
+  Future<void> _scanToPay() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const QRScannerScreen()),
+    );
+    if (!mounted || code == null || code.trim().isEmpty) return;
+    _push(SendScreen(initialAddress: code.trim()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final walletAsync = ref.watch(walletInfoProvider);
@@ -700,7 +710,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                     SabiHeaderButton(
                       icon: Iconsax.scan,
                       tooltip: l10n.scan,
-                      onTap: () => _push(const QRScannerScreen()),
+                      onTap: _scanToPay,
                     ),
                     SizedBox(width: 10.w),
                     _NotificationButton(
@@ -796,7 +806,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                     SabiActionTile(
                       icon: Iconsax.scan_barcode,
                       label: l10n.scan,
-                      onTap: () => _push(const QRScannerScreen()),
+                      onTap: _scanToPay,
                     ),
                     SabiActionTile(
                       icon: Iconsax.receipt_item,

@@ -1,14 +1,18 @@
+import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart' show PaymentStatus;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/receipt_service.dart';
 import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
+import 'payment_success_screen.dart' show ShareOptionTile, ReceiptLoadingOverlay;
 
 class PaymentDetailScreen extends ConsumerStatefulWidget {
   final PaymentRecord payment;
@@ -35,19 +39,16 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
   Future<void> _loadRate() async {
     _selectedCurrency = ref.read(selectedFiatCurrencyProvider);
     final rate = await RateService.getBtcToFiatRate(_selectedCurrency);
-    if (mounted) {
-      setState(() {
-        _btcToFiatRate = rate;
-      });
-    }
+    if (mounted) setState(() => _btcToFiatRate = rate);
   }
 
-  String _getFiatValue(int sats) {
-    if (_btcToFiatRate == null) return 'Loading...';
-    final btc = sats / 100000000;
-    final fiat = btc * _btcToFiatRate!;
-    final decimals = _selectedCurrency == FiatCurrency.usd ? 2 : 2;
-    return '${_selectedCurrency.symbol}${fiat.toStringAsFixed(decimals).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';
+  double? _fiat(int sats) =>
+      _btcToFiatRate == null ? null : sats / 100000000 * _btcToFiatRate!;
+
+  String _fiatLabel(int sats) {
+    final value = _fiat(sats);
+    if (value == null) return '';
+    return '${_selectedCurrency.symbol}${sabiGroup(value, decimals: 2)}';
   }
 
   Future<void> _shareAsImage() async {
@@ -65,31 +66,28 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
   Future<void> _shareAsPdf() async {
     setState(() => _isSharing = true);
     try {
-      final isInbound = widget.payment.isIncoming;
-      final nairaAmount =
-          _btcToFiatRate != null
-              ? (widget.payment.amountSats / 100000000 * _btcToFiatRate!)
-              : null;
+      final payment = widget.payment;
+      final isInbound = payment.isIncoming;
       final data = ReceiptData(
         type: isInbound ? 'receive' : 'send',
         recipientName:
             isInbound
                 ? 'You'
-                : (widget.payment.description.isNotEmpty
-                    ? widget.payment.description
+                : (payment.description.isNotEmpty
+                    ? payment.description
                     : 'Unknown'),
-        recipientIdentifier: widget.payment.bolt11 ?? '',
-        amountSats: widget.payment.amountSats,
-        amountNgn: nairaAmount,
-        feeSats: widget.payment.feeSats,
-        memo:
-            widget.payment.description.isNotEmpty
-                ? widget.payment.description
+        recipientIdentifier: payment.bolt11 ?? '',
+        amountSats: payment.amountSats,
+        // The receipt labels this amount as Naira.
+        amountNgn:
+            _selectedCurrency == FiatCurrency.ngn
+                ? _fiat(payment.amountSats)
                 : null,
-        timestamp: DateTime.fromMillisecondsSinceEpoch(
-          widget.payment.paymentTime * 1000,
-        ),
-        transactionId: widget.payment.txid ?? widget.payment.id,
+        feeSats: payment.feeSats,
+        memo: payment.description.isNotEmpty ? payment.description : null,
+        // paymentTime is already in milliseconds.
+        timestamp: DateTime.fromMillisecondsSinceEpoch(payment.paymentTime),
+        transactionId: payment.txid ?? payment.id,
       );
       await ReceiptService.shareAsPdf(data);
     } finally {
@@ -98,127 +96,72 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
   }
 
   void _showShareOptions() {
+    final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 20.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppLocalizations.of(context)!.shareOptionsTitle,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 22.h, 20.w, 16.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.shareOptionsTitle, style: AppText.h2),
+                SizedBox(height: 14.h),
+                ShareOptionTile(
+                  icon: Iconsax.gallery,
+                  title: l10n.shareImage,
+                  subtitle: l10n.shareImageSubtitle,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _shareAsImage();
+                  },
                 ),
-              ),
-              SizedBox(height: 12.h),
-              _buildShareOption(
-                icon: Icons.image_rounded,
-                title: AppLocalizations.of(context)!.shareImage,
-                subtitle: AppLocalizations.of(context)!.shareImageSubtitle,
-                onTap: () {
-                  Navigator.pop(context);
-                  _shareAsImage();
-                },
-              ),
-              SizedBox(height: 8.h),
-              _buildShareOption(
-                icon: Icons.picture_as_pdf_rounded,
-                title: AppLocalizations.of(context)!.sharePdf,
-                subtitle: AppLocalizations.of(context)!.sharePdfSubtitle,
-                onTap: () {
-                  Navigator.pop(context);
-                  _shareAsPdf();
-                },
-              ),
-              SizedBox(height: 16.h),
-            ],
+                SizedBox(height: 8.h),
+                ShareOptionTile(
+                  icon: Iconsax.document_text,
+                  title: l10n.sharePdf,
+                  subtitle: l10n.sharePdfSubtitle,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _shareAsPdf();
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildShareOption({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12.r),
-        child: Container(
-          padding: EdgeInsets.all(16.r),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48.w,
-                height: 48.h,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Icon(icon, color: AppColors.primary, size: 24.sp),
-              ),
-              SizedBox(width: 16.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.sp,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: AppColors.textSecondary,
-                size: 16.sp,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  ({String label, Color color}) get _status => switch (widget.payment.status) {
+    PaymentStatus.pending => (label: 'Pending', color: AppColors.accentYellow),
+    PaymentStatus.failed => (label: 'Failed', color: AppColors.accentRed),
+    _ => (label: 'Completed', color: AppColors.accentGreen),
+  };
+
+  /// Shows long values such as invoices as "lnbc1…xyz".
+  String _shorten(String value, {int keep = 14}) {
+    if (value.length <= keep * 2 + 1) return value;
+    return '${value.substring(0, keep)}…${value.substring(value.length - keep)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final isInbound = widget.payment.isIncoming;
+    final l10n = AppLocalizations.of(context)!;
+    final payment = widget.payment;
+    final isInbound = payment.isIncoming;
+    final failed = payment.status == PaymentStatus.failed;
+    final status = _status;
     final amountColor =
-        isInbound ? AppColors.accentGreen : const Color(0xFFFF4D4F);
-    final amountPrefix = isInbound ? '+' : '-';
-    final typeText = isInbound ? 'Received' : 'Sent';
+        failed
+            ? AppColors.textTertiary
+            : isInbound
+            ? AppColors.accentGreen
+            : AppColors.textPrimary;
+    final fiat = _fiatLabel(payment.amountSats);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -227,422 +170,154 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
           SafeArea(
             child: Column(
               children: [
-                _buildHeader(context),
+                const SabiTopBar(title: 'Payment details'),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.all(20.h),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
                     child: RepaintBoundary(
                       key: _receiptKey,
-                      child: Container(
+                      child: ColoredBox(
                         color: AppColors.background,
                         child: Column(
                           children: [
-                            SizedBox(height: 20.h),
-                            // Amount Circle
-                            Container(
-                              width: 120.w,
-                              height: 120.h,
-                              decoration: BoxDecoration(
-                                color: amountColor.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                isInbound
-                                    ? Icons.arrow_downward_rounded
-                                    : Icons.arrow_upward_rounded,
-                                color: amountColor,
-                                size: 60.sp,
-                              ),
-                            ),
-                            SizedBox(height: 24.h),
-                            // Amount
-                            Text(
-                              '$amountPrefix${widget.payment.amountSats} sats',
-                              style: TextStyle(
-                                color: amountColor,
-                                fontSize: 36.sp,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 8.h),
-                            // Type
-                            Text(
-                              typeText,
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            SizedBox(height: 40.h),
-                            // Details Card
-                            Container(
-                              padding: EdgeInsets.all(20.h),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(16.r),
-                              ),
-                              child: Column(
-                                children: [
-                                  _buildDetailRow(
-                                    'Status',
-                                    'Completed',
-                                    Icons.check_circle,
-                                    AppColors.accentGreen,
-                                  ),
-                                  Divider(
-                                    color: AppColors.textSecondary,
-                                    height: 32.h,
-                                  ),
-                                  _buildDetailRow(
-                                    'Type',
-                                    typeText,
-                                    isInbound
-                                        ? Icons.call_received
-                                        : Icons.call_made,
-                                    AppColors.textSecondary,
-                                  ),
-                                  Divider(
-                                    color: AppColors.textSecondary,
-                                    height: 32.h,
-                                  ),
-                                  _buildDetailRow(
-                                    'Time',
-                                    date_utils.formatFullDateTime(
-                                      widget.payment.paymentTime,
-                                    ),
-                                    Icons.access_time,
-                                    AppColors.textSecondary,
-                                  ),
-                                  Divider(
-                                    color: AppColors.textSecondary,
-                                    height: 32.h,
-                                  ),
-                                  _buildDetailRow(
-                                    'Amount',
-                                    '${widget.payment.amountSats} sats',
-                                    Icons.bolt,
-                                    AppColors.textSecondary,
-                                  ),
-                                  if (_btcToFiatRate != null) ...[
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        left: 40.w,
-                                        top: 4.h,
-                                      ),
-                                      child: Text(
-                                        _getFiatValue(
-                                          widget.payment.amountSats,
-                                        ),
-                                        style: TextStyle(
-                                          color: AppColors.textSecondary
-                                              .withValues(alpha: 0.7),
-                                          fontSize: 13.sp,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  Divider(
-                                    color: AppColors.textSecondary,
-                                    height: 32.h,
-                                  ),
-                                  _buildDetailRow(
-                                    'Fees',
-                                    '${widget.payment.feeSats} sats',
-                                    Icons.receipt,
-                                    AppColors.textSecondary,
-                                  ),
-                                  if (_btcToFiatRate != null &&
-                                      widget.payment.feeSats > 0) ...[
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        left: 40.w,
-                                        top: 4.h,
-                                      ),
-                                      child: Text(
-                                        _getFiatValue(widget.payment.feeSats),
-                                        style: TextStyle(
-                                          color: AppColors.textSecondary
-                                              .withValues(alpha: 0.7),
-                                          fontSize: 13.sp,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  if (widget
-                                      .payment
-                                      .description
-                                      .isNotEmpty) ...[
-                                    Divider(
-                                      color: AppColors.textSecondary,
-                                      height: 32.h,
-                                    ),
-                                    _buildDetailRow(
-                                      'Description',
-                                      widget.payment.description,
-                                      Icons.description,
-                                      AppColors.textSecondary,
-                                    ),
-                                  ],
-                                  if (widget.payment.bolt11 != null &&
-                                      widget.payment.bolt11!.isNotEmpty) ...[
-                                    Divider(
-                                      color: AppColors.textSecondary,
-                                      height: 32.h,
-                                    ),
-                                    _buildInvoiceRow(
-                                      context,
-                                      widget.payment.bolt11!,
-                                    ),
-                                  ],
-                                  if (widget.payment.txid != null && widget.payment.txid!.isNotEmpty) ...[
-                                    Divider(
-                                      color: AppColors.textSecondary,
-                                      height: 32.h,
-                                    ),
-                                    _buildDetailRow(
-                                      'Transaction ID',
-                                      widget.payment.txid!,
-                                      Icons.link,
-                                      AppColors.textSecondary,
-                                    ),
-                                  ],
-                                ],
-                              ),
+                            SizedBox(height: 16.h),
+                            SabiToneIcon(
+                              icon:
+                                  isInbound
+                                      ? Iconsax.arrow_down
+                                      : Iconsax.arrow_up_3,
+                              tone:
+                                  isInbound ? SabiTone.green : SabiTone.orange,
+                              size: 64.w,
                             ),
                             SizedBox(height: 16.h),
                             Text(
-                              'Powered by Sabi Wallet',
-                              style: TextStyle(
-                                color: AppColors.textSecondary.withValues(
-                                  alpha: 0.6,
-                                ),
-                                fontSize: 11.sp,
+                              isInbound ? 'Received' : 'Sent',
+                              style: AppText.label,
+                            ),
+                            SizedBox(height: 6.h),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SabiAmountText(
+                                amount:
+                                    '${isInbound ? '+' : '−'}${sabiGroup(payment.amountSats)}',
+                                suffix: 'sats',
+                                size: 40.sp,
+                                color: amountColor,
                               ),
                             ),
+                            if (fiat.isNotEmpty) ...[
+                              SizedBox(height: 6.h),
+                              Text('≈ $fiat', style: AppText.label),
+                            ],
+                            SizedBox(height: 14.h),
+                            _StatusPill(
+                              label: status.label,
+                              color: status.color,
+                            ),
+                            SizedBox(height: 22.h),
+                            SabiDetailsCard(
+                              rows: [
+                                SabiDetail(
+                                  'Date',
+                                  date_utils.formatFullDateTime(
+                                    payment.paymentTime,
+                                  ),
+                                ),
+                                SabiDetail(
+                                  'Network fee',
+                                  payment.feeSats > 0
+                                      ? sabiSats(payment.feeSats)
+                                      : 'Free',
+                                ),
+                                if (payment.description.isNotEmpty)
+                                  SabiDetail('Note', payment.description),
+                                if (payment.bolt11 != null &&
+                                    payment.bolt11!.isNotEmpty)
+                                  SabiDetail(
+                                    'Invoice',
+                                    _shorten(payment.bolt11!),
+                                    copyValue: payment.bolt11,
+                                    copyable: true,
+                                    mono: true,
+                                  ),
+                                if (payment.txid != null &&
+                                    payment.txid!.isNotEmpty)
+                                  SabiDetail(
+                                    'Transaction ID',
+                                    _shorten(payment.txid!, keep: 10),
+                                    copyValue: payment.txid,
+                                    copyable: true,
+                                    mono: true,
+                                  ),
+                              ],
+                            ),
+                            SizedBox(height: 18.h),
+                            Text(
+                              'Powered by Sabi Wallet',
+                              style: AppText.caption.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            SizedBox(height: 16.h),
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
-                // Share button
-                Container(
-                  padding: EdgeInsets.all(20.h),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52.h,
-                    child: OutlinedButton(
-                      onPressed:
-                          _isSharing
-                              ? null
-                              : () {
-                                HapticFeedback.lightImpact();
-                                _showShareOptions();
-                              },
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.primary),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14.r),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.share_rounded,
-                            color: AppColors.primary,
-                            size: 18.sp,
-                          ),
-                          SizedBox(width: 8.w),
-                          Text(
-                            AppLocalizations.of(context)!.shareReceipt,
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
+                  child: SabiButton(
+                    label: l10n.shareReceipt,
+                    icon: Iconsax.export_1,
+                    secondary: true,
+                    onPressed: _isSharing ? null : _showShareOptions,
                   ),
                 ),
               ],
             ),
           ),
-          // Loading overlay
-          if (_isSharing)
-            Container(
-              color: Colors.black.withValues(alpha: 0.5),
-              child: Center(
-                child: Container(
-                  padding: EdgeInsets.all(24.r),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16.r),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(color: AppColors.primary),
-                      SizedBox(height: 16.h),
-                      Text(
-                        'Generating receipt...',
-                        style: TextStyle(color: Colors.white, fontSize: 14.sp),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          if (_isSharing) const ReceiptLoadingOverlay(),
         ],
       ),
     );
   }
+}
 
-  Widget _buildHeader(BuildContext context) {
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 40.w,
-              height: 40.h,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(Icons.arrow_back, color: Colors.white, size: 20.sp),
-            ),
+          Container(
+            width: 7.w,
+            height: 7.w,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          SizedBox(width: 16.w),
+          SizedBox(width: 7.w),
           Text(
-            'Payment Details',
+            label,
             style: TextStyle(
-              color: Colors.white,
-              fontSize: 20.sp,
-              fontWeight: FontWeight.bold,
+              color: color,
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildDetailRow(
-    String label,
-    String value,
-    IconData icon,
-    Color iconColor,
-  ) {
-    return Row(
-      children: [
-        Container(
-          width: 40.w,
-          height: 42.h,
-          decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10.r),
-          ),
-          child: Icon(icon, color: iconColor, size: 20.sp),
-        ),
-        SizedBox(width: 12.w),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                value,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInvoiceRow(BuildContext context, String invoice) {
-    return Row(
-      children: [
-        Container(
-          width: 40.w,
-          height: 42.h,
-          decoration: BoxDecoration(
-            color: AppColors.textSecondary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.receipt_long,
-            color: AppColors.textSecondary,
-            size: 20.sp,
-          ),
-        ),
-        SizedBox(width: 12.w),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Invoice',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                '${invoice.substring(0, 20)}...${invoice.substring(invoice.length - 20)}',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(width: 8.w),
-        GestureDetector(
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: invoice));
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Invoice copied to clipboard'),
-                backgroundColor: AppColors.accentGreen,
-                duration: Duration(seconds: 2),
-              ),
-            );
-          },
-          child: Container(
-            padding: EdgeInsets.all(8.h),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8.r),
-            ),
-            child: Icon(Icons.copy, color: AppColors.primary, size: 18.sp),
-          ),
-        ),
-      ],
     );
   }
 }
