@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:sabi_wallet/services/rate_service.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 
 import '../../data/models/models.dart';
 import '../../services/vtu_service.dart';
 import '../widgets/amount_selector.dart';
+import '../widgets/bill_widgets.dart';
 import 'vtu_confirm_screen.dart';
-import 'vtu_order_history_screen.dart';
 
+/// Electricity bill payment.
 class UtilitiesScreen extends ConsumerStatefulWidget {
   const UtilitiesScreen({super.key});
 
@@ -17,6 +20,9 @@ class UtilitiesScreen extends ConsumerStatefulWidget {
 }
 
 class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
+  static const double _minAmount = 1000;
+  static const double _maxAmount = 100000;
+
   final _meterController = TextEditingController();
   final _customAmountController = TextEditingController();
   ElectricityProvider? _selectedProvider;
@@ -25,7 +31,6 @@ class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
   String? _meterError;
   bool _useCustomAmount = false;
 
-  // Verification State
   bool _isVerifying = false;
   String? _verifiedName;
   String? _verifiedAddress;
@@ -37,27 +42,29 @@ class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
     super.dispose();
   }
 
+  void _resetVerification() {
+    _verifiedName = null;
+    _verifiedAddress = null;
+    _meterError = null;
+    _isVerifying = false;
+  }
+
   void _onProviderSelected(ElectricityProvider provider) {
     setState(() {
       _selectedProvider = provider;
-      // Reset verification when provider changes
-      _verifiedName = null;
-      _verifiedAddress = null;
-      _meterError = null;
+      _resetVerification();
     });
   }
 
   void _onMeterTypeSelected(MeterType type) {
     setState(() {
       _selectedMeterType = type;
-      // Reset verification when meter type changes
-      _verifiedName = null;
-      _verifiedAddress = null;
-      _meterError = null;
+      _resetVerification();
     });
   }
 
   void _onAmountSelected(double amount) {
+    FocusScope.of(context).unfocus();
     setState(() {
       _selectedAmount = amount;
       _useCustomAmount = false;
@@ -68,108 +75,95 @@ class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
   void _onCustomAmountChanged(String value) {
     setState(() {
       _useCustomAmount = value.isNotEmpty;
-      if (value.isNotEmpty) {
-        _selectedAmount = double.tryParse(value.replaceAll(',', ''));
-      } else {
-        _selectedAmount = null;
-      }
+      _selectedAmount =
+          value.isEmpty ? null : double.tryParse(value.replaceAll(',', ''));
     });
   }
 
-  bool get _isFormValid {
-    // Basic validation
-    final hasValidInputs =
-        _selectedProvider != null &&
-        VtuService.isValidMeterNumber(_meterController.text.trim()) &&
-        _selectedAmount != null &&
-        _selectedAmount! >= 1000;
+  bool get _amountInRange =>
+      _selectedAmount != null &&
+      _selectedAmount! >= _minAmount &&
+      _selectedAmount! <= _maxAmount;
 
-    // MUST have verified name to proceed
-    return hasValidInputs && _verifiedName != null;
+  String? get _amountError {
+    if (!_useCustomAmount || _selectedAmount == null) return null;
+    if (_selectedAmount! < _minAmount) {
+      return 'Minimum is ${billNaira(_minAmount)}';
+    }
+    if (_selectedAmount! > _maxAmount) {
+      return 'Maximum is ${billNaira(_maxAmount)}';
+    }
+    return null;
   }
+
+  bool get _isFormValid =>
+      _selectedProvider != null &&
+      VtuService.isValidMeterNumber(_meterController.text.trim()) &&
+      _amountInRange &&
+      _verifiedName != null;
 
   Future<void> _verifyMeter() async {
+    FocusScope.of(context).unfocus();
     final meter = _meterController.text.trim();
+    final provider = _selectedProvider;
+    final type = _selectedMeterType;
 
-    // reset previous state
-    setState(() {
-      _meterError = null;
-      _verifiedName = null;
-      _verifiedAddress = null;
-    });
+    setState(_resetVerification);
 
-    // Quick validation before API call
-    if (_selectedProvider == null) {
-      setState(() => _meterError = 'Select a provider first');
+    if (provider == null) {
+      setState(() => _meterError = 'Choose your electricity company first');
       return;
     }
-
     if (!VtuService.isValidMeterNumber(meter)) {
-      setState(() => _meterError = 'Invalid meter number format');
+      setState(() => _meterError = 'Meter numbers are 11 to 13 digits');
       return;
     }
 
     setState(() => _isVerifying = true);
 
+    String? name;
+    String? address;
+    String? error;
     try {
       final info = await VtuService.verifyMeter(
         meterNumber: meter,
-        discoCode: _selectedProvider!.code,
-        meterType: _selectedMeterType.name,
+        discoCode: provider.code,
+        meterType: type.code,
       );
-
-      if (mounted) {
-        setState(() {
-          _isVerifying = false;
-          if (info != null && info.isValid) {
-            _verifiedName = info.customerName;
-            _verifiedAddress = info.address;
-          } else {
-            _meterError = 'Meter not found or invalid';
-          }
-        });
+      if (info != null && info.isValid) {
+        name = info.customerName;
+        address = info.address;
+      } else {
+        error = 'We couldn\'t find this meter. Check the number and company.';
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isVerifying = false;
-          _meterError = 'Verification failed: Network error';
-        });
-      }
+    } catch (_) {
+      error = 'Verification failed. Check your connection and try again.';
     }
+
+    // Ignore the result if the inputs changed while we were waiting.
+    if (!mounted ||
+        meter != _meterController.text.trim() ||
+        provider != _selectedProvider ||
+        type != _selectedMeterType) {
+      return;
+    }
+    setState(() {
+      _isVerifying = false;
+      _verifiedName = name;
+      _verifiedAddress = address;
+      _meterError = error;
+    });
   }
 
   void _proceedToConfirm() {
-    final meter = _meterController.text.trim();
-
-    if (!VtuService.isValidMeterNumber(meter)) {
-      setState(() {
-        _meterError = 'Please enter a valid meter number (11-13 digits)';
-      });
-      return;
-    }
-
-    if (_selectedProvider == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a distribution company')),
-      );
-      return;
-    }
-
-    if (_selectedAmount == null || _selectedAmount! < 1000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select an amount (min ₦1,000)')),
-      );
-      return;
-    }
-
+    if (!_isFormValid) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder:
             (_) => VtuConfirmScreen(
               serviceType: VtuServiceType.electricity,
-              recipient: meter,
+              recipient: _meterController.text.trim(),
               amountNaira: _selectedAmount!,
               electricityProvider: _selectedProvider,
               meterType: _selectedMeterType,
@@ -180,561 +174,105 @@ class _UtilitiesScreenState extends ConsumerState<UtilitiesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final amounts = VtuService.getElectricityAmounts();
-
-    return Scaffold(
-      backgroundColor: const Color(0xFF0C0C1A),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Pay Electricity',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.history, color: Colors.white),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const VtuOrderHistoryScreen(),
-                ),
-              );
-            },
-          ),
-        ],
+    final meterValid = VtuService.isValidMeterNumber(
+      _meterController.text.trim(),
+    );
+    return BillScaffold(
+      title: 'Pay electricity',
+      bottom: SabiButton(
+        label: 'Continue',
+        onPressed: _isFormValid ? _proceedToConfirm : null,
       ),
-      body: SafeArea(
-        child: Column(
+      children: [
+        const BillLabel('Electricity company'),
+        BillTileGrid(
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(20.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Provider Selection
-                    Text(
-                      'Select Distribution Company',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    SizedBox(height: 12.h),
-                    _ProviderGrid(
-                      selectedProvider: _selectedProvider,
-                      onProviderSelected: _onProviderSelected,
-                    ),
-                    SizedBox(height: 24.h),
-
-                    // Meter Type Selection
-                    Text(
-                      'Meter Type',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    SizedBox(height: 12.h),
-                    Row(
-                      children:
-                          MeterType.values.map((type) {
-                            final isSelected = _selectedMeterType == type;
-                            return Expanded(
-                              child: GestureDetector(
-                                onTap: () => _onMeterTypeSelected(type),
-                                child: Container(
-                                  margin: EdgeInsets.only(
-                                    right: type == MeterType.prepaid ? 8.w : 0,
-                                    left: type == MeterType.postpaid ? 8.w : 0,
-                                  ),
-                                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        isSelected
-                                            ? const Color(
-                                              0xFF1E88E5,
-                                            ).withValues(alpha: 0.15)
-                                            : const Color(0xFF1A1A2E),
-                                    borderRadius: BorderRadius.circular(12.r),
-                                    border: Border.all(
-                                      color:
-                                          isSelected
-                                              ? const Color(0xFF1E88E5)
-                                              : const Color(0xFF2A2A3E),
-                                      width: isSelected ? 2 : 1,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      type.name,
-                                      style: TextStyle(
-                                        color:
-                                            isSelected
-                                                ? Colors.white
-                                                : const Color(0xFFA1A1B2),
-                                        fontSize: 14.sp,
-                                        fontWeight:
-                                            isSelected
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                    ),
-                    SizedBox(height: 24.h),
-
-                    // Meter Number Input
-                    _MeterInputField(
-                      controller: _meterController,
-                      selectedProvider: _selectedProvider,
-                      errorText: _meterError,
-                      isVerifying: _isVerifying,
-                      onVerifyPressed: _verifyMeter,
-                      onChanged: (value) {
-                        setState(() {
-                          // Clear verification when typing
-                          _meterError = null;
-                          _verifiedName = null;
-                          _verifiedAddress = null;
-                        });
-                      },
-                    ),
-
-                    // Validation Result
-                    if (_verifiedName != null) ...[
-                      SizedBox(height: 12.h),
-                      Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(12.w),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E88E5).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8.r),
-                          border: Border.all(
-                            color: const Color(0xFF1E88E5).withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.check_circle,
-                                  color: const Color(0xFF1E88E5),
-                                  size: 16.sp,
-                                ),
-                                SizedBox(width: 6.w),
-                                Text(
-                                  'Verified Customer',
-                                  style: TextStyle(
-                                    color: const Color(0xFF1E88E5),
-                                    fontSize: 12.sp,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 6.h),
-                            Text(
-                              _verifiedName!,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 15.sp,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (_verifiedAddress != null &&
-                                _verifiedAddress!.isNotEmpty) ...[
-                              SizedBox(height: 2.h),
-                              Text(
-                                _verifiedAddress!,
-                                style: TextStyle(
-                                  color: const Color(0xFFA1A1B2),
-                                  fontSize: 13.sp,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                    SizedBox(height: 24.h),
-
-                    // Amount Selection
-                    AmountSelector(
-                      amounts: amounts,
-                      selectedAmount: _useCustomAmount ? null : _selectedAmount,
-                      onAmountSelected: _onAmountSelected,
-                      accentColor:
-                          _selectedProvider != null
-                              ? Color(_selectedProvider!.primaryColor)
-                              : const Color(0xFF1E88E5),
-                    ),
-                    SizedBox(height: 20.h),
-
-                    // Custom Amount Input
-                    CustomAmountInput(
-                      controller: _customAmountController,
-                      onChanged: _onCustomAmountChanged,
-                      minAmount: 1000,
-                      maxAmount: 100000,
-                    ),
-                    SizedBox(height: 24.h),
-
-                    // Summary Card
-                    if (_selectedAmount != null &&
-                        _selectedAmount! >= 1000) ...[
-                      _SummaryCard(
-                        amountNaira: _selectedAmount!,
-                        provider: _selectedProvider,
-                      ),
-                    ],
-                  ],
-                ),
+            for (final provider in ElectricityProvider.values)
+              BillProviderTile(
+                label: provider.shortName,
+                mark: provider.shortName,
+                markIcon: Iconsax.flash_1,
+                brandColor: Color(provider.primaryColor),
+                selected: _selectedProvider == provider,
+                onTap: () => _onProviderSelected(provider),
               ),
-            ),
-
-            // Bottom Button
-            Container(
-              padding: EdgeInsets.all(20.w),
-              decoration: BoxDecoration(
-                color: const Color(0xFF111128),
-                border: Border(
-                  top: BorderSide(color: const Color(0xFF2A2A3E), width: 1),
-                ),
-              ),
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52.h,
-                  child: ElevatedButton(
-                    onPressed: _isFormValid ? _proceedToConfirm : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          _selectedProvider != null
-                              ? Color(_selectedProvider!.primaryColor)
-                              : const Color(0xFF1E88E5),
-                      disabledBackgroundColor: const Color(0xFF2A2A3E),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                    ),
-                    child: Text(
-                      'Continue',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ProviderGrid extends StatelessWidget {
-  final ElectricityProvider? selectedProvider;
-  final ValueChanged<ElectricityProvider> onProviderSelected;
-
-  const _ProviderGrid({
-    this.selectedProvider,
-    required this.onProviderSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 10.w,
-        mainAxisSpacing: 10.h,
-        childAspectRatio: 1.2,
-      ),
-      itemCount: ElectricityProvider.values.length,
-      itemBuilder: (context, index) {
-        final provider = ElectricityProvider.values[index];
-        final isSelected = selectedProvider == provider;
-        return GestureDetector(
-          onTap: () => onProviderSelected(provider),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              color:
-                  isSelected
-                      ? Color(provider.primaryColor).withValues(alpha: 0.15)
-                      : const Color(0xFF1A1A2E),
-              borderRadius: BorderRadius.circular(12.r),
-              border: Border.all(
-                color:
-                    isSelected
-                        ? Color(provider.primaryColor)
-                        : const Color(0xFF2A2A3E),
-                width: isSelected ? 2 : 1,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 32.w,
-                  height: 32.h,
-                  decoration: BoxDecoration(
-                    color: Color(provider.primaryColor),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.bolt, color: Colors.white, size: 18.sp),
-                ),
-                SizedBox(height: 6.h),
-                Text(
-                  provider.shortName,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : const Color(0xFFA1A1B2),
-                    fontSize: 10.sp,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _MeterInputField extends StatelessWidget {
-  final TextEditingController controller;
-  final ElectricityProvider? selectedProvider;
-  final String? errorText;
-  final bool isVerifying;
-  final VoidCallback? onVerifyPressed;
-  final ValueChanged<String>? onChanged;
-
-  const _MeterInputField({
-    required this.controller,
-    this.selectedProvider,
-    this.errorText,
-    this.onChanged,
-    this.isVerifying = false,
-    this.onVerifyPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Meter Number',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w500,
-          ),
+        if (_selectedProvider != null) BillFieldHint(_selectedProvider!.label),
+        SizedBox(height: 24.h),
+        const BillLabel('Meter type'),
+        SabiSegmented(
+          labels: [for (final t in MeterType.values) t.label],
+          index: MeterType.values.indexOf(_selectedMeterType),
+          onChanged: (i) => _onMeterTypeSelected(MeterType.values[i]),
         ),
-        SizedBox(height: 8.h),
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E),
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(
-              color:
-                  errorText != null
-                      ? const Color(0xFFFF4D4F)
-                      : const Color(0xFF2A2A3E),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF111128),
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(12.r),
-                    bottomLeft: Radius.circular(12.r),
-                  ),
-                ),
-                child: Icon(
-                  Icons.electric_meter,
-                  color:
-                      selectedProvider != null
-                          ? Color(selectedProvider!.primaryColor)
-                          : const Color(0xFFA1A1B2),
-                  size: 22.sp,
-                ),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(color: Colors.white, fontSize: 16.sp),
-                  decoration: InputDecoration(
-                    hintText: 'Enter meter number',
-                    hintStyle: TextStyle(
-                      color: const Color(0xFF6B7280),
-                      fontSize: 16.sp,
+        SizedBox(height: 24.h),
+        const BillLabel('Meter number'),
+        SabiTextField(
+          controller: _meterController,
+          hint: '11 to 13 digits',
+          icon: Iconsax.home_2,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(13),
+          ],
+          error: _meterError != null,
+          onChanged: (_) => setState(_resetVerification),
+          onSubmitted: (_) => _verifyMeter(),
+          suffix:
+              _isVerifying
+                  ? const BillFieldSpinner()
+                  : _verifiedName == null
+                  ? Padding(
+                    padding: EdgeInsets.only(right: 4.w),
+                    child: BillLinkButton(
+                      label: 'Verify',
+                      onTap:
+                          meterValid && _selectedProvider != null
+                              ? _verifyMeter
+                              : null,
                     ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12.w,
-                      vertical: 14.h,
-                    ),
-                  ),
-                  onChanged: onChanged,
-                ),
-              ),
-
-              // Verify Button suffix
-              if (onVerifyPressed != null)
-                GestureDetector(
-                  onTap: isVerifying ? null : onVerifyPressed,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    color: Colors.transparent, // Hit test area
-                    child: Center(
-                      child:
-                          isVerifying
-                              ? SizedBox(
-                                width: 20.w,
-                                height: 20.w,
-                                child: const CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                              : Text(
-                                'Verify',
-                                style: TextStyle(
-                                  color: const Color(0xFF1E88E5),
-                                  fontSize: 14.sp,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+                  )
+                  : null,
         ),
-        if (errorText != null) ...[
-          SizedBox(height: 6.h),
-          Text(
-            errorText!,
-            style: TextStyle(color: const Color(0xFFFF4D4F), fontSize: 12.sp),
+        if (_meterError != null)
+          BillFieldError(_meterError!)
+        else if (_verifiedName == null && !_isVerifying)
+          const BillFieldHint('Verify the meter to continue.'),
+        if (_verifiedName != null) ...[
+          SizedBox(height: 12.h),
+          BillVerifiedCard(
+            name: _verifiedName!,
+            lines: [if (_verifiedAddress != null) _verifiedAddress!],
+          ),
+        ],
+        SizedBox(height: 24.h),
+        AmountSelector(
+          amounts: VtuService.getElectricityAmounts(),
+          selectedAmount: _useCustomAmount ? null : _selectedAmount,
+          onAmountSelected: _onAmountSelected,
+        ),
+        SizedBox(height: 18.h),
+        CustomAmountInput(
+          controller: _customAmountController,
+          onChanged: _onCustomAmountChanged,
+          errorText: _amountError,
+          minAmount: _minAmount,
+          maxAmount: _maxAmount,
+        ),
+        if (_amountInRange) ...[
+          SizedBox(height: 24.h),
+          BillQuoteCard(
+            amountNaira: _selectedAmount!,
+            label: 'Electricity units',
+            detail:
+                _selectedProvider != null
+                    ? '${_selectedProvider!.shortName} · ${_selectedMeterType.label}'
+                    : null,
           ),
         ],
       ],
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  final double amountNaira;
-  final ElectricityProvider? provider;
-
-  const _SummaryCard({required this.amountNaira, this.provider});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<int>(
-      future: VtuService.nairaToSats(amountNaira),
-      builder: (context, snapshot) {
-        final sats = snapshot.data ?? 0;
-        final color =
-            provider != null
-                ? Color(provider!.primaryColor)
-                : const Color(0xFF1E88E5);
-
-        return Container(
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Electricity Units',
-                    style: TextStyle(
-                      color: const Color(0xFFA1A1B2),
-                      fontSize: 14.sp,
-                    ),
-                  ),
-                  Text(
-                    RateService.formatNaira(amountNaira),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 8.h),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'You Pay',
-                    style: TextStyle(
-                      color: const Color(0xFFA1A1B2),
-                      fontSize: 14.sp,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Icon(Icons.flash_on, color: color, size: 16.sp),
-                      SizedBox(width: 4.w),
-                      Text(
-                        '${sats.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} sats',
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

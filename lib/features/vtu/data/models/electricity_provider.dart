@@ -13,7 +13,7 @@ enum ElectricityProvider {
 }
 
 extension ElectricityProviderExtension on ElectricityProvider {
-  String get name {
+  String get label {
     switch (this) {
       case ElectricityProvider.ikedc:
         return 'Ikeja Electric';
@@ -118,7 +118,7 @@ extension ElectricityProviderExtension on ElectricityProvider {
 enum MeterType { prepaid, postpaid }
 
 extension MeterTypeExtension on MeterType {
-  String get name {
+  String get label {
     switch (this) {
       case MeterType.prepaid:
         return 'Prepaid';

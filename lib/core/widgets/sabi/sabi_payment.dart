@@ -102,6 +102,8 @@ class SabiTextField extends StatelessWidget {
     this.minLines,
     this.large = false,
     this.inputFormatters,
+    this.prefix,
+    this.error = false,
   });
 
   final TextEditingController? controller;
@@ -117,13 +119,24 @@ class SabiTextField extends StatelessWidget {
   final bool large;
   final List<TextInputFormatter>? inputFormatters;
 
+  /// Widget shown before the text, after [icon] (e.g. a country code).
+  final Widget? prefix;
+
+  /// Draws the border in the error colour.
+  final bool error;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceSoft,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.lineStrong),
+        border: Border.all(
+          color:
+              error
+                  ? AppColors.accentRed.withValues(alpha: 0.7)
+                  : AppColors.lineStrong,
+        ),
       ),
       child: Row(
         children: [
@@ -132,6 +145,8 @@ class SabiTextField extends StatelessWidget {
               padding: EdgeInsets.only(left: 14.w),
               child: Icon(icon, color: AppColors.textTertiary, size: 20.sp),
             ),
+          if (prefix != null)
+            Padding(padding: EdgeInsets.only(left: 14.w), child: prefix),
           Expanded(
             child: TextField(
               controller: controller,
@@ -521,7 +536,9 @@ class _DetailLine extends StatelessWidget {
             SizedBox(width: 8.w),
             InkResponse(
               radius: 18.r,
-              onTap: () => sabiCopy(context, row.copyValue ?? row.value, row.label),
+              onTap:
+                  () =>
+                      sabiCopy(context, row.copyValue ?? row.value, row.label),
               child: Icon(Iconsax.copy, color: AppColors.primary, size: 16.sp),
             ),
           ],
