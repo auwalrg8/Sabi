@@ -28,19 +28,6 @@ extension NetworkProviderExtension on NetworkProvider {
     }
   }
 
-  String get logo {
-    switch (this) {
-      case NetworkProvider.mtn:
-        return 'assets/icons/vtu/mtn.png';
-      case NetworkProvider.glo:
-        return 'assets/icons/vtu/glo.png';
-      case NetworkProvider.airtel:
-        return 'assets/icons/vtu/airtel.png';
-      case NetworkProvider.nineMobile:
-        return 'assets/icons/vtu/9mobile.png';
-    }
-  }
-
   int get primaryColor {
     switch (this) {
       case NetworkProvider.mtn:
