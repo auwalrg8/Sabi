@@ -517,4 +517,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stableBalanceFailedNoRetry =>
       'Couldn\'t convert to USD. Your money stays in sats for now.';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navTrade => 'Trade';
+
+  @override
+  String get navActivity => 'Activity';
+
+  @override
+  String get utilities => 'Utilities';
+
+  @override
+  String get scan => 'Scan';
+
+  @override
+  String get goodMorning => 'Good morning';
+
+  @override
+  String get goodAfternoon => 'Good afternoon';
+
+  @override
+  String get goodEvening => 'Good evening';
 }

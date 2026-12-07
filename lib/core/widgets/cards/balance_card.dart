@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:flutter_confetti/flutter_confetti.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
@@ -31,7 +34,8 @@ class BalanceCard extends ConsumerStatefulWidget {
 }
 
 class _BalanceCardState extends ConsumerState<BalanceCard> {
-  bool _showFiat = false;
+  // Naira-first: show the fiat value as the headline, tap to flip to sats.
+  bool _showFiat = true;
   // When Stable Balance is enabled, toggle primary display between sats/BTC and USDB
   bool _showStable = false;
   double? _btcToFiatRate; // user-selected fiat rate (NGN or USD)
@@ -109,296 +113,296 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
       _loadRate();
     }
 
+    final stableEnabled = ref.watch(settingsNotifierProvider).stableBalanceEnabled;
+
     return Stack(
       children: [
         // Ensure auto-claim manager is instantiated (app-wide)
-        Builder(builder: (_) {
-          ref.read(autoClaimManagerProvider);
-          return const SizedBox.shrink();
-        }),
+        Builder(
+          builder: (_) {
+            ref.read(autoClaimManagerProvider);
+            return const SizedBox.shrink();
+          },
+        ),
 
-        GestureDetector(
-          onTap: _toggleCurrency,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.surface,
-                  AppColors.surface.withValues(alpha: 0.8),
-                ],
+        Semantics(
+          button: true,
+          label: 'Balance. Tap to switch currency',
+          child: GestureDetector(
+            onTap: _toggleCurrency,
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(20.w, 18.h, 20.w, 18.h),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24.r),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.22),
+                ),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1F1F3A), Color(0xFF15152A)],
+                ),
               ),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Header: Title + Hide Button
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'Total Balance',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    // Hide balance button
-                    IconButton(
-                      onPressed: widget.onToggleHide,
-                      icon: Icon(
-                        widget.isBalanceHidden
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                        color: AppColors.textSecondary,
-                        size: 22,
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24.r),
+                gradient: RadialGradient(
+                  center: const Alignment(1.1, -1.2),
+                  radius: 1.3,
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.28),
+                    AppColors.primary.withValues(alpha: 0),
                   ],
+                  stops: const [0, 0.6],
                 ),
-                const SizedBox(height: 12),
-                // Balance display (sats, fiat, or Stable USDB)
-                if (widget.isBalanceHidden)
-                  const Text(
-                    '••••',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 40,
-                      fontWeight: FontWeight.w700,
-                      height: 0.9,
-                      letterSpacing: 8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header: label, hide toggle, optional stable switch
+                  Row(
+                    children: [
+                      Text(
+                        'Total balance',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      SizedBox(width: 6.w),
+                      GestureDetector(
+                        onTap: widget.onToggleHide,
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: EdgeInsets.all(4.w),
+                          child: Icon(
+                            widget.isBalanceHidden
+                                ? Iconsax.eye_slash
+                                : Iconsax.eye,
+                            color: AppColors.textSecondary,
+                            size: 16.sp,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (stableEnabled)
+                        GestureDetector(
+                          onTap: _toggleStablePrimary,
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10.w,
+                              vertical: 4.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  _showStable
+                                      ? AppColors.primary
+                                      : Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(20.r),
+                            ),
+                            child: Text(
+                              _showStable ? 'USDB' : 'sats',
+                              style: TextStyle(
+                                color:
+                                    _showStable
+                                        ? AppColors.onPrimary
+                                        : AppColors.textSecondary,
+                                fontSize: 11.sp,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: 10.h),
+                  // Headline amount
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    transitionBuilder:
+                        (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween(
+                              begin: const Offset(0, 0.15),
+                              end: Offset.zero,
+                            ).animate(anim),
+                            child: child,
+                          ),
+                        ),
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        '${widget.isBalanceHidden}-$_showStable-$_showFiat',
+                      ),
+                      child: _buildHeadline(),
                     ),
-                  )
-                else if (_showStable && _btcToUsdRate != null)
-                  // Stable USDB primary view
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                  ),
+                  SizedBox(height: 10.h),
+                  // Secondary line + switch hint
+                  Row(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            '\$',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              height: 0.9,
-                            ),
+                      Expanded(
+                        child: Text(
+                          widget.isBalanceHidden ? '' : _secondaryLine(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: const Color(0xFF9A9AB2),
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w500,
                           ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _formatFiat(widget.balanceSats, _btcToUsdRate!),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.w700,
-                                  height: 0.9,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${_formatSats(widget.balanceSats)} sats',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
                         ),
-                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 4),
-                    ],
-                  )
-                else if (_showFiat && _btcToFiatRate != null)
-                  // Fiat view (NGN or USD based on settings)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            _currentCurrency.symbol,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              height: 0.9,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _formatFiat(
-                                  widget.balanceSats,
-                                  _btcToFiatRate!,
-                                ),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.w700,
-                                  height: 0.9,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${_formatSats(widget.balanceSats)} sats',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 8.w,
+                          vertical: 4.h,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                  )
-                else
-                  // Sats view (default)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20.r),
+                        ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              _formatSats(widget.balanceSats),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 40,
-                                fontWeight: FontWeight.w700,
-                                height: 0.9,
-                              ),
+                            Icon(
+                              Iconsax.refresh,
+                              size: 11.sp,
+                              color: AppColors.primary,
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 4.w),
                             Text(
-                              'sats',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                                height: 0.9,
+                              'Tap to switch',
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 11.sp,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '≈ ${_satsToBTC(widget.balanceSats)} BTC',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 4),
                     ],
                   ),
-                // On-chain breakdown: show total unclaimed on-chain deposits
-                SizedBox(height: 8),
-                Builder(builder: (ctx) {
-                  final deposits = ref.watch(onchainDepositsListProvider);
-                  final unclaimed = deposits.fold<int>(0, (p, e) => p + e.amountSats);
-                  // Listen for auto-claim events to surface SnackBar
-                  final event = ref.watch(autoClaimEventProvider);
-                  if (event != null && event.id != _lastShownAutoClaimId) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Auto-claimed ${event.amountSats} sats from ${event.txid.substring(0, 8)}...')));
-                      _lastShownAutoClaimId = event.id;
-                      // Clear the event after showing
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        ref.read(autoClaimEventProvider.notifier).state = null;
-                      });
-                    });
-                  }
-                  if (unclaimed <= 0) return const SizedBox.shrink();
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnchainDepositsScreen()));
-                    },
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'On‑chain: ${_formatSats(unclaimed)} sats',
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                  // On-chain breakdown: total unclaimed on-chain deposits
+                  Builder(
+                    builder: (ctx) {
+                      final deposits = ref.watch(onchainDepositsListProvider);
+                      final unclaimed = deposits.fold<int>(
+                        0,
+                        (p, e) => p + e.amountSats,
+                      );
+                      // Listen for auto-claim events to surface SnackBar
+                      final event = ref.watch(autoClaimEventProvider);
+                      if (event != null && event.id != _lastShownAutoClaimId) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Auto-claimed ${event.amountSats} sats from ${event.txid.substring(0, 8)}...',
+                              ),
+                            ),
+                          );
+                          _lastShownAutoClaimId = event.id;
+                          // Clear the event after showing
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            ref.read(autoClaimEventProvider.notifier).state =
+                                null;
+                          });
+                        });
+                      }
+                      if (unclaimed <= 0) return const SizedBox.shrink();
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const OnchainDepositsScreen(),
+                            ),
+                          );
+                        },
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 10.h),
+                          child: Row(
+                            children: [
+                              Text(
+                                'On-chain: ${_formatSats(unclaimed)} sats',
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              SizedBox(width: 6.w),
+                              Icon(
+                                Icons.open_in_new,
+                                size: 13.sp,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        Icon(Icons.open_in_new, size: 14, color: AppColors.textSecondary),
-                      ],
-                    ),
-                  );
-                }),
-                // Stable toggle badge is rendered at Stack level (see below)
-              ],
-            ),
-          ),
-        ),
-        // Stable toggle badge (rendered at Stack level so Positioned is valid)
-        if (ref.watch(settingsNotifierProvider).stableBalanceEnabled)
-          Positioned(
-            right: 12,
-            top: 12,
-            child: GestureDetector(
-              onTap: _toggleStablePrimary,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _showStable ? AppColors.primary : AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  _showStable ? 'USDB' : 'sats',
-                  style: TextStyle(
-                    color: _showStable ? AppColors.surface : AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
+                      );
+                    },
                   ),
-                ),
+                ],
               ),
             ),
           ),
+        ),
         // Confetti overlay
         if (widget.showConfetti)
           const Positioned.fill(child: IgnorePointer(child: Confetti())),
       ],
     );
+  }
+
+  /// Big headline: hidden dots, USDB, fiat (default) or sats.
+  Widget _buildHeadline() {
+    final big = AppText.display(36.sp);
+    final unit = AppText.display(20.sp, color: AppColors.textSecondary);
+
+    if (widget.isBalanceHidden) {
+      return Text('••••••', style: big.copyWith(letterSpacing: 6));
+    }
+
+    Widget amount(String prefix, String value, {String? suffix}) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          if (prefix.isNotEmpty)
+            Text(prefix, style: unit.copyWith(color: AppColors.primary)),
+          if (prefix.isNotEmpty) SizedBox(width: 2.w),
+          Text(value, style: big),
+          if (suffix != null) Text(' $suffix', style: unit),
+        ],
+      ),
+    );
+
+    if (_showStable && _btcToUsdRate != null) {
+      return amount('\$', _formatFiat(widget.balanceSats, _btcToUsdRate!));
+    }
+    if (_showFiat && _btcToFiatRate != null) {
+      return amount(
+        _currentCurrency.symbol,
+        _formatFiat(widget.balanceSats, _btcToFiatRate!),
+      );
+    }
+    return amount('', _formatSats(widget.balanceSats), suffix: 'sats');
+  }
+
+  /// Line under the headline: the other unit(s).
+  String _secondaryLine() {
+    final sats = '${_formatSats(widget.balanceSats)} sats';
+    if (_showStable && _btcToUsdRate != null) return '≈ $sats';
+    if (_showFiat && _btcToFiatRate != null) return '≈ $sats';
+    if (_btcToFiatRate != null) {
+      return '≈ ${_currentCurrency.symbol}${_formatFiat(widget.balanceSats, _btcToFiatRate!)} · ${_satsToBTC(widget.balanceSats)} BTC';
+    }
+    return '≈ ${_satsToBTC(widget.balanceSats)} BTC';
   }
 
   String _formatFiat(int sats, double rate) {

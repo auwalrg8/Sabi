@@ -1,243 +1,193 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'utilities_screen.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
+import 'airtime_screen.dart';
 import 'cable_tv_screen.dart';
+import 'data_screen.dart';
+import 'utilities_screen.dart';
 import 'vtu_order_history_screen.dart';
 
-/// Hub screen for all utility services (Electricity, Cable TV, etc.)
+/// Utilities: airtime, data, electricity and cable TV, paid in sats.
+/// Opened from the Utilities action on the Home tab.
 class UtilitiesHubScreen extends StatelessWidget {
   const UtilitiesHubScreen({super.key});
 
+  void _open(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final services = <_Service>[
+      _Service(
+        Iconsax.mobile,
+        SabiTone.orange,
+        l10n.airtime,
+        'MTN, Airtel, Glo, 9mobile',
+        () => _open(context, const AirtimeScreen()),
+      ),
+      _Service(
+        Iconsax.wifi,
+        SabiTone.purple,
+        'Data',
+        'Bundles for every network',
+        () => _open(context, const DataScreen()),
+      ),
+      _Service(
+        Iconsax.flash_1,
+        SabiTone.yellow,
+        'Electricity',
+        'Prepaid & postpaid meters',
+        () => _open(context, const UtilitiesScreen()),
+      ),
+      _Service(
+        Iconsax.monitor,
+        SabiTone.green,
+        'Cable TV',
+        'DStv, GOtv, Startimes',
+        () => _open(context, const CableTvScreen()),
+      ),
+    ];
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0C0C1A),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Iconsax.arrow_left),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          'Utilities',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.history, color: Colors.white),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const VtuOrderHistoryScreen(),
-                ),
-              );
-            },
-          ),
-        ],
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(20.w),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'What would you like to pay for?',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox(height: 20.h),
-
-              // Utilities Grid
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                mainAxisSpacing: 16.h,
-                crossAxisSpacing: 16.w,
-                childAspectRatio: 1.1,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  // Electricity
-                  _UtilityCard(
-                    icon: Icons.bolt,
-                    label: 'Electricity',
-                    description: 'Pay for prepaid & postpaid meters',
-                    color: const Color(0xFFF7931A),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const UtilitiesScreen(),
-                        ),
-                      );
-                    },
-                  ),
-
-                  // Cable TV
-                  _UtilityCard(
-                    icon: Icons.tv,
-                    label: 'Cable TV',
-                    description: 'DStv, GOtv, Startimes',
-                    color: const Color(0xFF1E88E5),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const CableTvScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-
-              SizedBox(height: 32.h),
-
-              // Coming Soon Section
-              Text(
-                'Coming Soon',
-                style: TextStyle(
-                  color: const Color(0xFFA1A1B2),
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox(height: 12.h),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: _ComingSoonCard(
-                      icon: Icons.water_drop,
-                      label: 'Water',
-                    ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: _ComingSoonCard(
-                      icon: Icons.public,
-                      label: 'Internet',
-                    ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: _ComingSoonCard(
-                      icon: Icons.sports_soccer,
-                      label: 'Betting',
-                    ),
-                  ),
-                ],
-              ),
-            ],
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 32.h),
+        children: [
+          Text(l10n.utilities, style: AppText.h1),
+          SizedBox(height: 6.h),
+          Text(
+            'Top up and pay bills straight from your balance. Priced in Naira, paid in sats.',
+            style: AppText.body,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UtilityCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String description;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _UtilityCard({
-    required this.icon,
-    required this.label,
-    required this.description,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1A2E),
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: const Color(0xFF2A2A3E)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              width: 48.w,
-              height: 48.h,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(icon, color: color, size: 26.sp),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(height: 22.h),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12.h,
+            crossAxisSpacing: 12.w,
+            childAspectRatio: 1.05,
+            children: [for (final s in services) _ServiceTile(service: s)],
+          ),
+          SizedBox(height: 12.h),
+          SabiCard(
+            onTap: () => _open(context, const VtuOrderHistoryScreen()),
+            child: Row(
               children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
+                const SabiToneIcon(
+                  icon: Iconsax.receipt_item,
+                  tone: SabiTone.neutral,
                 ),
-                SizedBox(height: 4.h),
-                Text(
-                  description,
-                  style: TextStyle(
-                    color: const Color(0xFFA1A1B2),
-                    fontSize: 11.sp,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                SizedBox(width: 12.w),
+                Expanded(child: Text('Order history', style: AppText.title)),
+                Icon(
+                  Iconsax.arrow_right_3,
+                  color: AppColors.textMuted,
+                  size: 18.sp,
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          SizedBox(height: 28.h),
+          Row(
+            children: [
+              Text('More services', style: AppText.h2),
+              SizedBox(width: 10.w),
+              const SabiBadge(label: 'Coming soon'),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          Row(
+            children: const [
+              Expanded(child: _ComingSoonTile(Iconsax.drop, 'Water')),
+              SizedBox(width: 10),
+              Expanded(child: _ComingSoonTile(Iconsax.global, 'Internet')),
+              SizedBox(width: 10),
+              Expanded(child: _ComingSoonTile(Iconsax.game, 'Betting')),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ComingSoonCard extends StatelessWidget {
+class _Service {
+  const _Service(this.icon, this.tone, this.label, this.description, this.onTap);
+
+  final IconData icon;
+  final SabiTone tone;
+  final String label;
+  final String description;
+  final VoidCallback onTap;
+}
+
+class _ServiceTile extends StatelessWidget {
+  const _ServiceTile({required this.service});
+
+  final _Service service;
+
+  @override
+  Widget build(BuildContext context) {
+    return SabiCard(
+      onTap: service.onTap,
+      padding: EdgeInsets.all(16.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          SabiToneIcon(icon: service.icon, tone: service.tone, size: 46.w),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(service.label, style: AppText.title),
+              SizedBox(height: 3.h),
+              Text(
+                service.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComingSoonTile extends StatelessWidget {
+  const _ComingSoonTile(this.icon, this.label);
+
   final IconData icon;
   final String label;
-
-  const _ComingSoonCard({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 12.w),
+      padding: EdgeInsets.symmetric(vertical: 16.h),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E).withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: const Color(0xFF2A2A3E).withValues(alpha: 0.5)),
+        color: AppColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.line),
       ),
       child: Column(
         children: [
-          Icon(icon, color: const Color(0xFF6B7280), size: 24.sp),
+          Icon(icon, color: AppColors.textMuted, size: 22.sp),
           SizedBox(height: 8.h),
-          Text(
-            label,
-            style: TextStyle(color: const Color(0xFF6B7280), fontSize: 12.sp),
-          ),
+          Text(label, style: AppText.caption.copyWith(color: AppColors.textMuted)),
         ],
       ),
     );

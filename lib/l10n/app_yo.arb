@@ -349,5 +349,37 @@
   "stableBalanceFailedNoRetry": "A kò lè yí i padà sí USD. Owo rẹ yóò wà ní sats fún báyìí.",
   "@stableBalanceFailedNoRetry": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "navHome": "Ilé",
+  "@navHome": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "navTrade": "Ìṣòwò",
+  "@navTrade": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "navActivity": "Ìṣẹ̀lẹ̀",
+  "@navActivity": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "utilities": "Àwọn Ìwúlò",
+  "@utilities": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "scan": "Ṣàyẹ̀wò",
+  "@scan": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "goodMorning": "Ẹ káàárọ̀",
+  "@goodMorning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "goodAfternoon": "Ẹ káàsán",
+  "@goodAfternoon": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "goodEvening": "Ẹ kúùrọ̀lẹ́",
+  "@goodEvening": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }
