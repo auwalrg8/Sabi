@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
@@ -121,11 +122,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 final storage = ref.read(
                                   secureStorageServiceProvider,
                                 );
+                                // The PIN guards bigger payments, so only
+                                // its owner may turn it off.
+                                if (!context.mounted) return;
+                                final ok = await sabiConfirmPin(
+                                  context,
+                                  storage,
+                                  message: 'Enter your PIN to turn it off.',
+                                );
+                                if (!ok) return;
                                 await storage.deletePinCode();
                                 // Also disable biometric when removing PIN
                                 await ref
                                     .read(settingsNotifierProvider.notifier)
                                     .toggleBiometric(false);
+                                if (!context.mounted) return;
                                 setState(() => _hasPinCode = false);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(

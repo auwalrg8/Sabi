@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 
 /// Security helpers used wherever the wallet's recovery phrase is shown or
 /// entered.
@@ -52,71 +52,12 @@ class SeedPhraseSecurity {
       debugPrint('SeedPhraseSecurity: device auth unavailable: $e');
     }
 
-    if (await storage.hasPinCode()) {
-      if (!context.mounted) return false;
-      return _promptForAppPin(context, storage);
-    }
-
-    // No device lock and no app PIN: nothing to verify against.
-    return true;
-  }
-
-  static Future<bool> _promptForAppPin(
-    BuildContext context,
-    SecureStorageService storage,
-  ) async {
-    final controller = TextEditingController();
-    String? error;
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setState) {
-            Future<void> submit() async {
-              final ok = await storage.verifyPinCode(controller.text.trim());
-              if (!ctx.mounted) return;
-              if (ok) {
-                Navigator.pop(ctx, true);
-              } else {
-                setState(() => error = 'Incorrect PIN');
-                controller.clear();
-              }
-            }
-
-            return AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: const Text(
-                'Enter your PIN',
-                style: TextStyle(color: AppColors.textPrimary),
-              ),
-              content: TextField(
-                controller: controller,
-                autofocus: true,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  hintText: 'PIN',
-                  errorText: error,
-                  counterText: '',
-                ),
-                onSubmitted: (_) => submit(),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(onPressed: submit, child: const Text('Confirm')),
-              ],
-            );
-          },
-        );
-      },
+    // No device lock: fall back to the app PIN (true when none is set).
+    if (!context.mounted) return false;
+    return sabiConfirmPin(
+      context,
+      storage,
+      message: 'Enter your PIN to view your recovery phrase.',
     );
-    controller.dispose();
-    return result ?? false;
   }
 }

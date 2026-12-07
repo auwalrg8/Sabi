@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'package:bip39/bip39.dart' as bip39;
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_info_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -15,7 +13,6 @@ class WalletCreationHelper {
   static Future<bool> createWalletWithBackupType({
     required dynamic ref,
     required String backupType,
-    String phoneNumber = '+2348012345678',
   }) async {
     final storage = ref.read(secureStorageServiceProvider);
 
@@ -52,24 +49,6 @@ class WalletCreationHelper {
 
       // Register FCM token for push notifications
       FCMTokenRegistrationService().registerToken();
-
-      // Optional: Notify backend for recovery metadata (can fail silently)
-      try {
-        await http
-            .post(
-              Uri.parse('http://localhost:3000/api/v1/wallets/create'),
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                'phone': phoneNumber,
-                'backup_type': backupType,
-                'node_id':
-                    'local-spark-node', // TODO: Get correct node ID from GetInfoResponse
-              }),
-            )
-            .timeout(const Duration(seconds: 3));
-      } catch (e) {
-        // OK if this fails; app works offline
-      }
 
       // Backup status is only recorded as complete once the user has
       // verified their recovery phrase (see VerifyBackupScreen). Here we only

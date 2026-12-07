@@ -104,6 +104,9 @@ class SabiTextField extends StatelessWidget {
     this.inputFormatters,
     this.prefix,
     this.error = false,
+    this.private = false,
+    this.focusNode,
+    this.textInputAction,
   });
 
   final TextEditingController? controller;
@@ -124,6 +127,12 @@ class SabiTextField extends StatelessWidget {
 
   /// Draws the border in the error colour.
   final bool error;
+
+  /// For secrets such as recovery words: no autocorrect, no keyboard
+  /// suggestions, so the keyboard does not learn or sync what is typed.
+  final bool private;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +159,14 @@ class SabiTextField extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
-              keyboardType: keyboardType,
+              focusNode: focusNode,
+              keyboardType:
+                  keyboardType ??
+                  (private ? TextInputType.visiblePassword : null),
+              textInputAction: textInputAction,
+              autocorrect: !private,
+              enableSuggestions: !private,
+              enableIMEPersonalizedLearning: !private,
               onChanged: onChanged,
               onSubmitted: onSubmitted,
               maxLines: maxLines,

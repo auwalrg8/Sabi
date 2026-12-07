@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/features/vtu/data/models/models.dart';
 import 'package:sabi_wallet/features/vtu/presentation/screens/vtu_order_history_screen.dart';
@@ -42,7 +43,11 @@ void main() {
                         builder:
                             (_) => SabiPinSheet(
                               message: 'Bill payments need your PIN.',
-                              verify: (pin) async => pin == correctPin,
+                              attempt:
+                                  (pin) async =>
+                                      pin == correctPin
+                                          ? const PinAttempt.ok()
+                                          : const PinAttempt.wrong(4),
                             ),
                       );
                     },
@@ -80,7 +85,11 @@ void main() {
                         builder:
                             (_) => SabiPinSheet(
                               message: 'x',
-                              verify: (pin) async => pin == '1234',
+                              attempt:
+                                  (pin) async =>
+                                      pin == '1234'
+                                          ? const PinAttempt.ok()
+                                          : const PinAttempt.wrong(4),
                             ),
                       );
                     },

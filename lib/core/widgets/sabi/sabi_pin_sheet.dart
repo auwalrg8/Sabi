@@ -9,8 +9,9 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'sabi_controls.dart';
 import 'sabi_surfaces.dart';
 
-/// Asks for the app PIN before a payment. Returns true when it matches, or
-/// when no app PIN is set (there is nothing to check against).
+/// Asks for the app PIN before a sensitive action. Returns true when it
+/// matches, or when no app PIN is set (there is nothing to check against).
+/// Wrong entries count towards the PIN lockout.
 Future<bool> sabiConfirmPin(
   BuildContext context,
   SecureStorageService storage, {
@@ -21,20 +22,19 @@ Future<bool> sabiConfirmPin(
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder:
-        (_) => SabiPinSheet(message: message, verify: storage.verifyPinCode),
+    builder: (_) => SabiPinSheet(message: message, attempt: storage.attemptPin),
   );
   return ok ?? false;
 }
 
-/// Bottom sheet with a 4-digit PIN field. Pops `true` once [verify] accepts
+/// Bottom sheet with a 4-digit PIN field. Pops `true` once [attempt] accepts
 /// the PIN, `false` on cancel.
 class SabiPinSheet extends StatefulWidget {
-  const SabiPinSheet({super.key, required this.message, required this.verify});
+  const SabiPinSheet({super.key, required this.message, required this.attempt});
 
   /// Why the PIN is needed, e.g. "Payments above ₦10,000 need your app PIN."
   final String message;
-  final Future<bool> Function(String pin) verify;
+  final Future<PinAttempt> Function(String pin) attempt;
 
   @override
   State<SabiPinSheet> createState() => _SabiPinSheetState();
@@ -62,16 +62,16 @@ class _SabiPinSheetState extends State<SabiPinSheet> {
       _checking = true;
       _error = null;
     });
-    final ok = await widget.verify(pin);
+    final result = await widget.attempt(pin);
     if (!mounted) return;
-    if (ok) {
+    if (result.ok) {
       Navigator.pop(context, true);
     } else {
       HapticFeedback.heavyImpact();
       _controller.clear();
       setState(() {
         _checking = false;
-        _error = 'Incorrect PIN';
+        _error = result.message;
       });
     }
   }
