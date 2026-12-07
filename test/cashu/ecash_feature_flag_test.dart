@@ -33,7 +33,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Backup & Recovery'), findsOneWidget);
+    expect(find.text('Backup & recovery'), findsOneWidget);
     expect(find.text('Ecash (beta)'), findsNothing);
   });
 
