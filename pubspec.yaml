@@ -43,7 +43,6 @@ dependencies:
   path_provider: ^2.1.4
   path: ^1.8.3
   flutter_confetti: ^0.2.0
-  webview_flutter: ^4.0.7
   flutter_screenutil: ^5.9.3
   bip39: ^1.0.6
   uuid: ^4.5.0
@@ -100,12 +99,7 @@ flutter:
   uses-material-design: true
   generate: true # Enable localization generation
   assets:
-    - assets/icons/
-    # - assets/icons/receive.png
-    # - assets/icons/airtime.png
-    # - assets/icons/data.png
     - assets/fonts/
-    - assets/images/
     - assets/anim/
     - assets/audio/
   fonts:
