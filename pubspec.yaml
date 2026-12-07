@@ -102,6 +102,7 @@ flutter:
     - assets/fonts/
     - assets/anim/
     - assets/audio/
+    - assets/brand/
   fonts:
     - family: Inter
       fonts:
