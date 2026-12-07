@@ -4,7 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
-import 'package:sabi_wallet/features/more/presentation/screens/more_screen.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/profile_screen.dart';
 
 Widget _app(Widget child) => ProviderScope(
   child: ScreenUtilInit(
@@ -24,13 +24,16 @@ void main() {
     expect(FeatureFlags.ecashBeta, isFalse);
   });
 
-  testWidgets('More screen hides the Ecash entry when the flag is off', (
+  testWidgets('Profile menu hides the Ecash entry when the flag is off', (
     tester,
   ) async {
     _usePhoneSize(tester);
-    await tester.pumpWidget(_app(const MoreScreen()));
+    await tester.pumpWidget(
+      _app(const Scaffold(body: ProfileMenuSection())),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Utilities'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Backup & recovery'), findsOneWidget);
     expect(find.text('Ecash (beta)'), findsNothing);
   });
 

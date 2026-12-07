@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 
-/// A modern number keypad for amount input
+/// Number pad for amount entry: plain digits, round touch feedback.
 class AmountKeypad extends StatelessWidget {
   final VoidCallback onDelete;
   final ValueChanged<String> onDigit;
@@ -16,41 +17,38 @@ class AmountKeypad extends StatelessWidget {
     this.showDecimal = true,
   });
 
+  static const _delete = 'del';
+
   @override
   Widget build(BuildContext context) {
     final rows = [
       ['1', '2', '3'],
       ['4', '5', '6'],
       ['7', '8', '9'],
-      [showDecimal ? '.' : '', '0', '⌫'],
+      [showDecimal ? '.' : '', '0', _delete],
     ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: rows.map((row) => _buildRow(row)).toList(),
-    );
-  }
-
-  Widget _buildRow(List<String> keys) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 6.h),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children:
-            keys
-                .map(
-                  (key) => _KeypadButton(
+      children: [
+        for (final row in rows)
+          Row(
+            children: [
+              for (final key in row)
+                Expanded(
+                  child: _KeypadButton(
                     value: key,
                     onTap:
                         key.isEmpty
                             ? null
-                            : key == '⌫'
+                            : key == _delete
                             ? onDelete
                             : () => onDigit(key),
                   ),
-                )
-                .toList(),
-      ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -63,42 +61,38 @@ class _KeypadButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (value.isEmpty) {
-      return SizedBox(width: 80.w, height: 60.h);
-    }
+    final height = 58.h;
+    if (value.isEmpty) return SizedBox(height: height);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap:
-            onTap != null
-                ? () {
-                  HapticFeedback.lightImpact();
-                  onTap!();
-                }
-                : null,
-        borderRadius: BorderRadius.circular(16.r),
-        child: Container(
-          width: 80.w,
-          height: 60.h,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16.r),
-          ),
+    final isDelete = value == AmountKeypad._delete;
+    return Semantics(
+      button: true,
+      label: isDelete ? 'Delete' : value,
+      child: InkResponse(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap?.call();
+        },
+        radius: 34.r,
+        splashFactory: InkRipple.splashFactory,
+        highlightColor: AppColors.surfaceElevated,
+        splashColor: AppColors.primary.withValues(alpha: 0.12),
+        child: SizedBox(
+          height: height,
           child: Center(
             child:
-                value == '⌫'
+                isDelete
                     ? Icon(
-                      Icons.backspace_outlined,
+                      Iconsax.arrow_left_3,
                       color: AppColors.textSecondary,
                       size: 24.sp,
                     )
                     : Text(
                       value,
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28.sp,
-                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                        fontSize: 26.sp,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
           ),

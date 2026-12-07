@@ -1,14 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_pad.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/home_screen.dart';
-import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 
+/// App lock screen shown at start-up when a wallet exists. Goes straight to
+/// Home when no PIN is set; otherwise asks for the PIN (or biometrics, if
+/// the user turned them on in Settings).
 class BiometricAuthScreen extends ConsumerStatefulWidget {
-  const BiometricAuthScreen({super.key, required HomeScreen child});
+  const BiometricAuthScreen({super.key});
 
   @override
   ConsumerState<BiometricAuthScreen> createState() =>
@@ -16,129 +25,134 @@ class BiometricAuthScreen extends ConsumerStatefulWidget {
 }
 
 class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
-  String _pin = '';
-  String _errorMessage = '';
   final LocalAuthentication _localAuth = LocalAuthentication();
-  bool _canUseBiometrics = false;
-  bool _isCheckingPin = true; // Show loading while checking PIN status
+  String _pin = '';
+  String? _error;
+  bool _loading = true;
+  bool _checking = false;
+  bool _biometricsOn = false;
+  Duration? _lockedFor;
+  Timer? _lockTimer;
+
+  SecureStorageService get _storage => ref.read(secureStorageServiceProvider);
 
   @override
   void initState() {
     super.initState();
-    _initAuth();
+    _init();
   }
 
-  /// Initialize auth - check if PIN exists first, then proceed accordingly
-  Future<void> _initAuth() async {
-    final storage = ref.read(secureStorageServiceProvider);
-    final hasPin = await storage.hasPinCode();
+  @override
+  void dispose() {
+    _lockTimer?.cancel();
+    super.dispose();
+  }
 
-    if (!hasPin) {
-      // No PIN set - go directly to Home
-      if (mounted) _navigateToHome();
+  Future<void> _init() async {
+    if (!await _storage.hasPinCode()) {
+      if (mounted) _openHome();
       return;
     }
-
-    // PIN exists - show PIN screen
-    if (mounted) {
-      setState(() {
-        _isCheckingPin = false;
-      });
-    }
-
-    // Now check biometrics
-    _checkBiometrics();
-  }
-
-  Future<void> _checkPinAndAuthenticate() async {
-    final storage = ref.read(secureStorageServiceProvider);
-    final hasPin = await storage.hasPinCode();
-    if (!hasPin) {
-      // No PIN set — don't force creation here. Let user set PIN from settings or suggestions.
-      // Proceed to Home directly.
-      if (mounted) _navigateToHome();
-      return;
-    }
-
-    // PIN exists -> validate it
-    await _validatePin();
-  }
-
-  Future<void> _checkBiometrics() async {
-    try {
-      final canCheck = await _localAuth.canCheckBiometrics;
-      final isDeviceSupported = await _localAuth.isDeviceSupported();
-
-      setState(() {
-        _canUseBiometrics = canCheck && isDeviceSupported;
-      });
-
-      // Only attempt biometric auth if the user enabled it in app settings
-      final settings = ref.read(settingsNotifierProvider);
-      final biometricEnabled = settings.biometricEnabled;
-      if (_canUseBiometrics && biometricEnabled) {
-        await _authenticateWithBiometrics();
+    final locked = await _storage.pinLockRemaining();
+    // Read the flag from storage: the settings provider loads it
+    // asynchronously and may not have it yet this early.
+    final enabled = await _storage.isBiometricEnabled();
+    var available = false;
+    if (enabled) {
+      try {
+        available =
+            await _localAuth.canCheckBiometrics &&
+            await _localAuth.isDeviceSupported();
+      } catch (e) {
+        debugPrint('Biometric check error: $e');
       }
-    } catch (e) {
-      debugPrint('Biometric check error: $e');
     }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _biometricsOn = enabled && available;
+    });
+    if (locked != null) _startLock(locked);
+    if (_biometricsOn) _useBiometrics();
   }
 
-  Future<void> _authenticateWithBiometrics() async {
+  Future<void> _useBiometrics() async {
     try {
-      final authenticated = await _localAuth.authenticate(
-        localizedReason: 'Authenticate to access your wallet',
+      final ok = await _localAuth.authenticate(
+        localizedReason: 'Unlock your Sabi wallet',
         options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
         ),
       );
-
-      if (authenticated && mounted) {
-        _navigateToHome();
+      if (ok && mounted) {
+        await _storage.resetPinAttempts();
+        if (mounted) _openHome();
       }
     } catch (e) {
       debugPrint('Biometric auth error: $e');
     }
   }
 
-  void _onNumberPressed(String number) {
-    if (_pin.length >= 4) return;
-
-    setState(() {
-      _errorMessage = '';
-      _pin += number;
-
-      if (_pin.length == 4) {
-        _checkPinAndAuthenticate();
-      }
-    });
-  }
-
-  void _onDeletePressed() {
-    if (_pin.isEmpty) return;
-
-    setState(() {
-      _errorMessage = '';
-      _pin = _pin.substring(0, _pin.length - 1);
-    });
-  }
-
-  Future<void> _validatePin() async {
-    final storage = ref.read(secureStorageServiceProvider);
-    final isValid = await storage.verifyPinCode(_pin);
-
-    if (isValid) {
-      _navigateToHome();
-    } else {
-      setState(() {
-        _errorMessage = 'Incorrect PIN. Please try again.';
-        _pin = '';
-      });
+  void _onDigit(String digit) {
+    if (_checking || _lockedFor != null || _pin.length >= sabiPinLength) {
+      return;
     }
+    setState(() {
+      _error = null;
+      _pin += digit;
+    });
+    if (_pin.length == sabiPinLength) _submit();
   }
 
-  void _navigateToHome() {
+  void _onDelete() {
+    if (_pin.isEmpty) return;
+    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  Future<void> _submit() async {
+    setState(() => _checking = true);
+    final result = await _storage.attemptPin(_pin);
+    if (!mounted) return;
+    if (result.ok) {
+      _openHome();
+      return;
+    }
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _checking = false;
+      _pin = '';
+      _error = result.message;
+    });
+    if (result.lockedFor != null) _startLock(result.lockedFor!);
+  }
+
+  void _startLock(Duration lockedFor) {
+    _lockTimer?.cancel();
+    final until = DateTime.now().add(lockedFor);
+    void tick() {
+      final left = until.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        _lockTimer?.cancel();
+        setState(() {
+          _lockedFor = null;
+          _error = null;
+        });
+      } else {
+        setState(() {
+          _lockedFor = left;
+          _error = 'Too many wrong PINs. ${PinAttempt.waitText(left)}';
+        });
+      }
+    }
+
+    tick();
+    _lockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) tick();
+    });
+  }
+
+  void _openHome() {
     Navigator.of(
       context,
     ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()));
@@ -146,9 +160,8 @@ class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Show loading indicator while checking if PIN is set
-    if (_isCheckingPin) {
-      return Scaffold(
+    if (_loading) {
+      return const Scaffold(
         backgroundColor: AppColors.background,
         body: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
@@ -159,220 +172,143 @@ class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 30.w),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+        child: SabiPinEntry(
+          title: 'Welcome back',
+          subtitle: 'Enter your PIN to unlock your wallet',
+          entered: _pin.length,
+          error: _error,
+          enabled: !_checking && _lockedFor == null,
+          onDigit: _onDigit,
+          onDelete: _onDelete,
+          footer: Row(
+            mainAxisAlignment:
+                _biometricsOn
+                    ? MainAxisAlignment.spaceBetween
+                    : MainAxisAlignment.center,
             children: [
-              const Spacer(),
-
-              Icon(Icons.lock_outline, color: AppColors.primary, size: 80.sp),
-              SizedBox(height: 40.h),
-
-              Text(
-                'Enter PIN',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontFamily: 'Inter',
-                  fontSize: 28.sp,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(height: 12.h),
-
-              Text(
-                'Enter your 4-digit PIN to unlock',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontFamily: 'Inter',
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w400,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: 40.h),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  final isFilled = index < _pin.length;
-                  return Container(
-                    margin: EdgeInsets.symmetric(horizontal: 8.w),
-                    width: 16.w,
-                    height: 16.w,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isFilled ? AppColors.primary : AppColors.surface,
-                      border: Border.all(
-                        color:
-                            isFilled
-                                ? AppColors.primary
-                                : AppColors.borderColor,
-                        width: 2.w,
-                      ),
-                    ),
-                  );
-                }),
-              ),
-
-              SizedBox(height: 20.h),
-              SizedBox(
-                height: 20.h,
-                child:
-                    _errorMessage.isNotEmpty
-                        ? Text(
-                          _errorMessage,
-                          style: TextStyle(
-                            color: AppColors.accentRed,
-                            fontFamily: 'Inter',
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        )
-                        : null,
-              ),
-
-              const Spacer(),
-
-              _NumberPad(
-                onNumberPressed: _onNumberPressed,
-                onDeletePressed: _onDeletePressed,
-              ),
-
-              if (_canUseBiometrics) ...[
-                SizedBox(height: 20.h),
+              if (_biometricsOn)
                 TextButton.icon(
-                  onPressed: _authenticateWithBiometrics,
+                  onPressed: _useBiometrics,
                   icon: Icon(
-                    Icons.fingerprint,
+                    Iconsax.finger_scan,
                     color: AppColors.primary,
-                    size: 28.sp,
+                    size: 20.sp,
                   ),
                   label: Text(
-                    'Use Biometrics',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontFamily: 'Inter',
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    'Use biometrics',
+                    style: AppText.label.copyWith(color: AppColors.primary),
+                  ),
+                ),
+              TextButton(
+                onPressed: () => showForgotPinSheet(context),
+                child: Text(
+                  'Forgot PIN?',
+                  style: AppText.label.copyWith(color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Explains what to do when the app PIN is forgotten. The PIN is only stored
+/// on this phone, so the way back in is the recovery phrase.
+Future<void> showForgotPinSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder:
+        (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 16.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SabiToneIcon(icon: Iconsax.key, size: 52.w),
+                SizedBox(height: 16.h),
+                Text('Forgot your PIN?', style: AppText.h2),
+                SizedBox(height: 8.h),
+                Text(
+                  'Your PIN only lives on this phone, so Sabi can\'t reset '
+                  'it for you. Your money is safe as long as you have your '
+                  'recovery phrase.',
+                  style: AppText.body,
+                ),
+                SizedBox(height: 16.h),
+                const _Step(
+                  number: 1,
+                  text:
+                      'Find the recovery words you wrote down when you backed up.',
+                ),
+                const _Step(
+                  number: 2,
+                  text: 'Uninstall and reinstall Sabi, or clear its app data.',
+                ),
+                const _Step(
+                  number: 3,
+                  text:
+                      'Tap "I already have a wallet", enter your words, '
+                      'then create a new PIN.',
+                ),
+                SizedBox(height: 8.h),
+                const SabiNotice(
+                  icon: Iconsax.warning_2,
+                  tone: SabiTone.red,
+                  message:
+                      'Without your recovery phrase, removing the app means '
+                      'losing your money. Keep trying your PIN instead.',
+                ),
+                SizedBox(height: 16.h),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text('Got it', style: AppText.label),
                   ),
                 ),
               ],
-
-              SizedBox(height: 40.h),
-            ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+  );
 }
 
-class _NumberPad extends StatelessWidget {
-  final Function(String) onNumberPressed;
-  final VoidCallback onDeletePressed;
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.text});
 
-  const _NumberPad({
-    required this.onNumberPressed,
-    required this.onDeletePressed,
-  });
+  final int number;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 300.w,
-      child: Column(
+    return Padding(
+      padding: EdgeInsets.only(bottom: 12.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var row = 0; row < 3; row++)
-            Padding(
-              padding: EdgeInsets.only(bottom: 20.h),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (var col = 1; col <= 3; col++)
-                    _NumberButton(
-                      number: '${row * 3 + col}',
-                      onPressed: onNumberPressed,
-                    ),
-                ],
+          Container(
+            width: 24.w,
+            height: 24.w,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceElevated,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$number',
+              style: AppText.caption.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
               ),
             ),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              SizedBox(width: 70.w, height: 70.h),
-              _NumberButton(number: '0', onPressed: onNumberPressed),
-              _DeleteButton(onPressed: onDeletePressed),
-            ],
           ),
+          SizedBox(width: 12.w),
+          Expanded(child: Text(text, style: AppText.body)),
         ],
-      ),
-    );
-  }
-}
-
-class _NumberButton extends StatelessWidget {
-  final String number;
-  final Function(String) onPressed;
-
-  const _NumberButton({required this.number, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onPressed(number),
-      borderRadius: BorderRadius.circular(35.r),
-      child: Container(
-        width: 70.w,
-        height: 70.h,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.borderColor, width: 1.w),
-        ),
-        child: Center(
-          child: Text(
-            number,
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontFamily: 'Inter',
-              fontSize: 24.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DeleteButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _DeleteButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(35.r),
-      child: Container(
-        width: 70.w,
-        height: 70.h,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.borderColor, width: 1.w),
-        ),
-        child: Center(
-          child: Icon(
-            Icons.backspace_outlined,
-            color: AppColors.textSecondary,
-            size: 24.sp,
-          ),
-        ),
       ),
     );
   }

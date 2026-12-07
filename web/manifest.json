@@ -3,7 +3,7 @@
     "short_name": "sabi_wallet",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0C0C1A",
+    "background_color": "#0B0B16",
     "theme_color": "#F7931A",
     "description": "A new Flutter project.",
     "orientation": "portrait-primary",

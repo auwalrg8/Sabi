@@ -125,12 +125,6 @@ class MyWidget extends StatelessWidget {
 2. For testing, use small amounts (100-1000 sats)
 3. Get testnet sats from: https://signet.bc-2.jp/
 
-### Testing P2P Trades
-
-1. Create a test offer with minimum amount
-2. Use a second device/emulator as counterparty
-3. Complete the full trade flow
-
 ---
 
 ## 🐛 Reporting Bugs

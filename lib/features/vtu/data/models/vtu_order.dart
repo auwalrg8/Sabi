@@ -1,8 +1,12 @@
+import 'cable_tv_provider.dart';
+import 'electricity_provider.dart';
+import 'network_provider.dart';
+
 /// Types of VTU services
 enum VtuServiceType { airtime, data, electricity, cableTv }
 
 extension VtuServiceTypeExtension on VtuServiceType {
-  String get name {
+  String get label {
     switch (this) {
       case VtuServiceType.airtime:
         return 'Airtime';
@@ -20,7 +24,7 @@ extension VtuServiceTypeExtension on VtuServiceType {
 enum VtuOrderStatus { pending, processing, completed, failed, refunded }
 
 extension VtuOrderStatusExtension on VtuOrderStatus {
-  String get name {
+  String get label {
     switch (this) {
       case VtuOrderStatus.pending:
         return 'Pending';
@@ -55,7 +59,7 @@ extension VtuOrderStatusExtension on VtuOrderStatus {
 enum RefundStatus { none, requested, completed }
 
 extension RefundStatusExtension on RefundStatus {
-  String get name {
+  String get label {
     switch (this) {
       case RefundStatus.none:
         return 'None';
@@ -237,24 +241,39 @@ class VtuOrder {
     );
   }
 
-  /// Check if this order is eligible for refund
-  bool get canRequestRefund =>
-      status == VtuOrderStatus.failed && refundStatus == RefundStatus.none;
-
   /// Check if refund was requested but not yet completed
   bool get hasRefundPending => refundStatus == RefundStatus.requested;
 
-  /// Get display name for the service
+  /// Display name for the service, e.g. "MTN Airtime" or "IKEDC Electricity".
   String get serviceName {
+    String? provider;
     switch (serviceType) {
       case VtuServiceType.airtime:
-        return '${networkCode?.toUpperCase() ?? ''} Airtime';
       case VtuServiceType.data:
-        return '${networkCode?.toUpperCase() ?? ''} Data';
+        provider =
+            NetworkProvider.values
+                .where((n) => n.code == networkCode)
+                .firstOrNull
+                ?.label ??
+            networkCode?.toUpperCase();
       case VtuServiceType.electricity:
-        return '${electricityProvider ?? ''} Electricity';
+        provider =
+            ElectricityProvider.values
+                .where((p) => p.code == electricityProvider)
+                .firstOrNull
+                ?.shortName ??
+            electricityProvider;
       case VtuServiceType.cableTv:
-        return '${cableTvProvider?.toUpperCase() ?? ''} Cable TV';
+        provider =
+            CableTvProvider.values
+                .where((p) => p.code == cableTvProvider)
+                .firstOrNull
+                ?.label ??
+            cableTvProvider?.toUpperCase();
     }
+    return [
+      if (provider != null && provider.isNotEmpty) provider,
+      serviceType.label,
+    ].join(' ');
   }
 }

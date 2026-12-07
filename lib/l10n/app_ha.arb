@@ -349,5 +349,37 @@
   "stableBalanceFailedNoRetry": "Ba a iya canza zuwa USD ba. Kuɗinka zai ci gaba da zama a sats a yanzu.",
   "@stableBalanceFailedNoRetry": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "navHome": "Gida",
+  "@navHome": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "navTrade": "Kasuwanci",
+  "@navTrade": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "navActivity": "Ayyuka",
+  "@navActivity": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "utilities": "Biyan Bukatu",
+  "@utilities": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "scan": "Duba",
+  "@scan": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "goodMorning": "Barka da safiya",
+  "@goodMorning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "goodAfternoon": "Barka da rana",
+  "@goodAfternoon": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "goodEvening": "Barka da yamma",
+  "@goodEvening": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

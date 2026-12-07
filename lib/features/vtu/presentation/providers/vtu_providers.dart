@@ -72,13 +72,6 @@ class VtuOrdersNotifier extends StateNotifier<AsyncValue<List<VtuOrder>>> {
     await loadOrders();
   }
 
-  /// Request a refund for a failed order
-  Future<VtuOrder?> requestRefund(String orderId) async {
-    final order = await VtuService.requestRefund(orderId);
-    await loadOrders();
-    return order;
-  }
-
   /// Mark a refund as completed
   Future<VtuOrder?> markRefundCompleted(String orderId) async {
     final order = await VtuService.markRefundCompleted(orderId);
@@ -128,13 +121,6 @@ final nairaToSatsProvider = FutureProvider.family<int, double>((
   naira,
 ) async {
   return await VtuService.nairaToSats(naira);
-});
-
-/// Provider to get data plans for selected network
-final dataPlansProvider = Provider<List<DataPlan>>((ref) {
-  final network = ref.watch(selectedNetworkProvider);
-  if (network == null) return [];
-  return DataPlan.getPlansForNetwork(network);
 });
 
 /// Provider for pending orders count

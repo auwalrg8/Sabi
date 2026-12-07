@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
-import 'package:local_auth/local_auth.dart';
-import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_screen.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
-import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_screen.dart';
 import 'package:sabi_wallet/features/settings/presentation/screens/notification_settings_screen.dart';
-import 'package:sabi_wallet/l10n/language_provider.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
+import 'package:sabi_wallet/l10n/language_provider.dart';
+import 'package:sabi_wallet/services/breez_spark_service.dart';
 
+/// Security (PIN, biometrics) and app preferences.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -20,6 +28,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _hasPinCode = false;
+  bool _busy = false;
+
+  SecureStorageService get _storage => ref.read(secureStorageServiceProvider);
 
   @override
   void initState() {
@@ -28,678 +39,310 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _checkPinCode() async {
-    final storage = ref.read(secureStorageServiceProvider);
-    final pin = await storage.getPinCode();
-    setState(() {
-      _hasPinCode = pin != null;
-    });
+    final hasPin = await _storage.hasPinCode();
+    if (mounted) setState(() => _hasPinCode = hasPin);
+  }
+
+  void _toast(String message, {bool success = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: success ? AppColors.accentGreen : null,
+        content: Text(
+          message,
+          style: success ? const TextStyle(color: AppColors.onPrimary) : null,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPinScreen() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangePinScreen(isCreate: !_hasPinCode),
+      ),
+    );
+    _checkPinCode();
+  }
+
+  Future<void> _disablePin() async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      builder:
+          (ctx) => _ConfirmSheet(
+            icon: Iconsax.unlock,
+            title: 'Turn off your PIN?',
+            body:
+                'Anyone holding your unlocked phone could open Sabi and send '
+                'money without a PIN. Biometric login will also be turned '
+                'off.',
+            confirmLabel: 'Turn off PIN',
+          ),
+    );
+    if (confirmed != true || !mounted) return;
+    // The PIN guards bigger payments, so only its owner may turn it off.
+    final ok = await sabiConfirmPin(
+      context,
+      _storage,
+      message: 'Enter your PIN to turn it off.',
+    );
+    if (!ok) return;
+    await _storage.deletePinCode();
+    await ref.read(settingsNotifierProvider.notifier).toggleBiometric(false);
+    if (!mounted) return;
+    setState(() => _hasPinCode = false);
+    _toast('PIN turned off', success: true);
+  }
+
+  Future<void> _setBiometrics(bool value) async {
+    final notifier = ref.read(settingsNotifierProvider.notifier);
+    if (!value) {
+      await notifier.toggleBiometric(false);
+      return;
+    }
+    // Biometrics unlock the PIN lock screen, so a PIN must exist first.
+    if (!_hasPinCode) {
+      _toast('Create a PIN first, then turn on biometric login');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final localAuth = LocalAuthentication();
+      final available =
+          await localAuth.canCheckBiometrics &&
+          await localAuth.isDeviceSupported();
+      if (!available) {
+        _toast('This phone has no fingerprint or face unlock set up');
+        return;
+      }
+      final ok = await localAuth.authenticate(
+        localizedReason: 'Confirm to turn on biometric login',
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+        ),
+      );
+      if (ok) await notifier.toggleBiometric(true);
+    } on PlatformException catch (e) {
+      debugPrint('Biometric enable failed: $e');
+      if (mounted) _toast('Couldn\'t turn on biometric login. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setStableBalance(bool value) async {
+    if (value) {
+      final confirmed = await showModalBottomSheet<bool>(
+        context: context,
+        builder:
+            (ctx) => const _ConfirmSheet(
+              icon: Iconsax.dollar_circle,
+              title: 'Turn on Stable Balance?',
+              body:
+                  'Bitcoin you receive will be converted to USDB, a dollar '
+                  'stablecoin, so its value doesn\'t move with the Bitcoin '
+                  'price. Your balance will show in USDB.',
+              confirmLabel: 'Turn on',
+              danger: false,
+            ),
+      );
+      if (confirmed != true) return;
+    }
+    final notifier = ref.read(settingsNotifierProvider.notifier);
+    await notifier.toggleStableBalance(value);
+
+    // Apply to the SDK now (it is re-applied on every start too). On
+    // failure, revert the switch so it never shows a state the wallet is
+    // not in.
+    try {
+      await BreezSparkService.setStableBalanceActive(value);
+    } catch (e) {
+      debugPrint('Failed to notify Breez SDK about stable balance: $e');
+      await notifier.toggleStableBalance(!value);
+      await BreezSparkService.setStableBalanceActive(!value).catchError((_) {});
+      if (mounted) {
+        _toast(
+          'Couldn\'t update Stable Balance. Check your connection and try '
+          'again.',
+        );
+      }
+    }
+  }
+
+  Future<void> _pickLanguage(String current) async {
+    final picked = await showSabiChoiceSheet<String>(
+      context: context,
+      title: 'Language',
+      selected: current,
+      options: const [
+        ('English', 'English', null),
+        ('Hausa', 'Hausa', null),
+        ('Yoruba', 'Yorùbá', null),
+      ],
+    );
+    if (picked == null || picked == current) return;
+    await ref.read(settingsNotifierProvider.notifier).setLanguage(picked);
+    ref.read(languageProvider.notifier).setLanguage(picked);
   }
 
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsNotifierProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Column(
           children: [
-            // Header
-            Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 20.h),
-              child: Row(
+            SabiTopBar(title: l10n.settings),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 32.h),
                 children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.arrow_back,
-                      color: AppColors.textPrimary,
-                      size: 24.sp,
-                    ),
-                    onPressed: () => Navigator.pop(context),
+                  SabiSettingsGroup(
+                    title: 'Security',
+                    children: [
+                      SabiSettingsRow(
+                        icon: Iconsax.lock_1,
+                        title: _hasPinCode ? 'Change PIN' : 'Create PIN',
+                        subtitle:
+                            _hasPinCode
+                                ? null
+                                : 'Protect your wallet and bigger payments',
+                        onTap: _openPinScreen,
+                      ),
+                      SabiSettingsRow.toggle(
+                        icon: Iconsax.finger_scan,
+                        tone: SabiTone.green,
+                        title: 'Biometric login',
+                        subtitle:
+                            _hasPinCode
+                                ? 'Unlock with fingerprint or face'
+                                : 'Create a PIN first',
+                        value: settings.biometricEnabled && _hasPinCode,
+                        onChanged:
+                            _busy || !_hasPinCode ? null : _setBiometrics,
+                      ),
+                      if (_hasPinCode)
+                        SabiSettingsRow(
+                          icon: Iconsax.unlock,
+                          title: 'Turn off PIN',
+                          danger: true,
+                          onTap: _disablePin,
+                        ),
+                    ],
                   ),
-                  SizedBox(width: 8.w),
-                  Text(
-                    AppLocalizations.of(context)!.settings,
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontFamily: 'Inter',
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.w700,
-                      height: 1.4,
-                    ),
+                  SizedBox(height: 24.h),
+                  SabiSettingsGroup(
+                    title: l10n.preferences,
+                    children: [
+                      SabiSettingsRow(
+                        icon: Iconsax.language_square,
+                        tone: SabiTone.purple,
+                        title: 'Language',
+                        value: settings.language,
+                        onTap: () => _pickLanguage(settings.language),
+                      ),
+                      SabiSettingsRow(
+                        icon: Iconsax.notification,
+                        tone: SabiTone.yellow,
+                        title: 'Notifications',
+                        subtitle: 'Choose what Sabi alerts you about',
+                        onTap:
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder:
+                                    (_) => const NotificationSettingsScreen(),
+                              ),
+                            ),
+                      ),
+                      SabiSettingsRow.toggle(
+                        icon: Iconsax.dollar_circle,
+                        tone: SabiTone.green,
+                        title: 'Stable Balance (USDB)',
+                        subtitle: 'Keep received money in dollars',
+                        value: settings.stableBalanceEnabled,
+                        onChanged: _setStableBalance,
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-
-            // Nostr Profile Section (removed for new Nostr integration in Profile screen)
-
-            // Content
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(30.w, 10.h, 30.w, 30.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SectionHeader(
-                      title: AppLocalizations.of(context)!.account,
-                    ),
-                    SizedBox(height: 12.h),
-
-                    if (_hasPinCode)
-                      Column(
-                        children: [
-                          _SettingTile(
-                            icon: Icons.remove_circle_outline,
-                            iconColor: AppColors.accentRed,
-                            title: 'Disable PIN',
-                            onTap: () async {
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder:
-                                    (ctx) => AlertDialog(
-                                      title: const Text('Disable PIN'),
-                                      content: const Text(
-                                        'Are you sure you want to remove your PIN? You will need to create a new PIN from Settings to re-enable it.',
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed:
-                                              () => Navigator.pop(ctx, false),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        TextButton(
-                                          onPressed:
-                                              () => Navigator.pop(ctx, true),
-                                          child: const Text('Disable'),
-                                        ),
-                                      ],
-                                    ),
-                              );
-
-                              if (confirmed == true) {
-                                final storage = ref.read(
-                                  secureStorageServiceProvider,
-                                );
-                                await storage.deletePinCode();
-                                // Also disable biometric when removing PIN
-                                await ref
-                                    .read(settingsNotifierProvider.notifier)
-                                    .toggleBiometric(false);
-                                setState(() => _hasPinCode = false);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: AppColors.accentGreen,
-                                    content: Text(
-                                      'PIN removed',
-                                      style: TextStyle(
-                                        color: AppColors.surface,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                          SizedBox(height: 10.h),
-                        ],
-                      ),
-
-                    _SettingTile(
-                      icon: Icons.lock_outline,
-                      iconColor: AppColors.primary,
-                      trailingIcon: Icons.chevron_right,
-                      title: _hasPinCode ? 'Change PIN' : 'Create PIN',
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder:
-                                (_) => ChangePinScreen(isCreate: !_hasPinCode),
-                          ),
-                        );
-                        _checkPinCode();
-                      },
-                    ),
-
-                    SizedBox(height: 12.h),
-
-                    _SettingToggleTile(
-                      icon: Icons.fingerprint,
-                      iconColor: AppColors.accentGreen,
-                      title: 'Biometric Login',
-                      value: settings.biometricEnabled,
-                      onChanged: (value) async {
-                        final storage = ref.read(secureStorageServiceProvider);
-                        final hasPin = await storage.hasPinCode();
-                        if (value) {
-                          // Enabling biometric: require device auth to confirm
-                          try {
-                            final localAuth = LocalAuthentication();
-                            final canCheck = await localAuth.canCheckBiometrics;
-                            final supported =
-                                await localAuth.isDeviceSupported();
-                            if (!canCheck || !supported) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Biometrics not available on this device',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            final authenticated = await localAuth.authenticate(
-                              localizedReason:
-                                  'Confirm to enable biometric login',
-                              options: const AuthenticationOptions(
-                                biometricOnly: true,
-                                stickyAuth: true,
-                              ),
-                            );
-                            if (!authenticated) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Biometric verification failed',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            // If no PIN is set, inform user that biometric requires PIN to be present
-                            if (!hasPin) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Please set a PIN before enabling biometric login',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            await ref
-                                .read(settingsNotifierProvider.notifier)
-                                .toggleBiometric(true);
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Failed to enable biometrics: $e',
-                                ),
-                              ),
-                            );
-                          }
-                        } else {
-                          // Disabling biometric: no auth required
-                          await ref
-                              .read(settingsNotifierProvider.notifier)
-                              .toggleBiometric(false);
-                        }
-                      },
-                    ),
-
-                    SizedBox(height: 12.h),
-
-                    _SettingValueTile(
-                      icon: Icons.currency_exchange,
-                      iconColor: AppColors.accentYellow,
-                      title: 'Currency Preference',
-                      value: settings.currency,
-                      onTap: () => _showCurrencyPicker(context, ref),
-                    ),
-
-                    SizedBox(height: 32.h),
-
-                    _SectionHeader(
-                      title: AppLocalizations.of(context)!.preferences,
-                    ),
-                    SizedBox(height: 12.h),
-
-                    _SettingValueTile(
-                      icon: Icons.language_outlined,
-                      iconColor: AppColors.primary,
-                      title: 'Language',
-                      value: settings.language,
-                      onTap: () => _showLanguagePicker(context, ref),
-                    ),
-
-                    SizedBox(height: 12.h),
-
-                    _SettingToggleTile(
-                      icon: Icons.notifications_outlined,
-                      iconColor: AppColors.accentYellow,
-                      title: 'Notifications',
-                      value: settings.notificationsEnabled,
-                      onChanged:
-                          (value) => ref
-                              .read(settingsNotifierProvider.notifier)
-                              .toggleNotifications(value),
-                    ),
-
-                    SizedBox(height: 12.h),
-
-                    // Stable Balance (USDB) opt-in toggle
-                    _SettingToggleTile(
-                      icon: Icons.stacked_line_chart,
-                      iconColor: AppColors.primary,
-                      title: 'Stable Balance (USDB) Opt in',
-                      value: settings.stableBalanceEnabled,
-                      onChanged: (value) async {
-                        if (value) {
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Enable Stable Balance'),
-                              content: const Text(
-                                'Enabling Stable Balance will allow automatic conversion of received sats to USDB and display balances in USDB. Do you want to enable it?'
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Cancel'),
-                                ),
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Enable'),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed != true) return;
-                        }
-
-                        // Persist setting
-                        await ref
-                            .read(settingsNotifierProvider.notifier)
-                            .toggleStableBalance(value);
-
-                        // Apply to the SDK now (it is re-applied on every
-                        // start too). On failure, revert the switch so it
-                        // never shows a state the wallet is not in.
-                        try {
-                          await BreezSparkService.setStableBalanceActive(value);
-                        } catch (e) {
-                          debugPrint('Failed to notify Breez SDK about stable balance: $e');
-                          await ref
-                              .read(settingsNotifierProvider.notifier)
-                              .toggleStableBalance(!value);
-                          await BreezSparkService.setStableBalanceActive(!value)
-                              .catchError((_) {});
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Couldn\'t update Stable Balance. Check your connection and try again.',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-
-                    SizedBox(height: 12.h),
-
-                    _SettingTile(
-                      icon: Icons.notifications_active_outlined,
-                      iconColor: AppColors.primary,
-                      trailingIcon: Icons.chevron_right,
-                      title: 'Push Notification Settings',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const NotificationSettingsScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
-
-  // Bottom sheets remain structurally same—just scaled
-
-  void _showCurrencyPicker(BuildContext context, WidgetRef ref) {
-    // Only NGN and USD supported
-    final currencies = [
-      {'code': 'NGN', 'name': 'Nigerian Naira', 'symbol': '₦'},
-      {'code': 'USD', 'name': 'US Dollar', 'symbol': '\$'},
-    ];
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder:
-          (_) => Padding(
-            padding: EdgeInsets.symmetric(vertical: 20.h),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 20.w,
-                    vertical: 10.h,
-                  ),
-                  child: Text(
-                    'Select Display Currency',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontFamily: 'Inter',
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Text(
-                    'Choose the fiat currency for displaying Bitcoin values',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13.sp,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                SizedBox(height: 8.h),
-                Divider(height: 1, color: AppColors.borderColor),
-                ...currencies.map(
-                  (currency) => ListTile(
-                    leading: Container(
-                      width: 40.w,
-                      height: 40.w,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8.r),
-                      ),
-                      child: Center(
-                        child: Text(
-                          currency['symbol']!,
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 18.sp,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      currency['code']!,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      currency['name']!,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13.sp,
-                      ),
-                    ),
-                    trailing:
-                        ref.watch(settingsNotifierProvider).currency ==
-                                currency['code']
-                            ? Icon(
-                              Icons.check_circle,
-                              color: AppColors.primary,
-                              size: 24.sp,
-                            )
-                            : Icon(
-                              Icons.circle_outlined,
-                              color: AppColors.textSecondary,
-                              size: 24.sp,
-                            ),
-                    onTap: () {
-                      ref
-                          .read(settingsNotifierProvider.notifier)
-                          .setCurrency(currency['code']!);
-                      Navigator.pop(context);
-                    },
-                  ),
-                ),
-                SizedBox(height: 12.h),
-              ],
-            ),
-          ),
-    );
-  }
-
-  void _showLanguagePicker(BuildContext context, WidgetRef ref) {
-    final languages = ['English', 'Hausa', 'Yoruba'];
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder:
-          (_) => Padding(
-            padding: EdgeInsets.symmetric(vertical: 20.h),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 20.w,
-                    vertical: 10.h,
-                  ),
-                  child: Text(
-                    'Select Language',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Divider(height: 1, color: AppColors.borderColor),
-                ...languages.map(
-                  (language) => ListTile(
-                    title: Text(
-                      language,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16.sp,
-                      ),
-                    ),
-                    trailing:
-                        ref.watch(settingsNotifierProvider).language == language
-                            ? Icon(
-                              Icons.check,
-                              color: AppColors.primary,
-                              size: 22.sp,
-                            )
-                            : null,
-                    onTap: () {
-                      ref
-                          .read(settingsNotifierProvider.notifier)
-                          .setLanguage(language);
-                      ref.read(languageProvider.notifier).setLanguage(language);
-                      Navigator.pop(context);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-    );
-  }
 }
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: TextStyle(
-        color: AppColors.textSecondary,
-        fontFamily: 'Inter',
-        fontSize: 12.sp,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.5,
-      ),
-    );
-  }
-}
-
-class _SettingTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final VoidCallback onTap;
-  final IconData? trailingIcon;
-
-  const _SettingTile({
+/// Bottom sheet asking the user to confirm a setting change.
+class _ConfirmSheet extends StatelessWidget {
+  const _ConfirmSheet({
     required this.icon,
-    required this.iconColor,
     required this.title,
-    required this.onTap,
-    this.trailingIcon,
+    required this.body,
+    required this.confirmLabel,
+    this.danger = true,
   });
 
+  final IconData icon;
+  final String title;
+  final String body;
+  final String confirmLabel;
+  final bool danger;
+
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20.r),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        child: Row(
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 16.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: iconColor, size: 24.sp),
-            SizedBox(width: 16.w),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w400,
+            SabiToneIcon(
+              icon: icon,
+              tone: danger ? SabiTone.red : SabiTone.orange,
+              size: 52.w,
+            ),
+            SizedBox(height: 16.h),
+            Text(title, style: AppText.h2),
+            SizedBox(height: 8.h),
+            Text(body, style: AppText.body),
+            SizedBox(height: 24.h),
+            SizedBox(
+              width: double.infinity,
+              height: 52.h,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor:
+                      danger ? AppColors.accentRed : AppColors.primary,
+                  foregroundColor: danger ? Colors.white : AppColors.onPrimary,
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(
+                  confirmLabel,
+                  style: AppText.title.copyWith(
+                    color: danger ? Colors.white : AppColors.onPrimary,
+                  ),
                 ),
               ),
             ),
-            Icon(trailingIcon, color: AppColors.textSecondary, size: 24.sp),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingValueTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String value;
-  final VoidCallback onTap;
-
-  const _SettingValueTile({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.value,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20.r),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: iconColor, size: 24.sp),
-            SizedBox(width: 16.w),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(color: AppColors.textPrimary, fontSize: 16.sp),
+            SizedBox(height: 4.h),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('Cancel', style: AppText.label),
               ),
             ),
-            Text(
-              value,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 14.sp),
-            ),
-            SizedBox(width: 8.w),
-            Icon(
-              Icons.chevron_right,
-              color: AppColors.textSecondary,
-              size: 24.sp,
-            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SettingToggleTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _SettingToggleTile({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20.r),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: iconColor, size: 24.sp),
-          SizedBox(width: 16.w),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(color: AppColors.textPrimary, fontSize: 16.sp),
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            thumbColor: WidgetStateProperty.all(AppColors.primary),
-            trackColor: WidgetStateProperty.all(
-              AppColors.primary.withValues(alpha: 0.3),
-            ),
-          ),
-        ],
       ),
     );
   }

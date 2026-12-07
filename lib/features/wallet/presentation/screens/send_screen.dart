@@ -1,10 +1,14 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart' hide FiatCurrency;
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/core/widgets/widgets.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/recipient.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
@@ -31,14 +35,19 @@ enum _SendStep { recipient, amount, confirm }
 
 enum _CurrencyMode { sats, fiat }
 
-class _SendScreenState extends ConsumerState<SendScreen>
-    with SingleTickerProviderStateMixin {
+/// Payments above this fiat amount ask for the app PIN.
+const double _pinThresholdFiat = 10000;
+
+class _SendScreenState extends ConsumerState<SendScreen> {
   final TextEditingController _recipientController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
-  final TextEditingController _pinController = TextEditingController();
 
   _SendStep _step = _SendStep.recipient;
   _CurrencyMode _mode = _CurrencyMode.sats;
+
+  /// Set once the user types, picks a preset or switches unit, so a late
+  /// exchange rate never flips the unit under them.
+  bool _userChoseUnit = false;
 
   Recipient? _recipient;
   bool _isSending = false;
@@ -46,7 +55,6 @@ class _SendScreenState extends ConsumerState<SendScreen>
   FiatCurrency _selectedCurrency = FiatCurrency.ngn;
 
   String _amountText = '0';
-  int _quickIndex = 0;
 
   List<ContactInfo> _recent = [];
   List<ContactInfo> _contacts = [];
@@ -78,7 +86,17 @@ class _SendScreenState extends ConsumerState<SendScreen>
     try {
       _selectedCurrency = ref.read(selectedFiatCurrencyProvider);
       final btcToFiat = await RateService.getBtcToFiatRate(_selectedCurrency);
-      _fiatPerSat = btcToFiat / 100000000;
+      if (!mounted) return;
+      setState(() {
+        _fiatPerSat = btcToFiat / 100000000;
+        // Naira first: enter amounts in fiat unless the user already started
+        // in sats or the amount came from an invoice.
+        if (!_userChoseUnit &&
+            _amountText == '0' &&
+            _step != _SendStep.confirm) {
+          _mode = _CurrencyMode.fiat;
+        }
+      });
     } catch (e) {
       debugPrint('Failed to fetch rate: $e');
       _fiatPerSat = null;
@@ -108,15 +126,14 @@ class _SendScreenState extends ConsumerState<SendScreen>
   void dispose() {
     _recipientController.dispose();
     _memoController.dispose();
-    _pinController.dispose();
     super.dispose();
   }
 
   void _showSnack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: AppColors.surface),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
   void _selectRecipientFromInput(String raw) {
@@ -128,10 +145,10 @@ class _SendScreenState extends ConsumerState<SendScreen>
 
     RecipientType type;
     bool isBtcAddress = false;
-    
+
     // Check for Bitcoin address first
     if (BreezSparkService.looksLikeBitcoinAddress(input)) {
-      type = RecipientType.lightning; // We'll use lightning type but track isBtcAddress
+      type = RecipientType.lightning; // tracked separately via isBtcAddress
       isBtcAddress = true;
     } else if (input.startsWith('npub')) {
       type = RecipientType.npub;
@@ -154,9 +171,14 @@ class _SendScreenState extends ConsumerState<SendScreen>
       _isBitcoinAddress = isBtcAddress;
       _bitcoinPrepareResponse = null; // Reset when recipient changes
       _bitcoinFeeError = null;
-      _recipient = Recipient(name: isBtcAddress ? 'Bitcoin Address' : input, identifier: input, type: type);
+      _recipient = Recipient(
+        name: isBtcAddress ? 'Bitcoin address' : input,
+        identifier: input,
+        type: type,
+      );
       if (parsedInvoiceSats != null) {
         _mode = _CurrencyMode.sats;
+        _userChoseUnit = true;
         _amountText = parsedInvoiceSats.toString();
         _step = _SendStep.confirm;
       } else {
@@ -242,19 +264,27 @@ class _SendScreenState extends ConsumerState<SendScreen>
     return amt * _fiatPerSat!;
   }
 
-  void _setQuickAmount(int value) {
+  int get _fiatDecimals => _selectedCurrency == FiatCurrency.usd ? 2 : 0;
+
+  String _fiatLabel(double value) =>
+      '${_selectedCurrency.symbol}${sabiGroup(value, decimals: _fiatDecimals)}';
+
+  List<int> get _quickAmounts {
+    if (_mode == _CurrencyMode.sats) return const [1000, 5000, 10000, 50000];
+    if (_selectedCurrency == FiatCurrency.usd) return const [5, 10, 20, 50];
+    return const [1000, 2000, 5000, 10000];
+  }
+
+  void _setQuickAmount(int? value) {
     setState(() {
-      _quickIndex = value;
-      final amounts =
-          _mode == _CurrencyMode.sats
-              ? [1000, 5000, 10000, 50000]
-              : [1000, 5000, 10000, 50000];
-      _amountText = amounts[value].toString();
+      _userChoseUnit = true;
+      _amountText = value?.toString() ?? '0';
     });
   }
 
   void _appendDigit(String digit) {
     setState(() {
+      _userChoseUnit = true;
       if (digit == '.' && _amountText.contains('.')) return;
       if (_amountText == '0' && digit != '.') {
         _amountText = digit;
@@ -283,18 +313,17 @@ class _SendScreenState extends ConsumerState<SendScreen>
   }
 
   void _toggleMode() {
+    if (_fiatPerSat == null) {
+      _showSnack('Exchange rate unavailable. Enter the amount in sats.');
+      return;
+    }
     setState(() {
+      _userChoseUnit = true;
       if (_mode == _CurrencyMode.sats) {
-        final sats = _parsedAmount();
-        if (_fiatPerSat != null) {
-          _amountText = (sats * _fiatPerSat!).toStringAsFixed(0);
-        }
+        _amountText = (_parsedAmount() * _fiatPerSat!).toStringAsFixed(0);
         _mode = _CurrencyMode.fiat;
       } else {
-        final fiat = _parsedAmount();
-        if (_fiatPerSat != null) {
-          _amountText = (fiat / _fiatPerSat!).toStringAsFixed(0);
-        }
+        _amountText = (_parsedAmount() / _fiatPerSat!).toStringAsFixed(0);
         _mode = _CurrencyMode.sats;
       }
     });
@@ -316,6 +345,18 @@ class _SendScreenState extends ConsumerState<SendScreen>
     }
   }
 
+  Future<void> _pasteRecipient() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (text.isEmpty) {
+      _showSnack('Clipboard is empty');
+      return;
+    }
+    _recipientController.text = text;
+    _selectRecipientFromInput(text);
+  }
+
   void _nextFromAmount() {
     if (_recipient == null) {
       _showSnack('Select a recipient first');
@@ -326,23 +367,23 @@ class _SendScreenState extends ConsumerState<SendScreen>
       _showSnack('Enter an amount');
       return;
     }
-    
+
     // If Bitcoin address, prepare the payment to get fee quotes
     if (_isBitcoinAddress) {
       _prepareBitcoinPayment(sats);
     }
-    
+
     setState(() => _step = _SendStep.confirm);
   }
 
   Future<void> _prepareBitcoinPayment(int sats) async {
     if (_recipient == null) return;
-    
+
     setState(() {
       _loadingBitcoinFees = true;
       _bitcoinFeeError = null;
     });
-    
+
     try {
       final response = await BreezSparkService.prepareBitcoinPayment(
         bitcoinAddress: _recipient!.identifier,
@@ -365,76 +406,21 @@ class _SendScreenState extends ConsumerState<SendScreen>
   }
 
   Future<void> _confirmAndSend() async {
-    final fiat = _amountFiat();
-    if (fiat > 10000) {
-      await _showPinSheet();
-    } else {
-      await _executeSend();
+    if (_amountFiat() > _pinThresholdFiat) {
+      final verified = await _verifyPin();
+      if (!verified) return;
     }
+    await _executeSend();
   }
 
-  Future<void> _showPinSheet() async {
-    _pinController.clear();
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder: (_) {
-        return Padding(
-          padding: EdgeInsets.all(20.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Enter 4-digit street PIN',
-                style: TextStyle(color: Colors.white, fontSize: 16.sp),
-              ),
-              SizedBox(height: 12.h),
-              TextField(
-                controller: _pinController,
-                keyboardType: TextInputType.number,
-                maxLength: 4,
-                obscureText: true,
-                decoration: InputDecoration(
-                  hintText: 'PIN',
-                  counterText: '',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12.r)),
-                  ),
-                ),
-                style: const TextStyle(color: Colors.white),
-              ),
-              SizedBox(height: 12.r),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    if (_pinController.text.trim().length != 4) {
-                      _showSnack('PIN must be 4 digits');
-                      return;
-                    }
-                    Navigator.pop(context);
-                    await _executeSend();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                  ),
-                  child: const Text('Continue'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  /// Asks for the app PIN. Returns true when it matches, or when no app PIN
+  /// is set (there is nothing to check against).
+  Future<bool> _verifyPin() => sabiConfirmPin(
+    context,
+    ref.read(secureStorageServiceProvider),
+    message:
+        'Payments above ${_fiatLabel(_pinThresholdFiat)} need your app PIN.',
+  );
 
   Future<void> _executeSend() async {
     if (_recipient == null) {
@@ -450,7 +436,7 @@ class _SendScreenState extends ConsumerState<SendScreen>
     setState(() => _isSending = true);
     try {
       Map<String, dynamic> result;
-      
+
       // Use Bitcoin-specific payment flow if it's a Bitcoin address
       if (_isBitcoinAddress && _bitcoinPrepareResponse != null) {
         result = await BreezSparkService.sendBitcoinPayment(
@@ -471,13 +457,15 @@ class _SendScreenState extends ConsumerState<SendScreen>
           recipientName: _recipient?.name,
         );
       }
-      
+
       if (!mounted) return;
       final feeSats = BreezSparkService.extractSendFeeSats(result);
       final amountSats = BreezSparkService.extractSendAmountSats(result);
       final feeFiat = _fiatPerSat != null ? feeSats * _fiatPerSat! : 0.0;
       final amountFiat = _fiatPerSat != null ? _amountFiat() : 0.0;
-      final transactionId = (result['txid'] as String?) ?? (result['payment'] as dynamic)?.id as String?;
+      final transactionId =
+          (result['txid'] as String?) ??
+          (result['payment'] as dynamic)?.id as String?;
       final transaction = SendTransaction(
         recipient: _recipient!,
         amount: amountFiat,
@@ -487,6 +475,8 @@ class _SendScreenState extends ConsumerState<SendScreen>
         amountSats: amountSats,
         feeSats: feeSats,
         bolt11: _recipient?.identifier,
+        fiatSymbol: _selectedCurrency.symbol,
+        isOnchain: _isBitcoinAddress,
       );
 
       // Send push notification for successful outgoing payment
@@ -512,6 +502,12 @@ class _SendScreenState extends ConsumerState<SendScreen>
           builder: (_) => PaymentSuccessScreen(transaction: transaction),
         ),
       );
+    } on PaymentPendingException {
+      // Outcome unknown: it may still complete. Do not offer a retry, which
+      // could pay twice; send the user to their history instead.
+      if (!mounted) return;
+      await _showPendingSheet();
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e, st) {
       // Map to a user-friendly message and log details
       final friendly = BreezSparkService.getUserFriendlyErrorMessage(e);
@@ -526,6 +522,43 @@ class _SendScreenState extends ConsumerState<SendScreen>
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
+  }
+
+  Future<void> _showPendingSheet() {
+    return showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 20.h),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SabiToneIcon(
+                    icon: Iconsax.clock,
+                    tone: SabiTone.yellow,
+                    size: 56.w,
+                  ),
+                  SizedBox(height: 16.h),
+                  Text('Payment processing', style: AppText.h2),
+                  SizedBox(height: 8.h),
+                  Text(
+                    BreezSparkService.paymentMayStillBeProcessingMessage,
+                    textAlign: TextAlign.center,
+                    style: AppText.body,
+                  ),
+                  SizedBox(height: 24.h),
+                  SabiButton(
+                    label: 'Done',
+                    onPressed: () => Navigator.pop(sheetContext),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
   }
 
   Future<String> _resolvePaymentIdentifier(
@@ -553,104 +586,64 @@ class _SendScreenState extends ConsumerState<SendScreen>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                transitionBuilder: (child, animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0.05, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: _buildStep(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  void _goBack() {
+    if (_isSending) return;
+    HapticFeedback.lightImpact();
+    switch (_step) {
+      case _SendStep.recipient:
+        Navigator.pop(context);
+      case _SendStep.amount:
+        setState(() => _step = _SendStep.recipient);
+      case _SendStep.confirm:
+        setState(() => _step = _SendStep.amount);
+    }
   }
 
-  Widget _buildHeader() {
-    return Container(
-      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 20.h),
-      child: Column(
-        children: [
-          // Top row with back button and title
-          Row(
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _step == _SendStep.recipient && !_isSending,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
             children: [
-              GestureDetector(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  if (_step == _SendStep.recipient) {
-                    Navigator.pop(context);
-                  } else if (_step == _SendStep.amount) {
-                    setState(() => _step = _SendStep.recipient);
-                  } else {
-                    setState(() => _step = _SendStep.amount);
-                  }
-                },
-                child: Container(
-                  width: 40.w,
-                  height: 40.h,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back,
-                    color: Colors.white,
-                    size: 20.sp,
-                  ),
+              SabiTopBar(
+                title: AppLocalizations.of(context)!.send,
+                onBack: _goBack,
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20.w, 6.h, 20.w, 18.h),
+                child: StepIndicator(
+                  currentStep: _currentStepIndex,
+                  totalSteps: 3,
+                  stepLabels: const ['To', 'Amount', 'Confirm'],
                 ),
               ),
-              SizedBox(width: 16.w),
               Expanded(
-                child: Text(
-                  AppLocalizations.of(context)!.send,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0.04, 0),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: _buildStep(),
                 ),
               ),
-              if (_isSending)
-                SizedBox(
-                  height: 24.h,
-                  width: 24.w,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.w,
-                    color: AppColors.primary,
-                  ),
-                ),
             ],
           ),
-          SizedBox(height: 20.h),
-          // Step indicator
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: StepIndicator(
-              currentStep: _currentStepIndex,
-              totalSteps: 3,
-              stepLabels: const ['To', 'Amount', 'Confirm'],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -666,601 +659,204 @@ class _SendScreenState extends ConsumerState<SendScreen>
     }
   }
 
+  Widget _bottomAction(Widget button) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
+      child: button,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Step 1: recipient
+  // ---------------------------------------------------------------------
+
   Widget _buildRecipientStep() {
     return Column(
       key: const ValueKey('recipient'),
       children: [
         Expanded(
-          child: SingleChildScrollView(
+          child: ListView(
             padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Main input field with scan button
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16.r),
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.3),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: TextField(
-                    controller: _recipientController,
-                    decoration: InputDecoration(
-                      hintText: 'Phone, @handle, npub, or LN address',
-                      hintStyle: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14.sp,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16.w,
-                        vertical: 16.h,
-                      ),
-                      suffixIcon: GestureDetector(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          _openQRScanner();
-                        },
-                        child: Container(
-                          margin: EdgeInsets.all(8.r),
-                          padding: EdgeInsets.all(10.r),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10.r),
-                          ),
-                          child: Icon(
-                            Icons.qr_code_scanner_rounded,
-                            color: AppColors.primary,
-                            size: 22.sp,
-                          ),
-                        ),
-                      ),
-                    ),
-                    style: TextStyle(color: Colors.white, fontSize: 15.sp),
-                    onSubmitted: _selectRecipientFromInput,
-                  ),
-                ),
-                SizedBox(height: 16.h),
-                // Action buttons row
-                Row(
+            children: [
+              Text('Who are you paying?', style: AppText.h1),
+              SizedBox(height: 6.h),
+              Text(
+                'Paste or scan a Lightning address, invoice or Bitcoin address.',
+                style: AppText.body,
+              ),
+              SizedBox(height: 18.h),
+              SabiTextField(
+                controller: _recipientController,
+                hint: 'Address or invoice',
+                onSubmitted: _selectRecipientFromInput,
+                suffix: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: _actionButton(
-                        'Contacts',
-                        Icons.people_outline_rounded,
-                        _importContacts,
-                      ),
+                    SabiFieldButton(
+                      icon: Iconsax.clipboard_text,
+                      tooltip: 'Paste',
+                      onTap: _pasteRecipient,
                     ),
-                    SizedBox(width: 12.w),
-                    Expanded(
-                      child: _actionButton('Recent', Icons.history_rounded, () {
-                        if (_recent.isEmpty) {
-                          _showSnack('No recent recipients');
-                          return;
-                        }
-                        _showRecentBottomSheet();
-                      }),
+                    SizedBox(width: 6.w),
+                    SabiFieldButton(
+                      icon: Iconsax.scan,
+                      tooltip: 'Scan QR code',
+                      onTap: _openQRScanner,
                     ),
                   ],
                 ),
-                SizedBox(height: 24.h),
-                // Loading state
-                if (_loadingContacts)
-                  Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(20.h),
-                      child: Column(
-                        children: [
-                          CircularProgressIndicator(
-                            color: AppColors.primary,
-                            strokeWidth: 2.w,
-                          ),
-                          SizedBox(height: 12.h),
-                          Text(
-                            'Loading contacts...',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 13.sp,
-                            ),
-                          ),
-                        ],
-                      ),
+              ),
+              SizedBox(height: 12.h),
+              Row(
+                children: [
+                  Expanded(
+                    child: _chipButton(
+                      'Contacts',
+                      Iconsax.profile_2user,
+                      _importContacts,
                     ),
                   ),
-                // Contacts section
-                if (_contacts.isNotEmpty) ...[
-                  _sectionHeader('Contacts', Icons.people_rounded),
-                  SizedBox(height: 12.h),
-                  ..._contacts.take(5).map((c) => _contactTile(c)),
-                ],
-                // Recent section
-                if (_recent.isNotEmpty) ...[
-                  SizedBox(height: 20.h),
-                  _sectionHeader('Recent', Icons.schedule_rounded),
-                  SizedBox(height: 12.h),
-                  ..._recent.take(5).map((c) => _contactTile(c)),
-                ],
-                // Empty state
-                if (!_loadingContacts && _contacts.isEmpty && _recent.isEmpty)
-                  Container(
-                    margin: EdgeInsets.only(top: 40.h),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.send_rounded,
-                            color: AppColors.textSecondary.withValues(
-                              alpha: 0.5,
-                            ),
-                            size: 48.sp,
-                          ),
-                          SizedBox(height: 16.h),
-                          Text(
-                            'Enter a recipient or scan a QR code',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 14.sp,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: _chipButton('Recent', Iconsax.clock, () {
+                      if (_recent.isEmpty) {
+                        _showSnack('No recent recipients');
+                        return;
+                      }
+                      _showRecentBottomSheet();
+                    }),
                   ),
+                ],
+              ),
+              SizedBox(height: 24.h),
+              if (_loadingContacts)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20.h),
+                  child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ),
+              if (_recent.isNotEmpty) ...[
+                const SabiSectionHeader(title: 'Recent'),
+                SizedBox(height: 10.h),
+                ..._recent.take(5).map(_contactTile),
+                SizedBox(height: 14.h),
               ],
-            ),
+              if (_contacts.isNotEmpty) ...[
+                const SabiSectionHeader(title: 'Contacts'),
+                SizedBox(height: 10.h),
+                ..._contacts.take(5).map(_contactTile),
+              ],
+              if (!_loadingContacts && _contacts.isEmpty && _recent.isEmpty)
+                Padding(
+                  padding: EdgeInsets.only(top: 28.h),
+                  child: Column(
+                    children: [
+                      SabiToneIcon(
+                        icon: Iconsax.send_2,
+                        tone: SabiTone.neutral,
+                        size: 56.w,
+                      ),
+                      SizedBox(height: 12.h),
+                      Text(
+                        'People you pay will show up here.',
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
-        // Continue button
-        Container(
-          padding: EdgeInsets.all(20.h),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56.h,
-            child: ElevatedButton(
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                _selectRecipientFromInput(_recipientController.text);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                ),
-              ),
-              child: Text(
-                'Continue',
-                style: TextStyle(
-                  color: AppColors.surface,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+        _bottomAction(
+          SabiButton(
+            label: 'Continue',
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              _selectRecipientFromInput(_recipientController.text);
+            },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _chipButton(String label, IconData icon, VoidCallback onTap) {
+    return SabiCard(
+      radius: AppRadius.pill,
+      padding: EdgeInsets.symmetric(vertical: 12.h),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 17.sp, color: AppColors.primary),
+          SizedBox(width: 8.w),
+          Text(label, style: AppText.title.copyWith(fontSize: 14.sp)),
+        ],
+      ),
     );
   }
 
   void _showRecentBottomSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (_) {
         return SafeArea(
           child: ListView(
-            padding: EdgeInsets.all(12.h),
-            children: _recent.map(_contactTile).toList(),
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 12.h),
+            children: [
+              Text('Recent', style: AppText.h2),
+              SizedBox(height: 14.h),
+              ..._recent.map(
+                (c) => _contactTile(c, onPicked: () => Navigator.pop(context)),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _buildAmountStep() {
-    final fiat = _amountFiat();
-    final sats = _amountSats();
-
-    return Column(
-      key: const ValueKey('amount'),
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: Column(
-              children: [
-                // Recipient card
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(16.r),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16.r),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44.w,
-                        height: 44.h,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                        child: Center(
-                          child: Text(
-                            (_recipient?.name ?? 'R')[0].toUpperCase(),
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 18.sp,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 12.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Sending to',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12.sp,
-                              ),
-                            ),
-                            SizedBox(height: 2.h),
-                            Text(
-                              _recipient?.name ?? 'Recipient',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 15.sp,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.check_circle,
-                        color: AppColors.accentGreen,
-                        size: 22.sp,
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: 32.h),
-                // Amount display
-                AmountDisplay(
-                  amount: _amountText,
-                  currency:
-                      _mode == _CurrencyMode.sats
-                          ? 'sats'
-                          : _selectedCurrency.symbol,
-                  secondaryAmount:
-                      _mode == _CurrencyMode.sats
-                          ? fiat.toStringAsFixed(
-                            _selectedCurrency == FiatCurrency.usd ? 2 : 0,
-                          )
-                          : sats.toString(),
-                  secondaryCurrency:
-                      _mode == _CurrencyMode.sats
-                          ? _selectedCurrency.symbol
-                          : '',
-                  onToggleCurrency: _toggleMode,
-                ),
-                SizedBox(height: 24.h),
-                // Quick amount chips
-                AmountChips(
-                  amounts: const [1000, 5000, 10000, 50000],
-                  selectedAmount:
-                      _quickIndex >= 0
-                          ? [1000, 5000, 10000, 50000][_quickIndex]
-                          : null,
-                  currency:
-                      _mode == _CurrencyMode.sats
-                          ? ''
-                          : _selectedCurrency.symbol,
-                  onSelected: (amount) {
-                    if (amount != null) {
-                      final idx = [1000, 5000, 10000, 50000].indexOf(amount);
-                      if (idx >= 0) _setQuickAmount(idx);
-                    }
-                  },
-                ),
-                SizedBox(height: 20.h),
-                // Memo field
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16.r),
-                  ),
-                  child: TextField(
-                    controller: _memoController,
-                    decoration: InputDecoration(
-                      hintText: 'Add a note (optional)',
-                      hintStyle: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14.sp,
-                      ),
-                      prefixIcon: Icon(
-                        Icons.note_alt_outlined,
-                        color: AppColors.textSecondary,
-                        size: 20.sp,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16.w,
-                        vertical: 16.h,
-                      ),
-                    ),
-                    style: TextStyle(color: Colors.white, fontSize: 14.sp),
-                  ),
-                ),
-                SizedBox(height: 20.h),
-                // Keypad
-                AmountKeypad(onDigit: _appendDigit, onDelete: _deleteDigit),
-              ],
-            ),
-          ),
-        ),
-        // Continue button
-        Container(
-          padding: EdgeInsets.all(20.h),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56.h,
-            child: ElevatedButton(
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                _nextFromAmount();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
-              ),
-              child: Text(
-                'Continue',
-                style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildConfirmStep() {
-    final sats = _amountSats();
-    final fiat = _amountFiat();
-
-    return Column(
-      key: const ValueKey('confirm'),
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: Column(
-              children: [
-                SizedBox(height: 12.h),
-                // Amount highlight
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.symmetric(vertical: 28.h),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppColors.primary.withValues(alpha: 0.15),
-                        AppColors.primary.withValues(alpha: 0.05),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                    borderRadius: BorderRadius.circular(20.r),
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'You\'re sending',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14.sp,
-                        ),
-                      ),
-                      SizedBox(height: 8.h),
-                      Text(
-                        '$sats sats',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 36.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: 4.h),
-                      Text(
-                        '≈ ${_selectedCurrency.symbol}${fiat.toStringAsFixed(_selectedCurrency == FiatCurrency.usd ? 2 : 0)}',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: 24.h),
-                // Summary card
-                SummaryCard(
-                  title: 'TRANSACTION DETAILS',
-                  items: [
-                    SummaryItem(
-                      label: 'Recipient',
-                      value: _recipient?.name ?? '',
-                      icon: Icons.person_outline_rounded,
-                    ),
-                    SummaryItem(
-                      label: 'Address',
-                      value: _recipient?.identifier ?? '',
-                      icon: Icons.link_rounded,
-                      isCopyable: true,
-                    ),
-                    if (_memoController.text.isNotEmpty)
-                      SummaryItem(
-                        label: 'Note',
-                        value: _memoController.text,
-                        icon: Icons.note_alt_outlined,
-                      ),
-                  ],
-                ),
-                SizedBox(height: 16.h),
-                // Bitcoin fee tier selector or regular fee notice
-                if (_isBitcoinAddress)
-                  _buildBitcoinFeeSelector()
-                else
-                  Container(
-                    padding: EdgeInsets.all(14.r),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          color: AppColors.textSecondary,
-                          size: 18.sp,
-                        ),
-                        SizedBox(width: 10.w),
-                        Expanded(
-                          child: Text(
-                            'Network fees will be calculated at time of sending',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12.sp,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        // Send button
-        Container(
-          padding: EdgeInsets.all(20.h),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56.h,
-            child: ElevatedButton(
-              onPressed:
-                  _isSending
-                      ? null
-                      : () {
-                        HapticFeedback.heavyImpact();
-                        _confirmAndSend();
-                      },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                disabledBackgroundColor: AppColors.primary.withValues(
-                  alpha: 0.5,
-                ),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
-              ),
-              child:
-                  _isSending
-                      ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 20.w,
-                            height: 20.h,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.w,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(width: 12.w),
-                          Text(
-                            'Sending...',
-                            style: TextStyle(
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      )
-                      : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.send_rounded, size: 20.sp),
-                          SizedBox(width: 8.w),
-                          Text(
-                            'Send Payment',
-                            style: TextStyle(
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _actionButton(String label, IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(vertical: 14.h),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.3),
-            width: 1,
-          ),
-        ),
+  Widget _contactTile(ContactInfo c, {VoidCallback? onPicked}) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8.h),
+      child: SabiCard(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onPicked?.call();
+          _selectRecipient(c);
+        },
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18.sp, color: AppColors.primary),
-            SizedBox(width: 8.w),
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w500,
+            SabiInitialAvatar(name: c.displayName, size: 40.w),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.displayName,
+                    style: AppText.title,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    c.identifier,
+                    style: AppText.caption,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
+            ),
+            Icon(
+              Iconsax.arrow_right_3,
+              color: AppColors.textMuted,
+              size: 16.sp,
             ),
           ],
         ),
@@ -1268,18 +864,215 @@ class _SendScreenState extends ConsumerState<SendScreen>
     );
   }
 
-  Widget _sectionHeader(String title, IconData icon) {
-    return Row(
+  // ---------------------------------------------------------------------
+  // Step 2: amount
+  // ---------------------------------------------------------------------
+
+  /// Readable name for the recipient: a pasted invoice shows as
+  /// "Lightning invoice" instead of the raw string.
+  String get _displayName {
+    final r = _recipient;
+    if (r == null) return 'Recipient';
+    if (r.name == r.identifier && r.identifier.toLowerCase().startsWith('ln')) {
+      return 'Lightning invoice';
+    }
+    return r.name;
+  }
+
+  Widget _recipientSummary() {
+    final name = _displayName;
+    return SabiCard(
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+      onTap: () => setState(() => _step = _SendStep.recipient),
+      child: Row(
+        children: [
+          SabiInitialAvatar(name: _isBitcoinAddress ? '₿' : name, size: 36.w),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('To', style: AppText.caption),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.title,
+                ),
+              ],
+            ),
+          ),
+          Icon(Iconsax.edit_2, color: AppColors.textTertiary, size: 16.sp),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAmountStep() {
+    final fiat = _amountFiat();
+    final sats = _amountSats();
+    final inSats = _mode == _CurrencyMode.sats;
+    final quick = _quickAmounts;
+    final current = _parsedAmount();
+
+    return Column(
+      key: const ValueKey('amount'),
       children: [
-        Icon(icon, size: 16.sp, color: AppColors.textSecondary),
-        SizedBox(width: 8.w),
-        Text(
-          title,
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20.w),
+          child: _recipientSummary(),
+        ),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AmountDisplay(
+                    amount: _amountText,
+                    currency: inSats ? 'sats' : _selectedCurrency.symbol,
+                    secondaryAmount:
+                        _fiatPerSat == null
+                            ? null
+                            : inSats
+                            ? fiat.toStringAsFixed(_fiatDecimals)
+                            : sats.toString(),
+                    secondaryCurrency:
+                        _fiatPerSat == null
+                            ? null
+                            : inSats
+                            ? _selectedCurrency.symbol
+                            : '',
+                    onToggleCurrency: _toggleMode,
+                  ),
+                  SizedBox(height: 22.h),
+                  AmountChips(
+                    amounts: quick,
+                    selectedAmount:
+                        quick.contains(current.round()) &&
+                                current == current.roundToDouble()
+                            ? current.round()
+                            : null,
+                    formatAmount:
+                        (a) =>
+                            inSats
+                                ? '${sabiCompact(a)} sats'
+                                : '${_selectedCurrency.symbol}${sabiCompact(a)}',
+                    onSelected: _setQuickAmount,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12.w),
+          child: AmountKeypad(onDigit: _appendDigit, onDelete: _deleteDigit),
+        ),
+        _bottomAction(
+          SabiButton(
+            label: 'Continue',
+            onPressed:
+                sats > 0
+                    ? () {
+                      HapticFeedback.mediumImpact();
+                      _nextFromAmount();
+                    }
+                    : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Step 3: confirm
+  // ---------------------------------------------------------------------
+
+  Widget _buildConfirmStep() {
+    final sats = _amountSats();
+    final fiat = _amountFiat();
+    final inSats = _mode == _CurrencyMode.sats || _fiatPerSat == null;
+    final canSend =
+        !_isSending &&
+        sats > 0 &&
+        (!_isBitcoinAddress || _bitcoinPrepareResponse != null);
+
+    return Column(
+      key: const ValueKey('confirm'),
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.symmetric(horizontal: 20.w),
+            children: [
+              SabiAmountHero(
+                label: 'You are sending',
+                amount:
+                    inSats
+                        ? sabiGroup(sats)
+                        : sabiGroup(fiat, decimals: _fiatDecimals),
+                prefix: inSats ? null : _selectedCurrency.symbol,
+                suffix: inSats ? 'sats' : null,
+                secondary:
+                    _fiatPerSat == null
+                        ? null
+                        : inSats
+                        ? '≈ ${_fiatLabel(fiat)}'
+                        : '≈ ${sabiGroup(sats)} sats',
+              ),
+              SizedBox(height: 16.h),
+              SabiDetailsCard(
+                rows: [
+                  SabiDetail('To', _displayName),
+                  if (_recipient != null &&
+                      _recipient!.identifier != _displayName)
+                    SabiDetail(
+                      'Address',
+                      _recipient!.identifier,
+                      copyable: true,
+                      mono: true,
+                    ),
+                  SabiDetail(
+                    'Network',
+                    _isBitcoinAddress ? 'Bitcoin on-chain' : 'Lightning',
+                  ),
+                  if (!_isBitcoinAddress)
+                    const SabiDetail(
+                      'Network fee',
+                      'Shown after sending',
+                      valueColor: AppColors.textSecondary,
+                    ),
+                ],
+              ),
+              SizedBox(height: 12.h),
+              if (_isBitcoinAddress)
+                _buildBitcoinFeeSelector()
+              else
+                SabiTextField(
+                  controller: _memoController,
+                  hint: 'Add a note (optional)',
+                  icon: Iconsax.note_2,
+                ),
+              SizedBox(height: 16.h),
+            ],
+          ),
+        ),
+        _bottomAction(
+          SabiButton(
+            label:
+                inSats
+                    ? 'Send ${sabiGroup(sats)} sats'
+                    : 'Send ${_fiatLabel(fiat)}',
+            icon: Iconsax.send_1,
+            loading: _isSending,
+            onPressed:
+                canSend
+                    ? () {
+                      HapticFeedback.heavyImpact();
+                      _confirmAndSend();
+                    }
+                    : null,
           ),
         ),
       ],
@@ -1287,62 +1080,31 @@ class _SendScreenState extends ConsumerState<SendScreen>
   }
 
   Widget _buildBitcoinFeeSelector() {
-    // Loading state
     if (_loadingBitcoinFees) {
-      return Container(
-        padding: EdgeInsets.all(16.r),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12.r),
-        ),
+      return SabiCard(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              width: 20.w,
-              height: 20.h,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.w,
-                color: const Color(0xFFF7931A),
-              ),
+              width: 18.w,
+              height: 18.w,
+              child: const CircularProgressIndicator(strokeWidth: 2.2),
             ),
             SizedBox(width: 12.w),
-            Text(
-              'Loading fee estimates...',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14.sp,
-              ),
-            ),
+            Text('Loading fee estimates…', style: AppText.label),
           ],
         ),
       );
     }
 
-    // Error state
     if (_bitcoinFeeError != null) {
-      return Container(
-        padding: EdgeInsets.all(16.r),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-        ),
-        child: Column(
+      return SabiCard(
+        borderColor: AppColors.accentRed.withValues(alpha: 0.35),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Icon(Icons.error_outline_rounded, color: Colors.red, size: 20.sp),
-                SizedBox(width: 8.w),
-                Expanded(
-                  child: Text(
-                    'Failed to load fees',
-                    style: TextStyle(color: Colors.red, fontSize: 14.sp),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 8.h),
+            const SabiToneIcon(icon: Iconsax.warning_2, tone: SabiTone.red),
+            SizedBox(width: 12.w),
+            Expanded(child: Text('Could not load fees', style: AppText.title)),
             TextButton(
               onPressed: () => _prepareBitcoinPayment(_amountSats()),
               child: const Text('Retry'),
@@ -1352,49 +1114,25 @@ class _SendScreenState extends ConsumerState<SendScreen>
       );
     }
 
-    // Fee selector
     BigInt? slowFee;
     BigInt? mediumFee;
     BigInt? fastFee;
 
-    if (_bitcoinPrepareResponse?.paymentMethod case SendPaymentMethod_BitcoinAddress btcMethod) {
+    if (_bitcoinPrepareResponse?.paymentMethod
+        case SendPaymentMethod_BitcoinAddress btcMethod) {
       slowFee = btcMethod.feeQuote.speedSlow.userFeeSat;
       mediumFee = btcMethod.feeQuote.speedMedium.userFeeSat;
       fastFee = btcMethod.feeQuote.speedFast.userFeeSat;
     }
 
-    return Container(
-      padding: EdgeInsets.all(16.r),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: const Color(0xFFF7931A).withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
+    return SabiCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.currency_bitcoin_rounded,
-                color: const Color(0xFFF7931A),
-                size: 20.sp,
-              ),
-              SizedBox(width: 8.w),
-              Text(
-                'On-chain Transaction Speed',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 16.h),
+          Text('Network fee', style: AppText.title),
+          SizedBox(height: 2.h),
+          Text('Pay more to confirm faster.', style: AppText.caption),
+          SizedBox(height: 14.h),
           Row(
             children: [
               Expanded(
@@ -1437,140 +1175,49 @@ class _SendScreenState extends ConsumerState<SendScreen>
     OnchainConfirmationSpeed speed,
   ) {
     final isSelected = _selectedSpeed == speed;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _selectedSpeed = speed);
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 8.w),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFFF7931A).withValues(alpha: 0.15)
-              : AppColors.background,
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFFF7931A)
-                : AppColors.textSecondary.withValues(alpha: 0.3),
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? const Color(0xFFF7931A) : Colors.white,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              time,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 10.sp,
-              ),
-            ),
-            SizedBox(height: 6.h),
-            Text(
-              '${feeSats}',
-              style: TextStyle(
-                color: isSelected ? const Color(0xFFF7931A) : Colors.white,
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              'sats',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 10.sp,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _contactTile(ContactInfo c) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
-          _selectRecipient(c);
+          setState(() => _selectedSpeed = speed);
         },
-        borderRadius: BorderRadius.circular(12.r),
-        child: Container(
-          padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 12.w),
-          margin: EdgeInsets.only(bottom: 4.h),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 6.w),
           decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(12.r),
+            color:
+                isSelected
+                    ? AppColors.primary.withValues(alpha: 0.12)
+                    : AppColors.surfaceSoft,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.line,
+            ),
           ),
-          child: Row(
+          child: Column(
             children: [
-              Container(
-                width: 44.w,
-                height: 44.h,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.primary.withValues(alpha: 0.3),
-                      AppColors.primary.withValues(alpha: 0.15),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Center(
-                  child: Text(
-                    c.displayName.isNotEmpty
-                        ? c.displayName[0].toUpperCase()
-                        : 'C',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                  fontSize: 12.sp,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.displayName,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      c.identifier,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.sp,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+              SizedBox(height: 2.h),
+              Text(time, style: AppText.caption.copyWith(fontSize: 10.sp)),
+              SizedBox(height: 8.h),
+              Text(
+                sabiGroup(feeSats),
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: AppColors.textSecondary,
-                size: 16.sp,
-              ),
+              Text('sats', style: AppText.caption.copyWith(fontSize: 10.sp)),
             ],
           ),
         ),

@@ -42,7 +42,6 @@ jobs:
         run: |
           cp lib/config/breez_api_key.local.dart.example    lib/config/breez_api_key.local.dart
           cp lib/config/vtu_config.local.dart.example       lib/config/vtu_config.local.dart
-          cp lib/config/hodl_hodl_config.local.dart.example lib/config/hodl_hodl_config.local.dart
           cp lib/firebase_options.dart.example              lib/firebase_options.dart
           cp android/app/google-services.json.example       android/app/google-services.json
 

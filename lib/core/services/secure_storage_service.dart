@@ -66,6 +66,12 @@ class SecureStorageService {
   /// PIN code key
   static const String keyPinCode = 'pin_code';
 
+  /// Wrong PIN entries since the last correct one
+  static const String keyPinFailedAttempts = 'pin_failed_attempts';
+
+  /// When the PIN lockout ends (milliseconds since epoch)
+  static const String keyPinLockedUntil = 'pin_locked_until';
+
   /// Biometric enabled flag
   static const String keyBiometricEnabled = 'biometric_enabled';
 
@@ -232,15 +238,63 @@ class SecureStorageService {
     return await read(key: keyPinCode);
   }
 
-  /// Verify PIN code
+  /// Compares [pin] with the stored PIN without counting the attempt.
+  /// Anything a person types should go through [attemptPin] instead.
   Future<bool> verifyPinCode(String pin) async {
     final storedPin = await getPinCode();
     return storedPin == pin;
   }
 
+  /// Checks a typed PIN, counting wrong entries. After
+  /// [PinAttempt.freeAttempts] wrong entries the PIN is locked, for 30 s at
+  /// first and twice as long after each further wrong entry (at most 1 h).
+  /// The count survives app restarts and resets on the right PIN.
+  Future<PinAttempt> attemptPin(String pin, {DateTime? now}) async {
+    now ??= DateTime.now();
+    final locked = await pinLockRemaining(now: now);
+    if (locked != null) return PinAttempt.locked(locked);
+
+    if (await verifyPinCode(pin)) {
+      await resetPinAttempts();
+      return const PinAttempt.ok();
+    }
+
+    final failed =
+        (int.tryParse(await read(key: keyPinFailedAttempts) ?? '') ?? 0) + 1;
+    await write(key: keyPinFailedAttempts, value: '$failed');
+    final lock = PinAttempt.lockoutAfter(failed);
+    if (lock == null) {
+      return PinAttempt.wrong(PinAttempt.freeAttempts - failed);
+    }
+    await write(
+      key: keyPinLockedUntil,
+      value: '${now.add(lock).millisecondsSinceEpoch}',
+    );
+    return PinAttempt.locked(lock);
+  }
+
+  /// Time left on the PIN lockout, or null when the PIN is not locked.
+  Future<Duration?> pinLockRemaining({DateTime? now}) async {
+    now ??= DateTime.now();
+    final until = int.tryParse(await read(key: keyPinLockedUntil) ?? '');
+    if (until == null) return null;
+    final left = DateTime.fromMillisecondsSinceEpoch(until).difference(now);
+    // A lock further out than the longest one means the clock was moved
+    // back; cap it rather than locking the user out for days.
+    if (left > PinAttempt.maxLockout) return PinAttempt.maxLockout;
+    return left > Duration.zero ? left : null;
+  }
+
+  /// Clears the wrong-PIN count and any lockout.
+  Future<void> resetPinAttempts() async {
+    await delete(key: keyPinFailedAttempts);
+    await delete(key: keyPinLockedUntil);
+  }
+
   /// Delete PIN code
   Future<void> deletePinCode() async {
     await delete(key: keyPinCode);
+    await resetPinAttempts();
   }
 
   /// Enable/disable biometric authentication
@@ -342,6 +396,57 @@ extension PinCheck on SecureStorageService {
   Future<bool> hasPinCode() async {
     final pin = await getPinCode();
     return pin != null && pin.isNotEmpty;
+  }
+}
+
+/// Result of [SecureStorageService.attemptPin].
+class PinAttempt {
+  const PinAttempt.ok() : ok = true, attemptsLeft = null, lockedFor = null;
+  const PinAttempt.wrong(int this.attemptsLeft) : ok = false, lockedFor = null;
+  const PinAttempt.locked(Duration this.lockedFor)
+    : ok = false,
+      attemptsLeft = null;
+
+  /// Wrong entries allowed before the first lockout.
+  static const freeAttempts = 5;
+  static const firstLockout = Duration(seconds: 30);
+  static const maxLockout = Duration(hours: 1);
+
+  final bool ok;
+
+  /// Wrong entries left before a lockout, after a wrong PIN.
+  final int? attemptsLeft;
+
+  /// How long PIN entry is locked for.
+  final Duration? lockedFor;
+
+  bool get isLocked => lockedFor != null;
+
+  /// Lockout after the [failed]th wrong entry in a row, or null for none.
+  static Duration? lockoutAfter(int failed) {
+    if (failed < freeAttempts) return null;
+    final doublings = (failed - freeAttempts).clamp(0, 20);
+    final lock = firstLockout * (1 << doublings);
+    return lock > maxLockout ? maxLockout : lock;
+  }
+
+  /// "Try again in 30s" / "in 2 min" / "in 1 h".
+  static String waitText(Duration d) {
+    if (d.inSeconds < 60) return 'Try again in ${d.inSeconds.clamp(1, 59)}s';
+    final minutes = (d.inSeconds / 60).ceil();
+    if (minutes < 60) return 'Try again in $minutes min';
+    return 'Try again in ${(minutes / 60).ceil()} h';
+  }
+
+  /// Message to show under the PIN field for a failed attempt.
+  String get message {
+    if (lockedFor != null)
+      return 'Too many wrong PINs. ${waitText(lockedFor!)}';
+    final left = attemptsLeft ?? 0;
+    if (left <= 2) {
+      return 'Incorrect PIN. $left ${left == 1 ? 'try' : 'tries'} left';
+    }
+    return 'Incorrect PIN';
   }
 }
 

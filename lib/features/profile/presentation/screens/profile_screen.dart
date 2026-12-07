@@ -1,37 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
+import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_edit_modal.dart';
+import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_onboarding_screen.dart';
+import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
-import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
-import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_edit_modal.dart';
-import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
-import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_onboarding_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
 
-class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+/// Shortens a long key for display: first 12 and last 8 characters.
+String shortKey(String key) =>
+    key.length > 24
+        ? '${key.substring(0, 12)}…${key.substring(key.length - 8)}'
+        : key;
+
+/// Profile tab: Lightning address, Nostr identity and links to Settings and
+/// Backup & recovery.
+class ProfileScreen extends ConsumerStatefulWidget {
+  const ProfileScreen({super.key, this.showBackButton = true});
+
+  /// False when shown as the Profile tab of the home shell.
+  final bool showBackButton;
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  // Loading states
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _isLoading = true;
-  bool _isUpdatingProfile = false;
 
-  // Nostr data
   String? _nostrNpub;
   String? _nostrNsec;
   bool _showNsec = false;
   nostr_v2.NostrProfile? _nostrProfile;
 
-  // Stats
   int _zapCount = 0;
   int _relaysConnected = 0;
 
@@ -43,70 +58,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    if (_showNsec) SeedPhraseSecurity.disableSecureScreen();
     super.dispose();
   }
 
   Future<void> _loadProfile() async {
-    // Fast path: Use quick cache for instant display, then load full profile
     try {
       await NostrService.init();
       final npub = await NostrService.getNpub();
       final nsec = await NostrService.getNsec();
+      if (!mounted) return;
+      setState(() {
+        _nostrNpub = npub;
+        _nostrNsec = nsec;
+      });
 
-      // Immediately set keys and show quick cached data
-      if (mounted) {
-        setState(() {
-          _nostrNpub = npub;
-          _nostrNsec = nsec;
-        });
-      }
-
-      nostr_v2.NostrProfile? profile;
-      int relays = 0;
-
-      if (npub != null) {
-        final profileService = nostr_v2.NostrProfileService();
-        final relayPool = nostr_v2.RelayPoolManager();
-
-        // Force reinit to pick up any newly created/imported keys
-        await profileService.init(force: true);
-
-        // Use quick cache for instant display (name + picture)
-        final quickName = nostr_v2.NostrProfileService.cachedDisplayName;
-        // quickPicture is used via NostrProfileService.cachedPicture in build()
-
-        // Try full cached profile
-        profile = profileService.currentProfile;
-        relays = relayPool.connectedCount;
-
-        // Show UI immediately with whatever data we have
-        if (mounted) {
-          if (profile != null) {
-            setState(() {
-              _nostrProfile = profile;
-              _relaysConnected = relays;
-              _isLoading = false;
-            });
-          } else if (quickName != null) {
-            // Create a minimal profile from quick cache for instant display
-            setState(() {
-              _isLoading = false;
-            });
-          }
-        }
-
-        // Fetch fresh profile in background
-        _refreshProfileFromNetwork(npub, profileService, relayPool);
-      } else {
-        if (mounted) {
-          setState(() => _isLoading = false);
-        }
-      }
+      if (npub == null) return;
+      final profileService = nostr_v2.NostrProfileService();
+      final relayPool = nostr_v2.RelayPoolManager();
+      // Force reinit to pick up any newly created/imported keys.
+      await profileService.init(force: true);
+      if (!mounted) return;
+      setState(() {
+        _nostrProfile = profileService.currentProfile ?? _nostrProfile;
+        _relaysConnected = relayPool.connectedCount;
+      });
+      // Fetch a fresh profile in the background.
+      _refreshProfileFromNetwork(npub, profileService, relayPool);
     } catch (e) {
-      debugPrint('❌ Error loading profile: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      debugPrint('Error loading profile: $e');
+    } finally {
+      // Always end the loading state: a new identity with no published
+      // profile used to leave the screen loading forever.
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -118,29 +102,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final hexPubkey = nostr_v2.NostrProfileService.npubToHex(npub);
       if (hexPubkey == null) return;
-
-      // Fetch fresh profile from relays
       final freshProfile = await profileService.fetchProfile(hexPubkey);
-
-      // Get zap stats
-      final zapService = nostr_v2.ZapService();
-      final recentZaps = zapService.recentZapsReceived;
-      final zapCount = recentZaps.length;
-
-      if (mounted && freshProfile != null) {
-        setState(() {
-          _nostrProfile = freshProfile;
-          _zapCount = zapCount;
-          _relaysConnected = relayPool.connectedCount;
-          _isLoading = false;
-        });
-      }
+      final zapCount = nostr_v2.ZapService().recentZapsReceived.length;
+      if (!mounted) return;
+      setState(() {
+        if (freshProfile != null) _nostrProfile = freshProfile;
+        _zapCount = zapCount;
+        _relaysConnected = relayPool.connectedCount;
+      });
     } catch (e) {
-      debugPrint('⚠️ Background profile refresh failed: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      debugPrint('Background profile refresh failed: $e');
     }
+  }
+
+  void _toast(String message, {bool success = true}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: success ? AppColors.accentGreen : AppColors.accentRed,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        content: Text(
+          message,
+          style: const TextStyle(color: AppColors.onPrimary),
+        ),
+      ),
+    );
   }
 
   Future<void> _editNostrKeys() async {
@@ -151,395 +137,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder:
           (context) => NostrEditModal(
             initialNpub: _nostrNpub,
-            onSaved: () async {
-              await _loadProfile();
-            },
+            onSaved: () async => _loadProfile(),
           ),
     );
-    if (result == true) {
-      await _loadProfile();
-    }
+    if (result == true) await _loadProfile();
   }
 
-  Future<void> _showEditProfileModal() async {
+  Future<void> _editProfile() async {
     if (_nostrNpub == null) return;
-
-    final nameController = TextEditingController(
-      text: _nostrProfile?.displayName ?? _nostrProfile?.name ?? '',
-    );
-    final usernameController = TextEditingController(
-      text: _nostrProfile?.name ?? '',
-    );
-    final bioController = TextEditingController(
-      text: _nostrProfile?.about ?? '',
-    );
-    String? tempImageUrl = _nostrProfile?.picture;
-    Uint8List? selectedImageBytes;
-
-    final result = await showModalBottomSheet<bool>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder:
-          (context) => StatefulBuilder(
-            builder:
-                (context, setModalState) => Container(
-                  height: MediaQuery.of(context).size.height * 0.85,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24.r),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      // Handle
-                      Container(
-                        margin: EdgeInsets.symmetric(vertical: 12.h),
-                        width: 40.w,
-                        height: 4.h,
-                        decoration: BoxDecoration(
-                          color: AppColors.borderColor,
-                          borderRadius: BorderRadius.circular(2.r),
-                        ),
-                      ),
-
-                      // Header
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 20.w),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: Text(
-                                'Cancel',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 14.sp,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              'Edit Profile',
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 18.sp,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed:
-                                  _isUpdatingProfile
-                                      ? null
-                                      : () async {
-                                        setModalState(
-                                          () => _isUpdatingProfile = true,
-                                        );
-                                        try {
-                                          String? pictureUrl = tempImageUrl;
-
-                                          // Upload new image if selected
-                                          if (selectedImageBytes != null) {
-                                            final profileService =
-                                                nostr_v2.NostrProfileService();
-                                            pictureUrl = await profileService
-                                                .uploadImageBytes(
-                                                  selectedImageBytes!,
-                                                  'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                                                );
-                                          }
-
-                                          // Update profile on Nostr
-                                          final profileService =
-                                              nostr_v2.NostrProfileService();
-                                          final success = await profileService
-                                              .updateProfile(
-                                                name:
-                                                    usernameController.text
-                                                        .trim(),
-                                                displayName:
-                                                    nameController.text.trim(),
-                                                about:
-                                                    bioController.text.trim(),
-                                                picture: pictureUrl,
-                                              );
-
-                                          if (success && mounted) {
-                                            Navigator.pop(context, true);
-                                          } else if (mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Failed to update profile',
-                                                ),
-                                                backgroundColor: Colors.red,
-                                              ),
-                                            );
-                                          }
-                                        } catch (e) {
-                                          if (mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text('Error: $e'),
-                                                backgroundColor: Colors.red,
-                                              ),
-                                            );
-                                          }
-                                        } finally {
-                                          if (mounted) {
-                                            setModalState(
-                                              () => _isUpdatingProfile = false,
-                                            );
-                                          }
-                                        }
-                                      },
-                              child:
-                                  _isUpdatingProfile
-                                      ? SizedBox(
-                                        width: 16.w,
-                                        height: 16.w,
-                                        child: const CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation(
-                                            Color(0xFFF7931A),
-                                          ),
-                                        ),
-                                      )
-                                      : Text(
-                                        'Save',
-                                        style: TextStyle(
-                                          color: const Color(0xFFF7931A),
-                                          fontSize: 14.sp,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      Divider(color: AppColors.borderColor, height: 1),
-
-                      // Content
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.all(20.w),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              // Avatar
-                              GestureDetector(
-                                onTap: () async {
-                                  final picker = ImagePicker();
-                                  final image = await picker.pickImage(
-                                    source: ImageSource.gallery,
-                                    maxWidth: 512,
-                                    maxHeight: 512,
-                                    imageQuality: 85,
-                                  );
-                                  if (image != null) {
-                                    final bytes = await image.readAsBytes();
-                                    setModalState(() {
-                                      selectedImageBytes = bytes;
-                                      tempImageUrl = null;
-                                    });
-                                  }
-                                },
-                                child: Stack(
-                                  children: [
-                                    Container(
-                                      width: 100.w,
-                                      height: 100.w,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF7931A),
-                                        shape: BoxShape.circle,
-                                        image:
-                                            selectedImageBytes != null
-                                                ? DecorationImage(
-                                                  image: MemoryImage(
-                                                    selectedImageBytes!,
-                                                  ),
-                                                  fit: BoxFit.cover,
-                                                )
-                                                : tempImageUrl != null
-                                                ? DecorationImage(
-                                                  image: NetworkImage(
-                                                    tempImageUrl!,
-                                                  ),
-                                                  fit: BoxFit.cover,
-                                                )
-                                                : null,
-                                      ),
-                                      child:
-                                          (selectedImageBytes == null &&
-                                                  tempImageUrl == null)
-                                              ? Center(
-                                                child: Icon(
-                                                  Icons.person,
-                                                  size: 48.sp,
-                                                  color: Colors.white,
-                                                ),
-                                              )
-                                              : null,
-                                    ),
-                                    Positioned(
-                                      bottom: 0,
-                                      right: 0,
-                                      child: Container(
-                                        padding: EdgeInsets.all(8.w),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF7931A),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: AppColors.surface,
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: Icon(
-                                          Icons.camera_alt,
-                                          size: 16.sp,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(height: 8.h),
-                              Text(
-                                'Tap to change photo',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12.sp,
-                                ),
-                              ),
-
-                              SizedBox(height: 24.h),
-
-                              // Display Name
-                              _buildEditField(
-                                label: 'Display Name',
-                                controller: nameController,
-                                hint: 'Your display name',
-                              ),
-                              SizedBox(height: 16.h),
-
-                              // Username
-                              _buildEditField(
-                                label: 'Username',
-                                controller: usernameController,
-                                hint: 'username',
-                                prefix: '@',
-                              ),
-                              SizedBox(height: 16.h),
-
-                              // Bio
-                              _buildEditField(
-                                label: 'Bio',
-                                controller: bioController,
-                                hint: 'Tell the world about yourself...',
-                                maxLines: 3,
-                              ),
-
-                              SizedBox(height: 24.h),
-
-                              // Info
-                              Container(
-                                padding: EdgeInsets.all(12.w),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(12.r),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.info_outline,
-                                      color: AppColors.textSecondary,
-                                      size: 20.sp,
-                                    ),
-                                    SizedBox(width: 12.w),
-                                    Expanded(
-                                      child: Text(
-                                        'Your profile will be published to Nostr relays and visible to everyone.',
-                                        style: TextStyle(
-                                          color: AppColors.textSecondary,
-                                          fontSize: 12.sp,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-          ),
+      builder: (_) => _EditProfileSheet(profile: _nostrProfile),
     );
-
-    if (result == true) {
+    if (saved == true) {
       await _loadProfile();
+      if (mounted) _toast('Profile updated');
     }
-  }
-
-  Widget _buildEditField({
-    required String label,
-    required TextEditingController controller,
-    required String hint,
-    String? prefix,
-    int maxLines = 1,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        SizedBox(height: 8.h),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: AppColors.borderColor),
-          ),
-          child: TextField(
-            controller: controller,
-            maxLines: maxLines,
-            style: TextStyle(color: AppColors.textPrimary, fontSize: 14.sp),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: TextStyle(
-                color: AppColors.textTertiary,
-                fontSize: 14.sp,
-              ),
-              prefixText: prefix,
-              prefixStyle: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14.sp,
-              ),
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 16.w,
-                vertical: 14.h,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   Future<void> _showNostrOnboarding() async {
@@ -550,847 +164,759 @@ class _ProfileScreenState extends State<ProfileScreen> {
         fullscreenDialog: true,
       ),
     );
+    if (result == true) await _loadProfile();
+  }
+
+  Future<void> _editLightningAddress() async {
+    final details = BreezSparkService.lightningAddressDetails;
+    final result = await showEditLightningAddressModal(
+      context: context,
+      currentUsername: details?.username ?? '',
+      hasExistingAddress: details != null,
+    );
     if (result == true) {
       await _loadProfile();
+      if (mounted) _toast('Lightning address saved');
     }
+  }
+
+  /// The private key gives full control of the Nostr identity, so showing
+  /// it needs the same check as showing the recovery phrase.
+  Future<void> _toggleNsec() async {
+    if (_showNsec) {
+      SeedPhraseSecurity.disableSecureScreen();
+      setState(() => _showNsec = false);
+      return;
+    }
+    final allowed = await SeedPhraseSecurity.authenticate(
+      context,
+      ref.read(secureStorageServiceProvider),
+    );
+    if (!allowed || !mounted) return;
+    SeedPhraseSecurity.enableSecureScreen();
+    setState(() => _showNsec = true);
+  }
+
+  void _copy(String text, String message) {
+    Clipboard.setData(ClipboardData(text: text));
+    HapticFeedback.lightImpact();
+    _toast(message);
   }
 
   @override
   Widget build(BuildContext context) {
     final hasNostr = _nostrNpub != null && _nostrNpub!.isNotEmpty;
-    // Use quick cache as fallback for instant display
     final displayName =
         _nostrProfile?.displayName ??
         _nostrProfile?.name ??
-        nostr_v2.NostrProfileService.cachedDisplayName ??
-        'Anonymous';
-    final username = _nostrProfile?.name;
-    final bio = _nostrProfile?.about;
+        nostr_v2.NostrProfileService.cachedDisplayName;
     final picture =
         _nostrProfile?.picture ?? nostr_v2.NostrProfileService.cachedPicture;
-    final banner = _nostrProfile?.banner;
-    final lightningAddress = _nostrProfile?.lud16;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Skeletonizer(
-          enabled: _isLoading,
-          enableSwitchAnimation: true,
-          containersColor: AppColors.surface,
-          effect: PulseEffect(
-            duration: const Duration(milliseconds: 1000),
-            from: AppColors.background,
-            to: AppColors.borderColor.withValues(alpha: 0.3),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                // Header with banner image or gradient background
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Banner image or gradient
-                    Container(
-                      width: double.infinity,
-                      height: 140.h,
-                      decoration: BoxDecoration(
-                        gradient:
-                            banner == null
-                                ? LinearGradient(
-                                  colors: [
-                                    const Color(0xFF1A1A2E),
-                                    AppColors.background,
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                )
-                                : null,
-                        image:
-                            banner != null
-                                ? DecorationImage(
-                                  image: NetworkImage(banner),
-                                  fit: BoxFit.cover,
-                                )
-                                : null,
-                      ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.transparent,
-                              AppColors.background.withValues(alpha: 0.8),
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Top bar (positioned over banner)
-                    Positioned(
-                      top: 10.h,
-                      left: 20.w,
-                      right: 20.w,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              GestureDetector(
-                                onTap: () => Navigator.pop(context),
-                                child: Container(
-                                  padding: EdgeInsets.all(8.w),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.background.withValues(
-                                      alpha: 0.7,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12.r),
-                                  ),
-                                  child: Icon(
-                                    Icons.arrow_back,
-                                    color: AppColors.textPrimary,
-                                    size: 20.w,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 12.w),
-                              Text(
-                                'Profile',
-                                style: TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 20.sp,
-                                  fontWeight: FontWeight.w700,
-                                  shadows:
-                                      banner != null
-                                          ? [
-                                            Shadow(
-                                              color: Colors.black54,
-                                              blurRadius: 4,
-                                            ),
-                                          ]
-                                          : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (hasNostr)
-                            Container(
-                              decoration: BoxDecoration(
-                                color: AppColors.background.withValues(
-                                  alpha: 0.7,
-                                ),
-                                borderRadius: BorderRadius.circular(12.r),
-                              ),
-                              child: IconButton(
-                                onPressed: _showEditProfileModal,
-                                icon: Icon(
-                                  Icons.edit,
-                                  color: const Color(0xFFF7931A),
-                                  size: 22.sp,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Profile content (overlaps banner slightly)
-                Transform.translate(
-                  offset: Offset(0, -30.h),
-                  child: Column(
-                    children: [
-                      SizedBox(height: 20.h),
-
-                      // Avatar
-                      Container(
-                        width: 100.w,
-                        height: 100.w,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF7931A),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(
-                              0xFFF7931A,
-                            ).withValues(alpha: 0.3),
-                            width: 3,
-                          ),
-                          image:
-                              picture != null
-                                  ? DecorationImage(
-                                    image: NetworkImage(picture),
-                                    fit: BoxFit.cover,
-                                  )
-                                  : null,
-                        ),
-                        child:
-                            picture == null
-                                ? Center(
-                                  child: Text(
-                                    displayName.isNotEmpty
-                                        ? displayName[0].toUpperCase()
-                                        : '?',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 40.sp,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                )
-                                : null,
-                      ),
-
-                      SizedBox(height: 16.h),
-
-                      // Display Name
-                      Text(
-                        displayName,
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 24.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-
-                      // Username
-                      if (username != null && username.isNotEmpty) ...[
-                        SizedBox(height: 4.h),
-                        Text(
-                          '@$username',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14.sp,
-                          ),
-                        ),
-                      ],
-
-                      // Bio - show full text
-                      if (bio != null && bio.isNotEmpty) ...[
-                        SizedBox(height: 12.h),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 24.w),
-                          child: Text(
-                            bio,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 14.sp,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      SizedBox(height: 20.h),
-
-                      // Stats Row - Only Zaps and Relays
-                      if (hasNostr)
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 40.w),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              _buildStatItem('Zaps', _zapCount.toString()),
-                              _buildStatDivider(),
-                              _buildStatItem(
-                                'Relays',
-                                _relaysConnected.toString(),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                      SizedBox(height: 24.h),
-                    ],
-                  ),
-                ),
-
-                // Content (adjust for the transform)
-                Transform.translate(
-                  offset: Offset(0, -30.h),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20.w),
-                    child: Column(
-                      children: [
-                        // Nostr Identity Section
-                        if (!hasNostr) ...[
-                          _buildSetupNostrCard(),
-                          SizedBox(height: 16.h),
-                        ] else ...[
-                          _buildNostrIdentityCard(),
-                          SizedBox(height: 16.h),
-
-                          // Lightning Address Section
-                          _buildLightningAddressCard(lightningAddress),
-                          SizedBox(height: 16.h),
-                        ],
-
-                        // Menu Items
-                        _MenuItemTile(
-                          icon: Icons.settings_outlined,
-                          iconColor: AppColors.primary,
-                          title: 'Settings',
-                          onTap:
-                              () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen(),
-                                ),
-                              ),
-                        ),
-                        SizedBox(height: 12.h),
-
-                        _MenuItemTile(
-                          icon: Icons.shield_outlined,
-                          iconColor: AppColors.accentYellow,
-                          title: 'Backup & Recovery',
-                          onTap:
-                              () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const BackupRecoveryScreen(),
-                                ),
-                              ),
-                        ),
-
-                        SizedBox(height: 30.h),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        SizedBox(height: 4.h),
-        Text(
-          label,
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatDivider() {
-    return Container(height: 30.h, width: 1, color: AppColors.borderColor);
-  }
-
-  Widget _buildSetupNostrCard() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(20.w),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [const Color(0xFF1A1A2E), const Color(0xFF16213E)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: const Color(0xFFF7931A).withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.electric_bolt,
-            color: const Color(0xFFF7931A),
-            size: 48.sp,
-          ),
-          SizedBox(height: 16.h),
-          Text(
-            'Setup Your Nostr Identity',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Connect to the decentralized social network. Send zaps, post notes, and own your identity.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
-          ),
-          SizedBox(height: 20.h),
-          Row(
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _loadProfile,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
             children: [
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _showNostrOnboarding,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF7931A),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                    padding: EdgeInsets.symmetric(vertical: 14.h),
-                  ),
-                  child: Text(
-                    'Get Started',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _editNostrKeys,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFF7931A)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                    padding: EdgeInsets.symmetric(vertical: 14.h),
-                  ),
-                  child: Text(
-                    'Import Keys',
-                    style: TextStyle(
-                      color: const Color(0xFFF7931A),
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNostrIdentityCard() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.electric_bolt,
-                color: const Color(0xFFF7931A),
-                size: 20.sp,
-              ),
-              SizedBox(width: 8.w),
-              Text(
-                'Nostr Identity',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                decoration: BoxDecoration(
-                  color: AppColors.accentGreen.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6.w,
-                      height: 6.w,
-                      decoration: BoxDecoration(
-                        color:
-                            _relaysConnected > 0
-                                ? AppColors.accentGreen
-                                : Colors.orange,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    SizedBox(width: 4.w),
-                    Text(
-                      _relaysConnected > 0 ? 'Connected' : 'Connecting',
-                      style: TextStyle(
-                        color:
-                            _relaysConnected > 0
-                                ? AppColors.accentGreen
-                                : Colors.orange,
-                        fontSize: 10.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12.h),
-
-          // npub
-          Text(
-            'Public Key',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 11.sp),
-          ),
-          SizedBox(height: 4.h),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(8.r),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _nostrNpub!.length > 24
-                        ? '${_nostrNpub!.substring(0, 12)}...${_nostrNpub!.substring(_nostrNpub!.length - 8)}'
-                        : _nostrNpub!,
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 12.sp,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: _nostrNpub!));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Public key copied!'),
-                        backgroundColor: Colors.green,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  child: Icon(
-                    Icons.copy,
-                    color: const Color(0xFFF7931A),
-                    size: 18.sp,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // nsec (hidden by default)
-          if (_nostrNsec != null && _nostrNsec!.isNotEmpty) ...[
-            SizedBox(height: 12.h),
-            GestureDetector(
-              onTap: () => setState(() => _showNsec = !_showNsec),
-              child: Row(
+              Row(
                 children: [
-                  Text(
-                    'Private Key',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11.sp,
+                  if (widget.showBackButton) ...[
+                    SabiHeaderButton(
+                      icon: Iconsax.arrow_left,
+                      tooltip: 'Back',
+                      onTap: () => Navigator.pop(context),
                     ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _showNsec ? Icons.visibility_off : Icons.visibility,
-                    color: Colors.orange,
-                    size: 16.sp,
-                  ),
-                  SizedBox(width: 4.w),
-                  Text(
-                    _showNsec ? 'Hide' : 'Show',
-                    style: TextStyle(color: Colors.orange, fontSize: 11.sp),
-                  ),
+                    SizedBox(width: 12.w),
+                  ],
+                  Expanded(child: Text('Profile', style: AppText.h1)),
+                  if (hasNostr)
+                    SabiHeaderButton(
+                      icon: Iconsax.edit_2,
+                      tooltip: 'Edit profile',
+                      onTap: _editProfile,
+                    ),
                 ],
               ),
-            ),
-            if (_showNsec) ...[
-              SizedBox(height: 4.h),
-              Container(
-                padding: EdgeInsets.all(8.w),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8.r),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+              SizedBox(height: 20.h),
+              // Before Nostr is set up there's no name or photo to show.
+              if (hasNostr || _isLoading) ...[
+                _IdentityCard(
+                  name: displayName,
+                  username: _nostrProfile?.name,
+                  bio: _nostrProfile?.about,
+                  picture: picture,
+                  loading: _isLoading,
+                  stats:
+                      hasNostr
+                          ? [
+                            ('Zaps', '$_zapCount'),
+                            ('Relays', '$_relaysConnected'),
+                          ]
+                          : null,
                 ),
-                child: Row(
-                  children: [
-                    Icon(Icons.warning_amber, color: Colors.red, size: 14.sp),
-                    SizedBox(width: 6.w),
-                    Expanded(
-                      child: Text(
-                        'Never share your private key!',
-                        style: TextStyle(
-                          color: Colors.red[300],
-                          fontSize: 10.sp,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                SizedBox(height: 16.h),
+              ],
+              _LightningAddressCard(
+                address:
+                    BreezSparkService.lightningAddressDetails?.address ??
+                    _nostrProfile?.lud16,
+                onCopy: (address) => _copy(address, 'Lightning address copied'),
+                onEdit: _editLightningAddress,
               ),
-              SizedBox(height: 4.h),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(8.r),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _nostrNsec!.length > 24
-                            ? '${_nostrNsec!.substring(0, 12)}...${_nostrNsec!.substring(_nostrNsec!.length - 8)}'
-                            : _nostrNsec!,
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 12.sp,
-                          fontFamily: 'monospace',
-                        ),
+              SizedBox(height: 16.h),
+              if (_isLoading)
+                const SizedBox.shrink()
+              else if (!hasNostr)
+                _NostrSetupCard(
+                  onStart: _showNostrOnboarding,
+                  onImport: _editNostrKeys,
+                )
+              else
+                _NostrKeysCard(
+                  npub: _nostrNpub!,
+                  nsec: _nostrNsec,
+                  showNsec: _showNsec,
+                  connected: _relaysConnected > 0,
+                  onToggleNsec: _toggleNsec,
+                  onCopyNpub: () => _copy(_nostrNpub!, 'Public key copied'),
+                  onCopyNsec:
+                      () => _copy(
+                        _nostrNsec!,
+                        'Private key copied. Don\'t paste it anywhere you '
+                        'don\'t trust.',
                       ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: _nostrNsec!));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Private key copied! Keep it safe!'),
-                            backgroundColor: Colors.orange,
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Icon(
-                        Icons.copy,
-                        color: Colors.orange,
-                        size: 18.sp,
-                      ),
-                    ),
-                  ],
+                  onManage: _editNostrKeys,
                 ),
-              ),
+              SizedBox(height: 24.h),
+              const ProfileMenuSection(),
             ],
-          ],
-
-          SizedBox(height: 12.h),
-
-          // Edit Keys button
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: _editNostrKeys,
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppColors.borderColor),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                padding: EdgeInsets.symmetric(vertical: 10.h),
-              ),
-              child: Text(
-                'Manage Keys',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12.sp,
-                ),
-              ),
-            ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildLightningAddressCard(String? currentAddress) {
-    // Try to get address from Breez SDK first, then from Nostr profile
-    final breezAddress = BreezSparkService.lightningAddressDetails?.address;
-    final displayAddress = breezAddress ?? currentAddress;
-    final hasAddress = displayAddress != null && displayAddress.isNotEmpty;
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({
+    required this.name,
+    required this.username,
+    required this.bio,
+    required this.picture,
+    required this.loading,
+    required this.stats,
+  });
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16.r),
-        border:
-            hasAddress
-                ? Border.all(color: AppColors.accentGreen.withValues(alpha: 0.3))
-                : null,
-      ),
+  final String? name;
+  final String? username;
+  final String? bio;
+  final String? picture;
+  final bool loading;
+  final List<(String, String)>? stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final shownName = (name == null || name!.trim().isEmpty) ? 'You' : name!;
+    final size = 64.w;
+    return SabiCard(
+      padding: EdgeInsets.all(18.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: EdgeInsets.all(8.r),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                child: Icon(Icons.bolt, color: AppColors.primary, size: 20.sp),
+              ClipOval(
+                child:
+                    picture == null
+                        ? SabiInitialAvatar(name: shownName, size: size)
+                        : Image.network(
+                          picture!,
+                          width: size,
+                          height: size,
+                          fit: BoxFit.cover,
+                          errorBuilder:
+                              (_, __, ___) => SabiInitialAvatar(
+                                name: shownName,
+                                size: size,
+                              ),
+                        ),
               ),
-              SizedBox(width: 12.w),
+              SizedBox(width: 14.w),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Lightning Address',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      shownName,
+                      style: AppText.h2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      hasAddress ? displayAddress : 'Setting up...',
-                      style: TextStyle(
-                        color:
-                            hasAddress
-                                ? AppColors.textPrimary
-                                : AppColors.textTertiary,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    if (username != null && username!.isNotEmpty) ...[
+                      SizedBox(height: 2.h),
+                      Text('@$username', style: AppText.label),
+                    ],
                   ],
                 ),
               ),
-              if (hasAddress) ...[
-                IconButton(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: displayAddress));
-                    HapticFeedback.lightImpact();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Lightning address copied!'),
-                        backgroundColor: AppColors.accentGreen,
-                        behavior: SnackBarBehavior.floating,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  icon: Icon(
-                    Icons.copy_rounded,
+              if (loading)
+                SizedBox(
+                  width: 18.w,
+                  height: 18.w,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2,
                     color: AppColors.primary,
-                    size: 20.sp,
                   ),
-                  tooltip: 'Copy',
                 ),
-                IconButton(
-                  onPressed: () => _showEditLightningAddressModalNew(),
-                  icon: Icon(
-                    Icons.edit_rounded,
-                    color: AppColors.textSecondary,
-                    size: 20.sp,
-                  ),
-                  tooltip: 'Edit',
-                ),
-              ],
             ],
           ),
-          
+          if (bio != null && bio!.trim().isNotEmpty) ...[
+            SizedBox(height: 14.h),
+            Text(bio!, style: AppText.body),
+          ],
+          if (stats != null) ...[
+            SizedBox(height: 14.h),
+            Row(
+              children: [
+                for (final (label, value) in stats!) ...[
+                  Text(value, style: AppText.title),
+                  SizedBox(width: 4.w),
+                  Text(label, style: AppText.caption),
+                  SizedBox(width: 18.w),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
-
-  Future<void> _showEditLightningAddressModalNew() async {
-    final currentUsername =
-        BreezSparkService.lightningAddressDetails?.username ?? '';
-    final hasExisting = BreezSparkService.lightningAddressDetails != null;
-
-    final result = await showEditLightningAddressModal(
-      context: context,
-      currentUsername: currentUsername,
-      hasExistingAddress: hasExisting,
-    );
-
-    if (result == true) {
-      // Refresh profile data
-      await _loadProfile();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Lightning address updated!'),
-            backgroundColor: AppColors.accentGreen,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
 }
 
-class _MenuItemTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final VoidCallback onTap;
-
-  const _MenuItemTile({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.onTap,
+class _LightningAddressCard extends StatelessWidget {
+  const _LightningAddressCard({
+    required this.address,
+    required this.onCopy,
+    required this.onEdit,
   });
+
+  final String? address;
+  final ValueChanged<String> onCopy;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16.r),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16.r),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: iconColor, size: 22.sp),
-            SizedBox(width: 14.w),
-            Expanded(
+    final has = address != null && address!.isNotEmpty;
+    return SabiCard(
+      padding: EdgeInsets.all(14.w),
+      child: Row(
+        children: [
+          const SabiToneIcon(icon: Iconsax.flash_1),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Lightning address', style: AppText.caption),
+                SizedBox(height: 2.h),
+                Text(
+                  has ? address! : 'Not set up yet',
+                  style:
+                      has
+                          ? AppText.title
+                          : AppText.body.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (has) ...[
+            IconButton(
+              tooltip: 'Copy',
+              onPressed: () => onCopy(address!),
+              icon: Icon(Iconsax.copy, size: 20.sp, color: AppColors.primary),
+            ),
+            IconButton(
+              tooltip: 'Edit',
+              onPressed: onEdit,
+              icon: Icon(
+                Iconsax.edit_2,
+                size: 20.sp,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ] else
+            // Without this there was no way to create an address here.
+            TextButton(
+              onPressed: onEdit,
               child: Text(
-                title,
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w400,
+                'Set up',
+                style: AppText.label.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              color: AppColors.textSecondary,
-              size: 22.sp,
+        ],
+      ),
+    );
+  }
+}
+
+class _NostrSetupCard extends StatelessWidget {
+  const _NostrSetupCard({required this.onStart, required this.onImport});
+
+  final VoidCallback onStart;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    return SabiCard(
+      padding: EdgeInsets.all(18.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SabiToneIcon(
+            icon: Iconsax.profile_2user,
+            tone: SabiTone.purple,
+          ),
+          SizedBox(height: 14.h),
+          Text('Set up your Nostr profile', style: AppText.title),
+          SizedBox(height: 4.h),
+          Text(
+            'A social identity you own. Get zaps, share your profile and '
+            'message other Bitcoiners.',
+            style: AppText.body,
+          ),
+          SizedBox(height: 16.h),
+          Row(
+            children: [
+              Expanded(
+                child: SabiButton(label: 'Get started', onPressed: onStart),
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: SabiButton(
+                  label: 'Import keys',
+                  secondary: true,
+                  onPressed: onImport,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NostrKeysCard extends StatelessWidget {
+  const _NostrKeysCard({
+    required this.npub,
+    required this.nsec,
+    required this.showNsec,
+    required this.connected,
+    required this.onToggleNsec,
+    required this.onCopyNpub,
+    required this.onCopyNsec,
+    required this.onManage,
+  });
+
+  final String npub;
+  final String? nsec;
+  final bool showNsec;
+  final bool connected;
+  final VoidCallback onToggleNsec;
+  final VoidCallback onCopyNpub;
+  final VoidCallback onCopyNsec;
+  final VoidCallback onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasNsec = nsec != null && nsec!.isNotEmpty;
+    return SabiCard(
+      padding: EdgeInsets.all(16.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Nostr identity', style: AppText.title)),
+              SabiBadge(
+                label: connected ? 'Connected' : 'Connecting',
+                tone: connected ? SabiTone.green : SabiTone.yellow,
+              ),
+            ],
+          ),
+          SizedBox(height: 14.h),
+          _KeyRow(
+            label: 'Public key',
+            value: shortKey(npub),
+            action: IconButton(
+              tooltip: 'Copy public key',
+              onPressed: onCopyNpub,
+              icon: Icon(Iconsax.copy, size: 18.sp, color: AppColors.primary),
             ),
+          ),
+          if (hasNsec) ...[
+            SizedBox(height: 10.h),
+            _KeyRow(
+              label: 'Private key',
+              value: showNsec ? shortKey(nsec!) : '•••• •••• •••• ••••',
+              danger: showNsec,
+              action: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showNsec)
+                    IconButton(
+                      tooltip: 'Copy private key',
+                      onPressed: onCopyNsec,
+                      icon: Icon(
+                        Iconsax.copy,
+                        size: 18.sp,
+                        color: AppColors.accentRed,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: showNsec ? 'Hide private key' : 'Show private key',
+                    onPressed: onToggleNsec,
+                    icon: Icon(
+                      showNsec ? Iconsax.eye_slash : Iconsax.eye,
+                      size: 18.sp,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (showNsec) ...[
+              SizedBox(height: 10.h),
+              const SabiNotice(
+                icon: Iconsax.danger,
+                tone: SabiTone.red,
+                message:
+                    'Never share your private key. Anyone who has it can '
+                    'post as you.',
+              ),
+            ],
           ],
+          SizedBox(height: 14.h),
+          SabiButton(
+            label: 'Manage keys',
+            icon: Iconsax.key,
+            secondary: true,
+            onPressed: onManage,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KeyRow extends StatelessWidget {
+  const _KeyRow({
+    required this.label,
+    required this.value,
+    required this.action,
+    this.danger = false,
+  });
+
+  final String label;
+  final String value;
+  final Widget action;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.only(left: 14.w, right: 4.w, top: 8.h, bottom: 8.h),
+      decoration: BoxDecoration(
+        color:
+            danger
+                ? AppColors.accentRed.withValues(alpha: 0.08)
+                : AppColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(
+          color:
+              danger
+                  ? AppColors.accentRed.withValues(alpha: 0.3)
+                  : AppColors.line,
         ),
       ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppText.caption),
+                SizedBox(height: 2.h),
+                Text(
+                  value,
+                  style: AppText.title.copyWith(
+                    fontSize: 13.sp,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          action,
+        ],
+      ),
+    );
+  }
+}
+
+/// Edits the Nostr profile (photo, name, username, bio) and publishes it.
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({required this.profile});
+
+  final nostr_v2.NostrProfile? profile;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final _name = TextEditingController(
+    text: widget.profile?.displayName ?? widget.profile?.name ?? '',
+  );
+  late final _username = TextEditingController(
+    text: widget.profile?.name ?? '',
+  );
+  late final _bio = TextEditingController(text: widget.profile?.about ?? '');
+  late String? _pictureUrl = widget.profile?.picture;
+  Uint8List? _newPicture;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _username.dispose();
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 85,
+    );
+    if (image == null) return;
+    final bytes = await image.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _newPicture = bytes;
+      _pictureUrl = null;
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final service = nostr_v2.NostrProfileService();
+      var picture = _pictureUrl;
+      if (_newPicture != null) {
+        picture = await service.uploadImageBytes(
+          _newPicture!,
+          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+      }
+      final ok = await service.updateProfile(
+        name: _username.text.trim(),
+        displayName: _name.text.trim(),
+        about: _bio.text.trim(),
+        picture: picture,
+      );
+      if (!mounted) return;
+      if (ok) {
+        Navigator.pop(context, true);
+        return;
+      }
+      setState(() => _error = 'We couldn\'t publish your profile. Try again.');
+    } catch (e) {
+      debugPrint('Profile update failed: $e');
+      if (mounted) {
+        setState(
+          () =>
+              _error =
+                  'We couldn\'t publish your profile. Check your connection '
+                  'and try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = 88.w;
+    final avatarName = _name.text.trim().isEmpty ? 'You' : _name.text;
+    Widget avatar;
+    if (_newPicture != null) {
+      avatar = Image.memory(
+        _newPicture!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+      );
+    } else if (_pictureUrl != null) {
+      avatar = Image.network(
+        _pictureUrl!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder:
+            (_, __, ___) => SabiInitialAvatar(name: avatarName, size: size),
+      );
+    } else {
+      avatar = SabiInitialAvatar(name: avatarName, size: size);
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 16.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Edit profile', style: AppText.h2),
+              SizedBox(height: 20.h),
+              Center(
+                child: GestureDetector(
+                  onTap: _pickPhoto,
+                  child: Stack(
+                    children: [
+                      ClipOval(child: avatar),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: EdgeInsets.all(7.w),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.surface,
+                              width: 2,
+                            ),
+                          ),
+                          child: Icon(
+                            Iconsax.camera,
+                            size: 14.sp,
+                            color: AppColors.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(height: 20.h),
+              Text('Display name', style: AppText.label),
+              SizedBox(height: 8.h),
+              SabiTextField(
+                controller: _name,
+                hint: 'Your name',
+                onChanged: (_) => setState(() {}),
+              ),
+              SizedBox(height: 14.h),
+              Text('Username', style: AppText.label),
+              SizedBox(height: 8.h),
+              SabiTextField(
+                controller: _username,
+                hint: 'username',
+                prefix: Text('@', style: AppText.label),
+              ),
+              SizedBox(height: 14.h),
+              Text('Bio', style: AppText.label),
+              SizedBox(height: 8.h),
+              SabiTextField(
+                controller: _bio,
+                hint: 'A line or two about you',
+                maxLines: 3,
+                minLines: 3,
+              ),
+              SizedBox(height: 14.h),
+              SabiNotice(
+                icon: Iconsax.global,
+                tone: _error == null ? SabiTone.neutral : SabiTone.red,
+                message:
+                    _error ??
+                    'Your profile is public on Nostr. Anyone can see it.',
+              ),
+              SizedBox(height: 20.h),
+              SabiButton(label: 'Save', loading: _saving, onPressed: _save),
+              SizedBox(height: 4.h),
+              Center(
+                child: TextButton(
+                  onPressed: _saving ? null : () => Navigator.pop(context),
+                  child: Text('Cancel', style: AppText.label),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings, Backup & Recovery and (behind [FeatureFlags.ecashBeta]) the
+/// Ecash beta wallet.
+class ProfileMenuSection extends StatelessWidget {
+  const ProfileMenuSection({super.key});
+
+  void _open(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SabiSettingsGroup(
+      title: 'Wallet',
+      children: [
+        SabiSettingsRow(
+          icon: Iconsax.setting_2,
+          title: 'Settings',
+          subtitle: 'PIN, biometrics, language, notifications',
+          onTap: () => _open(context, const SettingsScreen()),
+        ),
+        SabiSettingsRow(
+          icon: Iconsax.shield_tick,
+          tone: SabiTone.green,
+          title: 'Backup & recovery',
+          subtitle: 'Your recovery phrase',
+          onTap: () => _open(context, const BackupRecoveryScreen()),
+        ),
+        // Hidden behind a compile-time flag (off by default).
+        if (FeatureFlags.ecashBeta)
+          SabiSettingsRow(
+            icon: Iconsax.coin_1,
+            tone: SabiTone.purple,
+            title: 'Ecash (beta)',
+            subtitle: 'Cashu test wallet. Not real money',
+            onTap: () => _open(context, const EcashBetaScreen()),
+          ),
+      ],
     );
   }
 }

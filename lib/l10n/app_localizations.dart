@@ -1089,6 +1089,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t convert to USD. Your money stays in sats for now.'**
   String get stableBalanceFailedNoRetry;
+
+  /// Bottom tab: home
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// Bottom tab: trade / marketplace
+  ///
+  /// In en, this message translates to:
+  /// **'Trade'**
+  String get navTrade;
+
+  /// Bottom tab: transaction history
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get navActivity;
+
+  /// Bills and top-ups (airtime, data, power, TV)
+  ///
+  /// In en, this message translates to:
+  /// **'Utilities'**
+  String get utilities;
+
+  /// Scan a QR code
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get scan;
+
+  /// Greeting before 12:00
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning'**
+  String get goodMorning;
+
+  /// Greeting 12:00-17:00
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon'**
+  String get goodAfternoon;
+
+  /// Greeting after 17:00
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening'**
+  String get goodEvening;
 }
 
 class _AppLocalizationsDelegate

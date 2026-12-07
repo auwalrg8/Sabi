@@ -37,7 +37,6 @@ already have.
 ```bash
 cp -n lib/config/breez_api_key.local.dart.example   lib/config/breez_api_key.local.dart
 cp -n lib/config/vtu_config.local.dart.example      lib/config/vtu_config.local.dart
-cp -n lib/config/hodl_hodl_config.local.dart.example lib/config/hodl_hodl_config.local.dart
 cp -n lib/firebase_options.dart.example             lib/firebase_options.dart
 cp -n android/app/google-services.json.example      android/app/google-services.json
 cp -n ios/Runner/GoogleService-Info.plist.example   ios/Runner/GoogleService-Info.plist
@@ -50,7 +49,6 @@ any target that already exists.
 |---|---|---|
 | `lib/config/breez_api_key.local.dart` | Yes (can stay empty) | Breez API key. Empty means the key comes from `--dart-define=BREEZ_API_KEY=...` or the remote config worker |
 | `lib/config/vtu_config.local.dart` | Yes (can stay empty) | VTU.ng credentials for airtime/data |
-| `lib/config/hodl_hodl_config.local.dart` | No | Hodl Hodl API keys for P2P |
 | `lib/firebase_options.dart` | Yes | Firebase client config (`flutterfire configure` generates the real one) |
 | `android/app/google-services.json` | Yes (Android) | Firebase Android config. `package_name` must stay `com.sabi.app` |
 | `ios/Runner/GoogleService-Info.plist` | Yes (iOS) | Firebase iOS config |
@@ -98,3 +96,19 @@ the `.example` templates above.
   file): you skipped step 3.
 - **Gradle error about `google-services.json` / no matching client**: the
   `package_name` in that file must be `com.sabi.app`.
+
+## Releasing
+
+Signed release APKs are built locally, so the upload keystore never leaves
+your machine:
+
+```bash
+scripts/release.sh 1.0.8               # published as the Latest release
+scripts/release.sh 1.0.8 --prerelease  # published as a pre-release
+```
+
+The script refuses to run with uncommitted changes or placeholder config. It
+bumps the build number, builds and verifies the signed APK, commits and tags
+`v1.0.8`, pushes, and creates the GitHub release with the APK attached. A
+copy of each APK is kept in `../sabi_wallet-releases/`. Requires `gh auth
+login` and the real config files plus `android/key.properties` from step 3.

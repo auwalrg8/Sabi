@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
-import 'package:sabi_wallet/services/breez_spark_service.dart';
-import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
-import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/home_screen.dart';
+import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
+import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
+
+import '../widgets/onboarding_widgets.dart';
 import 'seed_recovery_screen.dart';
 
+/// Welcome screen: create a new wallet or restore one from a recovery phrase.
 class EntryScreen extends ConsumerStatefulWidget {
   const EntryScreen({super.key});
 
@@ -20,168 +27,129 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
 
   Future<void> _createNewWallet() async {
     setState(() => _isLoading = true);
-
     try {
-      // Generate new wallet
       await BreezSparkService.initializeSparkSDK();
-
-      // Mark onboarding complete
       await BreezSparkService.setOnboardingComplete();
-
-      // Start webhook bridge for push notifications
       BreezWebhookBridgeService().startListening();
-      debugPrint('✅ BreezWebhookBridgeService started after wallet creation');
-
-      // Register FCM token for push notifications
       FCMTokenRegistrationService().registerToken();
-
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
-        );
-      }
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        (_) => false,
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error creating wallet: $e'),
-            backgroundColor: const Color(0xFFFF4D4F),
+      debugPrint('EntryScreen: wallet creation failed: $e');
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.accentRed,
+          content: Text(
+            'We couldn\'t create your wallet. Check your internet '
+            'connection and try again.',
           ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+        ),
+      );
     }
   }
 
-  Future<void> _restoreWallet() async {
-    if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const SeedRecoveryScreen()),
-      );
-    }
+  void _restoreWallet() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SeedRecoveryScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0C0C1A),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 16.h),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      'assets/images/sabi_logo.png',
-                      width: 132.w,
-                      fit: BoxFit.contain,
-                    ),
-                    SizedBox(height: 32.h),
-                    Text(
-                      'Welcome',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28.sp,
-                        fontWeight: FontWeight.w800,
-                        height: 1.2.h,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    SizedBox(height: 14.h),
-                    Text(
-                      'Keep your Bitcoin safe. Nobody can block your money or freeze your account.',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w500,
-                        height: 1.5.h,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
+              SabiBrandMark(height: 36.h),
+              const Spacer(),
+              Text('Your money,\nyour control.', style: AppText.display(36.sp)),
+              SizedBox(height: 12.h),
+              Text(
+                'Send, receive and spend Bitcoin in seconds. Nobody can '
+                'block your money or freeze your account.',
+                style: AppText.body.copyWith(fontSize: 15.sp),
               ),
-              // Buttons
-              Column(
-                children: [
-                  // Create Wallet Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56.h,
-                    child: ElevatedButton.icon(
-                      onPressed: _isLoading ? null : _createNewWallet,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFA500),
-                        disabledBackgroundColor: const Color(
-                          0xFFFFA500,
-                        ).withValues(alpha: 0.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                        elevation: 0,
-                      ),
-                      icon:
-                          _isLoading
-                              ? SizedBox(
-                                width: 20.w,
-                                height: 20.h,
-                                child: CircularProgressIndicator(
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    // Colors.black.withValues(alpha: 0.8),
-                                    AppColors.background,
-                                  ),
-                                  strokeWidth: 2,
-                                ),
-                              )
-                              : Icon(Icons.add, color: AppColors.background),
-                      label: Text(
-                        _isLoading ? 'Creating...' : 'Get Started',
-                        style: TextStyle(
-                          // color: Colors.black.withValues(alpha: 0.8),
-                          color: AppColors.background,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 12.h),
-                  // Restore Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56.h,
-                    child: OutlinedButton(
-                      onPressed: _isLoading ? null : _restoreWallet,
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: Color(0xFF1F2937),
-                          width: 1.5.w,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        'Restore',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              SizedBox(height: 28.h),
+              const _Point(
+                icon: Iconsax.flash_1,
+                tone: SabiTone.orange,
+                title: 'Instant payments',
+                body: 'Pay and get paid over Lightning in seconds.',
+              ),
+              const _Point(
+                icon: Iconsax.receipt_2,
+                tone: SabiTone.purple,
+                title: 'Pay your bills',
+                body: 'Airtime, data, electricity and cable TV.',
+              ),
+              const _Point(
+                icon: Iconsax.shield_tick,
+                tone: SabiTone.green,
+                title: 'Only you hold the keys',
+                body: 'Your wallet lives on this phone, not with us.',
+              ),
+              const Spacer(),
+              SabiButton(
+                label: _isLoading ? 'Creating your wallet…' : 'Get started',
+                loading: _isLoading,
+                onPressed: _createNewWallet,
+              ),
+              SizedBox(height: 10.h),
+              SabiButton(
+                label: 'I already have a wallet',
+                secondary: true,
+                onPressed: _isLoading ? null : _restoreWallet,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Point extends StatelessWidget {
+  const _Point({
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final SabiTone tone;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 14.h),
+      child: Row(
+        children: [
+          SabiToneIcon(icon: icon, tone: tone, size: 40.w),
+          SizedBox(width: 14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppText.title),
+                SizedBox(height: 2.h),
+                Text(body, style: AppText.caption),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

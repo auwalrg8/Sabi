@@ -309,7 +309,6 @@ class VtuService {
     required String discoCode,
     required String meterType,
     required double amountNaira,
-    required String phone,
   }) async {
     final amountSats = await nairaToSats(amountNaira);
 
@@ -336,7 +335,6 @@ class VtuService {
         discoCode: discoCode,
         meterType: meterType,
         amount: amountNaira.toInt(),
-        phone: formatPhoneNumber(phone),
       );
 
       if (apiResponse.success) {
@@ -705,20 +703,6 @@ class VtuService {
     );
   }
 
-  /// Get live data plans from VTU.ng
-  static Future<List<DataPlan>> getLiveDataPlans(
-    NetworkProvider network,
-  ) async {
-    try {
-      final vtuPlans = await VtuApiService.getDataPlans(network.code);
-      return vtuPlans.map((p) => p.toDataPlan(network)).toList();
-    } catch (e) {
-      debugPrint('⚠️ Failed to fetch live plans, using hardcoded: $e');
-      // Fallback to hardcoded plans
-      return DataPlan.getPlansForNetwork(network);
-    }
-  }
-
   /// Check VTU.ng agent balance
   static Future<VtuBalanceInfo> getAgentBalance() async {
     return await VtuApiService.getBalance();
@@ -770,54 +754,10 @@ class VtuService {
   // REFUND SYSTEM
   // ============================================================================
 
-  /// Request a refund for a failed order
-  /// Generates a Lightning invoice for the refund amount
-  /// Agent will pay this invoice to complete the refund
-  static Future<VtuOrder?> requestRefund(String orderId) async {
-    final order = await getOrder(orderId);
-    if (order == null) {
-      throw RefundException('Order not found');
-    }
-
-    // Validate order is eligible for refund
-    if (!order.canRequestRefund) {
-      if (order.status != VtuOrderStatus.failed) {
-        throw RefundException('Only failed orders can be refunded');
-      }
-      if (order.refundStatus != RefundStatus.none) {
-        throw RefundException(
-          'Refund already ${order.refundStatus.name.toLowerCase()}',
-        );
-      }
-    }
-
-    try {
-      debugPrint('💰 Requesting refund for order: $orderId');
-      debugPrint('   Amount: ${order.amountSats} sats');
-
-      // Generate Lightning invoice for the refund amount
-      final invoice = await BreezSparkService.createInvoice(
-        sats: order.amountSats,
-        memo: 'Refund: ${order.serviceName} - ${order.recipient}',
-      );
-
-      // Update order with refund info
-      final box = await _openOrdersBox();
-      final updatedOrder = order.copyWith(
-        refundStatus: RefundStatus.requested,
-        refundInvoice: invoice,
-        refundRequestedAt: DateTime.now(),
-      );
-
-      await box.put(orderId, jsonEncode(updatedOrder.toJson()));
-      debugPrint('✅ Refund requested - invoice generated');
-
-      return updatedOrder;
-    } catch (e) {
-      debugPrint('❌ Refund request failed: $e');
-      throw RefundException('Failed to generate refund invoice: $e');
-    }
-  }
+  // There is no way to request a new refund. Every release since
+  // v1.0.0-beta.1 delivers before it charges (see processAirtimePurchase), so
+  // a failed order never took the user's sats. Refunds requested by earlier
+  // builds can still be completed or cancelled below.
 
   /// Mark a refund as completed (called when payment is received)
   static Future<VtuOrder?> markRefundCompleted(String orderId) async {

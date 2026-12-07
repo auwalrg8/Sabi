@@ -82,6 +82,45 @@ class NotificationPreferences {
     'badgeEnabled': badgeEnabled,
   };
 
+  /// Reads the saved preferences (all on when nothing is saved). Works in
+  /// the background message isolate too.
+  static Future<NotificationPreferences> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return NotificationPreferences(
+        paymentsEnabled: prefs.getBool('notif_payments') ?? true,
+        p2pEnabled: prefs.getBool('notif_p2p') ?? true,
+        socialEnabled: prefs.getBool('notif_social') ?? true,
+        vtuEnabled: prefs.getBool('notif_vtu') ?? true,
+        soundEnabled: prefs.getBool('notif_sound') ?? true,
+        vibrationEnabled: prefs.getBool('notif_vibration') ?? true,
+        badgeEnabled: prefs.getBool('notif_badge') ?? true,
+      );
+    } catch (e) {
+      debugPrint('Notification preferences unavailable: $e');
+      return const NotificationPreferences();
+    }
+  }
+
+  /// Whether a notification of [type] should be shown.
+  bool allows(PushNotificationType type) => switch (type) {
+    PushNotificationType.paymentReceived ||
+    PushNotificationType.paymentSent => paymentsEnabled,
+    PushNotificationType.zapReceived ||
+    PushNotificationType.dmReceived => socialEnabled,
+    PushNotificationType.p2pTradeStarted ||
+    PushNotificationType.p2pPaymentMarked ||
+    PushNotificationType.p2pPaymentConfirmed ||
+    PushNotificationType.p2pFundsReleased ||
+    PushNotificationType.p2pTradeCancelled ||
+    PushNotificationType.p2pTradeDisputed ||
+    PushNotificationType.p2pNewMessage ||
+    PushNotificationType.p2pNewInquiry => p2pEnabled,
+    PushNotificationType.vtuOrderComplete ||
+    PushNotificationType.vtuOrderFailed => vtuEnabled,
+    PushNotificationType.rateAlert || PushNotificationType.general => true,
+  };
+
   factory NotificationPreferences.fromMap(Map<String, dynamic> map) {
     return NotificationPreferences(
       paymentsEnabled: map['paymentsEnabled'] as bool? ?? true,
@@ -102,30 +141,10 @@ class NotificationPreferencesNotifier
     _loadPreferences();
   }
 
-  static const String _prefsKey = 'notification_preferences';
-
+  /// Load the saved choices; they used to be saved but never read back,
+  /// so every switch reset to on at the next launch.
   Future<void> _loadPreferences() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final json = prefs.getString(_prefsKey);
-
-      if (json != null) {
-        // Parse JSON and load preferences
-        // For simplicity, using individual keys
-        state = NotificationPreferences(
-          paymentsEnabled: prefs.getBool('notif_payments') ?? true,
-          p2pEnabled: prefs.getBool('notif_p2p') ?? true,
-          socialEnabled: prefs.getBool('notif_social') ?? true,
-          vtuEnabled: prefs.getBool('notif_vtu') ?? true,
-          soundEnabled: prefs.getBool('notif_sound') ?? true,
-          vibrationEnabled: prefs.getBool('notif_vibration') ?? true,
-          badgeEnabled: prefs.getBool('notif_badge') ?? true,
-        );
-      }
-      debugPrint('✅ Notification preferences loaded');
-    } catch (e) {
-      debugPrint('❌ Error loading notification preferences: $e');
-    }
+    state = await NotificationPreferences.load();
   }
 
   Future<void> _savePreferences() async {

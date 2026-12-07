@@ -2,7 +2,7 @@
 enum NetworkProvider { mtn, glo, airtel, nineMobile }
 
 extension NetworkProviderExtension on NetworkProvider {
-  String get name {
+  String get label {
     switch (this) {
       case NetworkProvider.mtn:
         return 'MTN';
@@ -25,19 +25,6 @@ extension NetworkProviderExtension on NetworkProvider {
         return 'airtel';
       case NetworkProvider.nineMobile:
         return 'etisalat';
-    }
-  }
-
-  String get logo {
-    switch (this) {
-      case NetworkProvider.mtn:
-        return 'assets/icons/vtu/mtn.png';
-      case NetworkProvider.glo:
-        return 'assets/icons/vtu/glo.png';
-      case NetworkProvider.airtel:
-        return 'assets/icons/vtu/airtel.png';
-      case NetworkProvider.nineMobile:
-        return 'assets/icons/vtu/9mobile.png';
     }
   }
 
@@ -91,10 +78,14 @@ extension NetworkProviderExtension on NetworkProvider {
     }
   }
 
+  /// Detects the network from a number's prefix. Accepts local
+  /// ("0803…") and international ("+234 803…", "234803…") forms.
   static NetworkProvider? detectFromPhone(String phone) {
-    if (phone.length < 4) return null;
+    var digits = phone.replaceAll(RegExp(r'[^\d]'), '');
+    if (digits.startsWith('234')) digits = '0${digits.substring(3)}';
+    if (digits.length < 4) return null;
 
-    final prefix = phone.substring(0, 4);
+    final prefix = digits.substring(0, 4);
 
     for (final provider in NetworkProvider.values) {
       if (provider.prefixes.contains(prefix)) {

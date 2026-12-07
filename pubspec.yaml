@@ -1,7 +1,7 @@
 name: sabi_wallet
 description: Sabi Wallet - Non-custodial Bitcoin + Lightning wallet.
 publish_to: "none"
-version: 1.0.6+15
+version: 1.0.7+16
 
 environment:
   sdk: ^3.7.2
@@ -43,7 +43,6 @@ dependencies:
   path_provider: ^2.1.4
   path: ^1.8.3
   flutter_confetti: ^0.2.0
-  webview_flutter: ^4.0.7
   flutter_screenutil: ^5.9.3
   bip39: ^1.0.6
   uuid: ^4.5.0
@@ -100,14 +99,10 @@ flutter:
   uses-material-design: true
   generate: true # Enable localization generation
   assets:
-    - assets/icons/
-    # - assets/icons/receive.png
-    # - assets/icons/airtime.png
-    # - assets/icons/data.png
     - assets/fonts/
-    - assets/images/
     - assets/anim/
     - assets/audio/
+    - assets/brand/
   fonts:
     - family: Inter
       fonts:
@@ -118,4 +113,11 @@ flutter:
           weight: 600
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
+    # Display face for headlines and big amounts (matches the website).
+    - family: InterTight
+      fonts:
+        - asset: assets/fonts/InterTight-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/InterTight-ExtraBold.ttf
+          weight: 800
 

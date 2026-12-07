@@ -10,6 +10,12 @@ class SendTransaction {
   final int? feeSats;
   final String? bolt11; // Store bolt11 invoice for later sending
 
+  /// Symbol of the currency [amount] and [fee] are in.
+  final String fiatSymbol;
+
+  /// True for a Bitcoin on-chain send, false for Lightning.
+  final bool isOnchain;
+
   const SendTransaction({
     required this.recipient,
     required this.amount,
@@ -19,6 +25,8 @@ class SendTransaction {
     this.amountSats,
     this.feeSats,
     this.bolt11,
+    this.fiatSymbol = '₦',
+    this.isOnchain = false,
   });
 
   double get total => amount + fee;

@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_options.dart';
+import 'firebase/firebase_notification_providers.dart';
 
 /// Global instance for background isolate use
 /// This ensures the same instance is used after initialization
@@ -65,6 +66,14 @@ Future<void> _handleBackgroundMessageInternal(RemoteMessage message) async {
   final messageType = message.data['type'] as String?;
   if (messageType == 'sync' || messageType == 'wake_device') {
     debugPrint('🔄 [Background] Received sync trigger message');
+    return;
+  }
+
+  // Respect the categories the user turned off in notification settings.
+  final notificationPrefs = await NotificationPreferences.load();
+  if (!notificationPrefs.allows(
+    FirebaseNotificationService._getNotificationType(messageType),
+  )) {
     return;
   }
 
@@ -626,6 +635,8 @@ class FirebaseNotificationService {
 
     // Determine notification type and channel
     final type = _getNotificationType(data['type'] as String?);
+    final prefs = await NotificationPreferences.load();
+    if (!prefs.allows(type)) return;
     final channelId = _getChannelForType(type);
     final channelName = _getChannelNameForType(type);
 
@@ -647,12 +658,12 @@ class FirebaseNotificationService {
           priority: _getPriorityForType(type),
           icon: 'ic_notification',
           color: const Color(0xFFF7931A),
-          enableVibration: true,
-          playSound: true,
+          enableVibration: prefs.vibrationEnabled,
+          playSound: prefs.soundEnabled,
         ),
-        iOS: const DarwinNotificationDetails(
-          presentSound: true,
-          presentBadge: true,
+        iOS: DarwinNotificationDetails(
+          presentSound: prefs.soundEnabled,
+          presentBadge: prefs.badgeEnabled,
           presentAlert: true,
         ),
       ),
