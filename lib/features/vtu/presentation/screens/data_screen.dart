@@ -78,15 +78,15 @@ class _DataScreenState extends ConsumerState<DataScreen> {
       _plans = [];
     });
 
-    List<DataPlan> plans;
+    // Only live plans are offered: their variation ids and prices are what
+    // the provider will accept and charge.
+    var plans = <DataPlan>[];
     String? error;
     try {
       final vtuPlans = await VtuApiService.getDataPlans(network.code);
       plans = vtuPlans.map((p) => p.toDataPlan(network)).toList();
     } catch (_) {
-      error =
-          'Couldn\'t reach the plan list. Showing saved plans; prices may have changed.';
-      plans = DataPlan.getPlansForNetwork(network);
+      error = 'Check your connection and try again.';
     }
 
     if (!mounted || request != _planRequest) return;
@@ -178,9 +178,12 @@ class _DataScreenState extends ConsumerState<DataScreen> {
           const BillLoading('Loading plans…')
         else if (_plans.isEmpty)
           BillEmpty(
-            icon: Iconsax.wifi,
-            title: 'No plans available',
-            message: 'Try again in a moment.',
+            icon: _loadError != null ? Iconsax.warning_2 : Iconsax.wifi,
+            title:
+                _loadError != null
+                    ? 'Couldn\'t load data plans'
+                    : 'No plans available right now',
+            message: _loadError ?? 'Please try again in a little while.',
             action: BillLinkButton(
               label: 'Retry',
               icon: Iconsax.refresh,
@@ -188,14 +191,6 @@ class _DataScreenState extends ConsumerState<DataScreen> {
             ),
           )
         else ...[
-          if (_loadError != null) ...[
-            SabiNotice(
-              message: _loadError!,
-              icon: Iconsax.warning_2,
-              tone: SabiTone.yellow,
-            ),
-            SizedBox(height: 12.h),
-          ],
           if (groupKeys.length > 1) ...[
             BillChipRow(
               children: [

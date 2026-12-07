@@ -133,13 +133,13 @@ class _VtuOrderHistoryScreenState extends ConsumerState<VtuOrderHistoryScreen> {
   }
 }
 
-class _OrderCard extends ConsumerWidget {
+class _OrderCard extends StatelessWidget {
   final VtuOrder order;
 
   const _OrderCard({required this.order});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final hasToken = billHasMeterToken(order);
     final inProgress =
         order.status == VtuOrderStatus.pending ||
@@ -196,7 +196,10 @@ class _OrderCard extends ConsumerWidget {
               Icon(Iconsax.flash_1, color: AppColors.primary, size: 14.sp),
               SizedBox(width: 4.w),
               Text(
-                sabiSats(order.amountSats),
+                order.status == VtuOrderStatus.failed &&
+                        order.refundStatus == RefundStatus.none
+                    ? 'Not charged'
+                    : sabiSats(order.amountSats),
                 style: AppText.caption.copyWith(color: AppColors.textSecondary),
               ),
               const Spacer(),
@@ -243,22 +246,22 @@ class _OrderCard extends ConsumerWidget {
                       : 'Being delivered by the provider.',
             ),
           ],
-          if (order.status == VtuOrderStatus.failed &&
-              order.errorMessage != null) ...[
+          if (order.status == VtuOrderStatus.failed) ...[
             SizedBox(height: 12.h),
             SabiNotice(
               icon: Iconsax.info_circle,
               tone: SabiTone.red,
-              message: order.errorMessage!,
-            ),
-          ],
-          if (order.canRequestRefund) ...[
-            SizedBox(height: 12.h),
-            SabiButton(
-              label: 'Request refund',
-              icon: Iconsax.money_recive,
-              secondary: true,
-              onPressed: () => _requestRefund(context, ref),
+              message: [
+                if (order.errorMessage != null)
+                  RegExp(r'[.!?]$').hasMatch(order.errorMessage!.trim())
+                      ? order.errorMessage!.trim()
+                      : '${order.errorMessage!.trim()}.',
+                // Orders are delivered before they are paid, so a failed
+                // order's sats never left the wallet. Refunds shown below
+                // come from older builds.
+                if (order.refundStatus == RefundStatus.none)
+                  'You weren\'t charged for this order.',
+              ].join(' '),
             ),
           ],
           if (order.hasRefundPending) ...[
@@ -289,78 +292,6 @@ class _OrderCard extends ConsumerWidget {
       value.length <= 12
           ? value
           : '${value.substring(0, 5)}…${value.substring(value.length - 4)}';
-
-  Future<void> _requestRefund(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      builder:
-          (sheetContext) => SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 20.h),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SabiToneIcon(
-                    icon: Iconsax.money_recive,
-                    tone: SabiTone.orange,
-                    size: 56.w,
-                  ),
-                  SizedBox(height: 16.h),
-                  Text('Request a refund?', style: AppText.h2),
-                  SizedBox(height: 8.h),
-                  Text(
-                    'We\'ll create a Lightning invoice for ${sabiSats(order.amountSats)}. The agent pays it to refund you.',
-                    style: AppText.body,
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(height: 22.h),
-                  SabiButton(
-                    label: 'Request refund',
-                    onPressed: () => Navigator.pop(sheetContext, true),
-                  ),
-                  SizedBox(height: 10.h),
-                  SabiButton(
-                    label: 'Cancel',
-                    secondary: true,
-                    onPressed: () => Navigator.pop(sheetContext, false),
-                  ),
-                ],
-              ),
-            ),
-          ),
-    );
-
-    if (confirmed != true || !context.mounted) return;
-
-    // Capture these before the await: the card can be rebuilt (and its
-    // context unmounted) when the orders provider refreshes.
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final messenger = ScaffoldMessenger.of(context);
-    final notifier = ref.read(vtuOrdersProvider.notifier);
-
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      useRootNavigator: true,
-      builder:
-          (_) => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-    );
-
-    try {
-      final updatedOrder = await notifier.requestRefund(order.id);
-      navigator.pop();
-      if (updatedOrder != null && navigator.mounted) {
-        RefundDialog.show(navigator.context, updatedOrder);
-      }
-    } catch (e) {
-      navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('Couldn\'t request the refund: $e')),
-      );
-    }
-  }
 }
 
 class _RefundStatusRow extends StatelessWidget {

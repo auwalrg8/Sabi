@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
@@ -26,6 +27,14 @@ class VtuSuccessScreen extends StatelessWidget {
     VtuServiceType.cableTv => 'Smartcard number',
     _ => 'Phone number',
   };
+
+  void _shareToken(String token) => SharePlus.instance.share(
+    ShareParams(
+      text:
+          '${order.serviceName} token for meter ${order.recipient}: '
+          '${billFormatToken(token)} (${billNaira(order.amountNaira)})',
+    ),
+  );
 
   void _done(BuildContext context) =>
       Navigator.popUntil(context, (route) => route.isFirst);
@@ -86,7 +95,15 @@ class VtuSuccessScreen extends StatelessWidget {
                     SizedBox(height: 24.h),
                     if (hasToken) ...[
                       BillTokenCard(token: reference!),
-                      SizedBox(height: 12.h),
+                      SizedBox(height: 8.h),
+                      Align(
+                        child: BillLinkButton(
+                          label: 'Share token',
+                          icon: Iconsax.export_1,
+                          onTap: () => _shareToken(reference),
+                        ),
+                      ),
+                      SizedBox(height: 8.h),
                     ],
                     SabiDetailsCard(
                       rows: [

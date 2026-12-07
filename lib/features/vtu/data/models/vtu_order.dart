@@ -241,10 +241,6 @@ class VtuOrder {
     );
   }
 
-  /// Check if this order is eligible for refund
-  bool get canRequestRefund =>
-      status == VtuOrderStatus.failed && refundStatus == RefundStatus.none;
-
   /// Check if refund was requested but not yet completed
   bool get hasRefundPending => refundStatus == RefundStatus.requested;
 

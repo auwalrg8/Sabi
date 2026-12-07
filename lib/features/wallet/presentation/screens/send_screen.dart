@@ -8,6 +8,7 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/core/widgets/widgets.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/recipient.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
@@ -220,9 +221,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   int? _parseBolt11AmountSats(String invoice) {
     final normalized = invoice.trim().toLowerCase();
-    final match = RegExp(r'^ln(?:bc|tb|bcrt)(\d+)([munp]?)').firstMatch(
-      normalized,
-    );
+    final match = RegExp(
+      r'^ln(?:bc|tb|bcrt)(\d+)([munp]?)',
+    ).firstMatch(normalized);
     if (match == null) return null;
     final digits = match.group(1);
     final unit = match.group(2);
@@ -414,21 +415,12 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   /// Asks for the app PIN. Returns true when it matches, or when no app PIN
   /// is set (there is nothing to check against).
-  Future<bool> _verifyPin() async {
-    final storage = ref.read(secureStorageServiceProvider);
-    if (!await storage.hasPinCode()) return true;
-    if (!mounted) return false;
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder:
-          (_) => _PinSheet(
-            threshold: _fiatLabel(_pinThresholdFiat),
-            verify: storage.verifyPinCode,
-          ),
-    );
-    return ok ?? false;
-  }
+  Future<bool> _verifyPin() => sabiConfirmPin(
+    context,
+    ref.read(secureStorageServiceProvider),
+    message:
+        'Payments above ${_fiatLabel(_pinThresholdFiat)} need your app PIN.',
+  );
 
   Future<void> _executeSend() async {
     if (_recipient == null) {
@@ -894,10 +886,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       onTap: () => setState(() => _step = _SendStep.recipient),
       child: Row(
         children: [
-          SabiInitialAvatar(
-            name: _isBitcoinAddress ? '₿' : name,
-            size: 36.w,
-          ),
+          SabiInitialAvatar(name: _isBitcoinAddress ? '₿' : name, size: 36.w),
           SizedBox(width: 12.w),
           Expanded(
             child: Column(
@@ -1115,9 +1104,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           children: [
             const SabiToneIcon(icon: Iconsax.warning_2, tone: SabiTone.red),
             SizedBox(width: 12.w),
-            Expanded(
-              child: Text('Could not load fees', style: AppText.title),
-            ),
+            Expanded(child: Text('Could not load fees', style: AppText.title)),
             TextButton(
               onPressed: () => _prepareBitcoinPayment(_amountSats()),
               child: const Text('Retry'),
@@ -1144,10 +1131,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         children: [
           Text('Network fee', style: AppText.title),
           SizedBox(height: 2.h),
-          Text(
-            'Pay more to confirm faster.',
-            style: AppText.caption,
-          ),
+          Text('Pay more to confirm faster.', style: AppText.caption),
           SizedBox(height: 14.h),
           Row(
             children: [
@@ -1217,8 +1201,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  color:
-                      isSelected ? AppColors.primary : AppColors.textPrimary,
+                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
                   fontSize: 12.sp,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1235,140 +1218,6 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 ),
               ),
               Text('sats', style: AppText.caption.copyWith(fontSize: 10.sp)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Bottom sheet that checks the app PIN before a large payment.
-class _PinSheet extends StatefulWidget {
-  const _PinSheet({required this.threshold, required this.verify});
-
-  final String threshold;
-  final Future<bool> Function(String pin) verify;
-
-  @override
-  State<_PinSheet> createState() => _PinSheetState();
-}
-
-class _PinSheetState extends State<_PinSheet> {
-  final _controller = TextEditingController();
-  String? _error;
-  bool _checking = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_checking) return;
-    final pin = _controller.text.trim();
-    if (pin.length != 4) {
-      setState(() => _error = 'Enter your 4-digit PIN');
-      return;
-    }
-    setState(() {
-      _checking = true;
-      _error = null;
-    });
-    final ok = await widget.verify(pin);
-    if (!mounted) return;
-    if (ok) {
-      Navigator.pop(context, true);
-    } else {
-      HapticFeedback.heavyImpact();
-      _controller.clear();
-      setState(() {
-        _checking = false;
-        _error = 'Incorrect PIN';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 20.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SabiToneIcon(icon: Iconsax.lock_1, size: 56.w),
-              SizedBox(height: 16.h),
-              Text('Enter your PIN', style: AppText.h2),
-              SizedBox(height: 6.h),
-              Text(
-                'Payments above ${widget.threshold} need your app PIN.',
-                textAlign: TextAlign.center,
-                style: AppText.body,
-              ),
-              SizedBox(height: 20.h),
-              SizedBox(
-                width: 200.w,
-                child: TextField(
-                  controller: _controller,
-                  autofocus: true,
-                  obscureText: true,
-                  maxLength: 4,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  onChanged: (v) {
-                    if (v.length == 4) _submit();
-                  },
-                  onSubmitted: (_) => _submit(),
-                  cursorColor: AppColors.primary,
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 26.sp,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 18,
-                  ),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    filled: true,
-                    fillColor: AppColors.surfaceSoft,
-                    errorText: _error,
-                    contentPadding: EdgeInsets.symmetric(vertical: 14.h),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: const BorderSide(color: AppColors.lineStrong),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: const BorderSide(color: AppColors.primary),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: const BorderSide(color: AppColors.accentRed),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      borderSide: const BorderSide(color: AppColors.accentRed),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(height: 20.h),
-              SabiButton(
-                label: 'Confirm',
-                loading: _checking,
-                onPressed: _submit,
-              ),
-              SizedBox(height: 8.h),
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('Cancel', style: AppText.label),
-              ),
             ],
           ),
         ),

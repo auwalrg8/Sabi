@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 import '../../data/models/models.dart';
@@ -49,7 +51,13 @@ class VtuConfirmScreen extends ConsumerStatefulWidget {
 }
 
 class _VtuConfirmScreenState extends ConsumerState<VtuConfirmScreen> {
+  /// Same rule as the send flow: purchases above this need the app PIN.
+  static const double _pinThresholdNaira = 10000;
+
   bool _isProcessing = false;
+
+  /// Set once the PIN has been entered, so "Try again" doesn't ask again.
+  bool _pinVerified = false;
   bool _infoLoaded = false;
   int _amountSats = 0;
   int _userBalance = 0;
@@ -121,6 +129,17 @@ class _VtuConfirmScreenState extends ConsumerState<VtuConfirmScreen> {
       return;
     }
 
+    if (widget.amountNaira > _pinThresholdNaira && !_pinVerified) {
+      final ok = await sabiConfirmPin(
+        context,
+        ref.read(secureStorageServiceProvider),
+        message:
+            'Bill payments above ${billNaira(_pinThresholdNaira)} need your app PIN.',
+      );
+      if (!ok || !mounted) return;
+      _pinVerified = true;
+    }
+
     HapticFeedback.mediumImpact();
     setState(() {
       _isProcessing = true;
@@ -156,7 +175,6 @@ class _VtuConfirmScreenState extends ConsumerState<VtuConfirmScreen> {
             discoCode: widget.electricityProvider?.code ?? '',
             meterType: widget.meterType?.code ?? 'prepaid',
             amountNaira: widget.amountNaira,
-            phone: widget.phone ?? widget.recipient,
           );
 
         case VtuServiceType.cableTv:

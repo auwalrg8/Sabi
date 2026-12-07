@@ -228,7 +228,7 @@ class VtuApiService {
 
       if (data['code'] != 'success') {
         debugPrint('⚠️ Data plans error: ${data['message']}');
-        return [];
+        throw Exception(data['message'] ?? 'Could not load data plans');
       }
 
       final plans = <VtuDataPlan>[];
@@ -264,8 +264,9 @@ class VtuApiService {
       debugPrint('📊 Loaded ${plans.length} data plans for $networkCode');
       return plans;
     } catch (e) {
+      // Rethrow so the caller can tell "couldn't load" from "no plans".
       debugPrint('❌ VTU Data plans error: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -402,8 +403,9 @@ class VtuApiService {
     required String discoCode,
     required String meterType,
     required int amount,
-    required String phone,
   }) async {
+    // The v2 electricity endpoint takes no phone number: the token is
+    // returned in the response and shown in the app.
     try {
       debugPrint('⚡ [API v2] Buying electricity: ₦$amount for $meterNumber');
 
