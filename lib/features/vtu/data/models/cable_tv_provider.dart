@@ -2,7 +2,7 @@
 enum CableTvProvider { dstv, gotv, startimes }
 
 extension CableTvProviderExtension on CableTvProvider {
-  String get name {
+  String get label {
     switch (this) {
       case CableTvProvider.dstv:
         return 'DStv';
