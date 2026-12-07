@@ -34,6 +34,10 @@ class PaymentRecord {
   final String? txid;
   final bool isIncoming;
 
+  /// SDK status of the payment. Null for records the app creates itself
+  /// (e.g. recorded on-chain claims), which are always settled.
+  final PaymentStatus? status;
+
   PaymentRecord({
     required this.id,
     required this.amountSats,
@@ -43,6 +47,7 @@ class PaymentRecord {
     this.bolt11,
     this.txid,
     this.isIncoming = true,
+    this.status,
   });
 }
 
@@ -1293,6 +1298,7 @@ class BreezSparkService {
       bolt11: _extractInvoice(p.details),
       txid: _extractOnchainTxId(p.details),
       isIncoming: p.paymentType == PaymentType.receive,
+      status: p.status,
     );
   }
 

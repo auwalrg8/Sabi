@@ -3,8 +3,13 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 
+/// Full-screen celebration shown when an incoming payment lands.
+/// Closes on tap or after 10 seconds.
 class PaymentReceivedScreen extends StatefulWidget {
   final int amountSats;
   final String description;
@@ -21,74 +26,74 @@ class PaymentReceivedScreen extends StatefulWidget {
 
 class _PaymentReceivedScreenState extends State<PaymentReceivedScreen>
     with TickerProviderStateMixin {
-  late AnimationController _scaleController;
-  late AnimationController _fadeController;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _fadeAnimation;
+  static const _maxFallingSats = 30;
+
+  late final AnimationController _scaleController;
+  late final AnimationController _fadeController;
+  late final Animation<double> _scaleAnimation;
+  late final Animation<double> _fadeAnimation;
 
   final List<FallingSat> _fallingSats = [];
   Timer? _satTimer;
+  Timer? _autoCloseTimer;
   final Random _random = Random();
 
   @override
   void initState() {
     super.initState();
-
-    // Haptic feedback
     HapticFeedback.heavyImpact();
 
-    // Scale animation for amount
     _scaleController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-
     _scaleAnimation = CurvedAnimation(
       parent: _scaleController,
       curve: Curves.elasticOut,
     );
-
-    // Fade animation for text
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-
     _fadeAnimation = CurvedAnimation(
       parent: _fadeController,
       curve: Curves.easeIn,
     );
 
-    // Start animations
     _scaleController.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
       if (mounted) _fadeController.forward();
     });
 
-    // Start falling sats animation
     _startFallingSats();
+    _autoCloseTimer = Timer(const Duration(seconds: 10), _close);
+  }
 
-    // Auto close after 10 seconds
-    Future.delayed(const Duration(seconds: 10), () {
-      if (mounted) Navigator.of(context).pop();
-    });
+  void _close() {
+    if (!mounted) return;
+    // Only close this screen, never a route pushed on top of it.
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      Navigator.of(context).pop();
+    }
   }
 
   void _startFallingSats() {
     _satTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
-      if (mounted && _fallingSats.length < 30) {
-        setState(() {
-          _fallingSats.add(
-            FallingSat(
-              left: _random.nextDouble() * MediaQuery.of(context).size.width,
-              animationController: AnimationController(
-                duration: Duration(milliseconds: 1500 + _random.nextInt(1000)),
-                vsync: this,
-              )..forward(),
-            ),
-          );
-        });
+      if (!mounted || _fallingSats.length >= _maxFallingSats) {
+        timer.cancel();
+        return;
       }
+      setState(() {
+        _fallingSats.add(
+          FallingSat(
+            left: _random.nextDouble() * MediaQuery.of(context).size.width,
+            animationController: AnimationController(
+              duration: Duration(milliseconds: 1500 + _random.nextInt(1000)),
+              vsync: this,
+            )..forward(),
+          ),
+        );
+      });
     });
   }
 
@@ -97,133 +102,75 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen>
     _scaleController.dispose();
     _fadeController.dispose();
     _satTimer?.cancel();
-    for (var sat in _fallingSats) {
+    _autoCloseTimer?.cancel();
+    for (final sat in _fallingSats) {
       sat.animationController.dispose();
     }
     super.dispose();
   }
 
-  String _formatSats(int sats) {
-    return sats.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (match) => '${match[1]},',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black.withValues(alpha: 0.85),
+      backgroundColor: AppColors.background,
       body: GestureDetector(
-        onTap: () => Navigator.of(context).pop(),
+        behavior: HitTestBehavior.opaque,
+        onTap: _close,
         child: Stack(
           children: [
-            // Falling sats
-            ..._fallingSats.map((sat) => _buildFallingSat(sat)),
-
-            // Main content
+            ..._fallingSats.map(_buildFallingSat),
             Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Success icon
-                  FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Container(
-                      width: 100.w,
-                      height: 100.h,
-                      decoration: BoxDecoration(
-                        color: AppColors.accentGreen.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.check_circle,
-                        size: 60.sp,
-                        color: AppColors.accentGreen,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 40.h),
-
-                  // "Payment Received" text
-                  FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Text(
-                      'Payment Received',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 20.h),
-
-                  // Amount with scale animation
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Column(
-                      children: [
-                        Text(
-                          '+${_formatSats(widget.amountSats)}',
-                          style: TextStyle(
-                            color: AppColors.accentGreen,
-                            fontSize: 64.sp,
-                            fontWeight: FontWeight.w900,
-                            height: 1.0.h,
-                          ),
-                        ),
-                        SizedBox(height: 8.h),
-                        Text(
-                          'SATS',
-                          style: TextStyle(
-                            color: AppColors.accentGreen,
-                            fontSize: 20.sp,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 4.w,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 30.h),
-
-                  // Description if available
-                  if (widget.description.isNotEmpty)
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 32.w),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     FadeTransition(
                       opacity: _fadeAnimation,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 40.w),
+                      child: const SabiResultBadge(
+                        icon: Iconsax.arrow_down,
+                        tone: SabiTone.green,
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Text('Payment received', style: AppText.h1),
+                    ),
+                    SizedBox(height: 14.h),
+                    ScaleTransition(
+                      scale: _scaleAnimation,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SabiAmountText(
+                          amount: '+${sabiGroup(widget.amountSats)}',
+                          suffix: 'sats',
+                          size: 56.sp,
+                          color: AppColors.accentGreen,
+                        ),
+                      ),
+                    ),
+                    if (widget.description.isNotEmpty) ...[
+                      SizedBox(height: 18.h),
+                      FadeTransition(
+                        opacity: _fadeAnimation,
                         child: Text(
                           widget.description,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.7),
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.w400,
-                          ),
+                          style: AppText.body.copyWith(fontSize: 15.sp),
                         ),
                       ),
-                    ),
-
-                  SizedBox(height: 60.h),
-
-                  // Tap to dismiss hint
-                  FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Text(
-                      'Tap anywhere to dismiss',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w400,
+                    ],
+                    SizedBox(height: 48.h),
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Text(
+                        'Tap anywhere to close',
+                        style: AppText.caption,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -243,21 +190,19 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen>
           left: sat.left,
           top: progress * screenHeight - 30,
           child: Opacity(
-            opacity: 1.0 - progress,
-            child: Transform.rotate(
-              angle: progress * 2 * pi,
-              child: Text(
-                '₿',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 24.sp,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+            opacity: (1.0 - progress) * 0.8,
+            child: Transform.rotate(angle: progress * 2 * pi, child: child),
           ),
         );
       },
+      child: Text(
+        '₿',
+        style: TextStyle(
+          color: AppColors.primary,
+          fontSize: 22.sp,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
