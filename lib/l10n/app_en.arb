@@ -231,5 +231,37 @@
       }
     }
   },
-  "stableBalanceFailedNoRetry": "Couldn't convert to USD. Your money stays in sats for now."
+  "stableBalanceFailedNoRetry": "Couldn't convert to USD. Your money stays in sats for now.",
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Bottom tab: home"
+  },
+  "navTrade": "Trade",
+  "@navTrade": {
+    "description": "Bottom tab: trade / marketplace"
+  },
+  "navActivity": "Activity",
+  "@navActivity": {
+    "description": "Bottom tab: transaction history"
+  },
+  "utilities": "Utilities",
+  "@utilities": {
+    "description": "Bills and top-ups (airtime, data, power, TV)"
+  },
+  "scan": "Scan",
+  "@scan": {
+    "description": "Scan a QR code"
+  },
+  "goodMorning": "Good morning",
+  "@goodMorning": {
+    "description": "Greeting before 12:00"
+  },
+  "goodAfternoon": "Good afternoon",
+  "@goodAfternoon": {
+    "description": "Greeting 12:00-17:00"
+  },
+  "goodEvening": "Good evening",
+  "@goodEvening": {
+    "description": "Greeting after 17:00"
+  }
 }

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/pending_payments_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/recent_transactions_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/payment_detail_screen.dart';
@@ -12,7 +15,10 @@ import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 class TransactionsScreen extends ConsumerWidget {
-  const TransactionsScreen({super.key});
+  const TransactionsScreen({super.key, this.showBackButton = true});
+
+  /// False when shown as the Activity tab of the home shell.
+  final bool showBackButton;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,101 +92,42 @@ class TransactionsScreen extends ConsumerWidget {
                         final amountColor =
                             isInbound
                                 ? AppColors.accentGreen
-                                : const Color(0xFFFF4D4F);
+                                : const Color(0xFFE6E6F0);
                         final amountPrefix = isInbound ? '+' : '-';
 
                         final timeStr = date_utils.formatTransactionTime(
                           payment.paymentTime,
                         );
 
-                        return GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder:
-                                    (_) =>
-                                        PaymentDetailScreen(payment: payment),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            margin: EdgeInsets.only(bottom: 12.h),
-                            padding: EdgeInsets.all(16).w,
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(16.r),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 48.w,
-                                  height: 48.h,
-                                  decoration: BoxDecoration(
-                                    color:
-                                        isInbound
-                                            ? AppColors.accentGreen.withValues(
-                                              alpha: 0.1,
-                                            )
-                                            : const Color(
-                                              0xFFFF4D4F,
-                                            ).withValues(alpha: 0.1),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    isInbound
-                                        ? Icons.arrow_downward_rounded
-                                        : Icons.arrow_upward_rounded,
-                                    color: amountColor,
-                                    size: 24.sp,
-                                  ),
+                        final title =
+                            payment.description.isNotEmpty
+                                ? payment.description
+                                : (isInbound
+                                    ? AppLocalizations.of(context)!.received
+                                    : AppLocalizations.of(context)!.sent);
+
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: 10.h),
+                          child: SabiActivityRow(
+                            icon:
+                                isInbound
+                                    ? Iconsax.arrow_down
+                                    : Iconsax.arrow_up_3,
+                            tone: isInbound ? SabiTone.green : SabiTone.orange,
+                            title: title,
+                            meta: timeStr,
+                            amount: '$amountPrefix${payment.amountSats} sats',
+                            amountColor: amountColor,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (_) =>
+                                          PaymentDetailScreen(payment: payment),
                                 ),
-                                SizedBox(width: 12.w),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        isInbound
-                                            ? AppLocalizations.of(
-                                              context,
-                                            )!.received
-                                            : AppLocalizations.of(
-                                              context,
-                                            )!.sent,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 15.sp,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      SizedBox(height: 4.h),
-                                      Text(
-                                        timeStr,
-                                        style: TextStyle(
-                                          color: AppColors.textSecondary,
-                                          fontSize: 12.sp,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      '$amountPrefix${payment.amountSats} sats',
-                                      style: TextStyle(
-                                        color: amountColor,
-                                        fontSize: 15.sp,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         );
                       },
@@ -251,64 +198,47 @@ class TransactionsScreen extends ConsumerWidget {
 
   Widget _buildHeader(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 20.h),
+      padding: EdgeInsets.fromLTRB(
+        showBackButton ? 8.w : 20.w,
+        12.h,
+        20.w,
+        8.h,
+      ),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
-            onPressed: () => Navigator.pop(context),
+          if (showBackButton)
+            IconButton(
+              icon: const Icon(Iconsax.arrow_left, color: Colors.white),
+              onPressed: () => Navigator.pop(context),
+            ),
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context)!.navActivity,
+              style: AppText.h1,
+            ),
+          ),
+          SabiHeaderButton(
+            icon: Icons.currency_bitcoin_rounded,
+            tooltip: 'Pending Bitcoin deposits',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const UnclaimedDepositsScreen(),
+                ),
+              );
+            },
           ),
           SizedBox(width: 10.w),
-          Text(
-            'All Transactions',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          // Bitcoin pending deposits button
-          Material(
-            color: Colors.transparent,
-            child: Tooltip(
-              message: 'Pending Bitcoin Deposits',
-              child: IconButton(
-                icon: const Icon(
-                  Icons.currency_bitcoin_rounded,
-                  color: Color(0xFFF7931A),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const UnclaimedDepositsScreen(),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          // Debug button - tap 3 times to show
-          Material(
-            color: Colors.transparent,
-            child: Tooltip(
-              message: 'Payment Debug Info',
-              child: IconButton(
-                icon: const Icon(
-                  Icons.bug_report_outlined,
-                  color: AppColors.primary,
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PaymentDebugScreen(),
-                    ),
-                  );
-                },
-              ),
-            ),
+          SabiHeaderButton(
+            icon: Iconsax.code,
+            tooltip: 'Payment debug info',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PaymentDebugScreen()),
+              );
+            },
           ),
         ],
       ),
