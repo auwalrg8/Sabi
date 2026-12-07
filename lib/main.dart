@@ -378,9 +378,7 @@ class SabiWalletApp extends ConsumerWidget {
 
       home:
           hasWallet
-              ? BiometricAuthScreen(
-                child: const HomeScreen(),
-              ) // Wallet exists → authenticate with pin/biometrics → go to home
+              ? const BiometricAuthScreen() // Wallet exists → PIN/biometrics → Home
               : const SplashScreen(), // No wallet → show onboarding
       routes: {
         '/home': (context) => const HomeScreen(),

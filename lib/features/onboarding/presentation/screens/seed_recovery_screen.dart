@@ -1,15 +1,81 @@
+import 'package:bip39/bip39.dart' as bip39;
+// The English word list is not exported from the package's public API.
+// ignore: implementation_imports
+import 'package:bip39/src/wordlists/english.dart' as bip39_english;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
-import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
-import 'package:bip39/bip39.dart' as bip39;
+import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 
+import '../widgets/onboarding_widgets.dart';
+
+final Set<String> _wordSet = bip39_english.WORDLIST.toSet();
+
+/// True when [word] is a BIP39 English word.
+bool isRecoveryWord(String word) => _wordSet.contains(word);
+
+/// True when [partial] could still become a recovery word as the user types.
+bool couldBeRecoveryWord(String partial) =>
+    partial.isEmpty || bip39_english.WORDLIST.any((w) => w.startsWith(partial));
+
+/// Result of checking a typed or pasted recovery phrase.
+class RecoveryPhraseCheck {
+  const RecoveryPhraseCheck(this.words, this.unknown, this.error);
+
+  /// The words, lower-cased, in order.
+  final List<String> words;
+
+  /// Words that are not in the BIP39 word list.
+  final List<String> unknown;
+
+  /// Why the phrase can't be used, or null when it can.
+  final String? error;
+
+  String get mnemonic => words.join(' ');
+}
+
+/// Normalises [text] (case, spaces, new lines, numbering such as "1." from a
+/// copied list) and checks it is a 12 or 24-word BIP39 phrase.
+RecoveryPhraseCheck checkRecoveryPhrase(String text) {
+  final words =
+      text
+          .toLowerCase()
+          .split(RegExp(r'[^a-z]+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
+  final unknown = words.where((w) => !isRecoveryWord(w)).toList();
+  String? error;
+  if (words.isEmpty) {
+    error = 'Enter your recovery phrase';
+  } else if (unknown.isNotEmpty) {
+    error =
+        unknown.length == 1
+            ? '"${unknown.first}" isn\'t a recovery word. Check the spelling.'
+            : '${unknown.length} words aren\'t recovery words: '
+                '${unknown.take(3).join(', ')}${unknown.length > 3 ? '…' : ''}';
+  } else if (words.length != 12 && words.length != 24) {
+    error =
+        'A recovery phrase has 12 or 24 words. You entered ${words.length}.';
+  } else if (!bip39.validateMnemonic(words.join(' '))) {
+    error =
+        'These words aren\'t a valid recovery phrase. Check that they\'re '
+        'in the right order.';
+  }
+  return RecoveryPhraseCheck(words, unknown, error);
+}
+
+/// Restores a wallet from its 12 or 24-word recovery phrase.
 class SeedRecoveryScreen extends ConsumerStatefulWidget {
   const SeedRecoveryScreen({super.key});
 
@@ -22,135 +88,120 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
   List<TextEditingController> _controllers = [];
   List<FocusNode> _focusNodes = [];
   int _wordCount = 12; // New wallets use 12 words; older wallets use 24
+  bool _usePasteMode = true;
   bool _isRestoring = false;
+  bool _pastedFromClipboard = false;
   String? _errorMessage;
-  bool _usePasteMode = true; // Start in paste mode
 
   @override
   void initState() {
     super.initState();
     SeedPhraseSecurity.enableSecureScreen();
-    _initializeControllers();
-  }
-
-  void _initializeControllers() {
-    // Clear existing
-    for (var controller in _controllers) {
-      controller.dispose();
-    }
-    for (var node in _focusNodes) {
-      node.dispose();
-    }
-
-    // Create new controllers based on word count
-    _controllers = List.generate(
-      _wordCount,
-      (index) => TextEditingController(),
-    );
-    _focusNodes = List.generate(_wordCount, (index) => FocusNode());
+    _createFields();
   }
 
   @override
   void dispose() {
     SeedPhraseSecurity.disableSecureScreen();
     _pasteController.dispose();
-    for (var controller in _controllers) {
-      controller.dispose();
-    }
-    for (var node in _focusNodes) {
-      node.dispose();
-    }
+    _disposeFields();
     super.dispose();
   }
 
-  void _onPasteChanged(String value) {
-    setState(() => _errorMessage = null);
-
-    if (value.trim().isEmpty) return;
-
-    // Split by whitespace
-    final words = value.trim().toLowerCase().split(RegExp(r'\s+'));
-
-    // Validate word count (12, 15, 18, 21, or 24 words)
-    if (words.length >= 12 && words.length <= 24) {
-      // Auto-detect and set word count
-      final detectedCount = words.length;
-      if (detectedCount != _wordCount) {
-        setState(() {
-          _wordCount = detectedCount;
-          _initializeControllers();
-        });
-      }
-
-      // Fill in the words
-      for (int i = 0; i < words.length && i < _wordCount; i++) {
-        _controllers[i].text = words[i];
-      }
+  void _disposeFields() {
+    for (final c in _controllers) {
+      c.dispose();
     }
+    for (final f in _focusNodes) {
+      f.dispose();
+    }
+  }
+
+  /// Rebuilds the word fields for [_wordCount], keeping words already typed.
+  void _createFields() {
+    final old = _controllers.map((c) => c.text).toList();
+    _disposeFields();
+    _controllers = List.generate(
+      _wordCount,
+      (i) => TextEditingController(text: i < old.length ? old[i] : ''),
+    );
+    _focusNodes = List.generate(_wordCount, (_) => FocusNode());
+  }
+
+  void _setMode(int index) {
+    final paste = index == 0;
+    if (paste == _usePasteMode) return;
+    setState(() {
+      // Carry the words over so switching modes never loses what was typed.
+      if (paste) {
+        final typed = _controllers.map((c) => c.text.trim()).join(' ').trim();
+        if (typed.isNotEmpty) _pasteController.text = typed;
+      } else {
+        final words = checkRecoveryPhrase(_pasteController.text).words;
+        if (words.length > 12) _wordCount = 24;
+        _createFields();
+        for (var i = 0; i < _wordCount; i++) {
+          _controllers[i].text = i < words.length ? words[i] : '';
+        }
+      }
+      _usePasteMode = paste;
+      _errorMessage = null;
+    });
+  }
+
+  void _setWordCount(int count) {
+    if (count == _wordCount) return;
+    setState(() {
+      _wordCount = count;
+      _createFields();
+      _errorMessage = null;
+    });
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty || !mounted) return;
+    setState(() {
+      _pasteController.text = text;
+      _pastedFromClipboard = true;
+      _errorMessage = null;
+    });
   }
 
   void _onWordChanged(int index, String value) {
-    if (value.contains(' ')) {
-      // User pasted multiple words in grid mode
-      final words = value.trim().split(RegExp(r'\s+'));
-      for (int i = 0; i < words.length && (index + i) < _wordCount; i++) {
-        _controllers[index + i].text = words[i].toLowerCase().trim();
+    final words = value.trim().split(RegExp(r'\s+'));
+    if (words.length > 1) {
+      // Several words pasted into one field: spread them over the fields.
+      for (var i = 0; i < words.length && index + i < _wordCount; i++) {
+        _controllers[index + i].text = words[i].toLowerCase();
       }
-      final nextIndex = (index + words.length).clamp(0, _wordCount - 1);
-      if (nextIndex < _wordCount) {
-        _focusNodes[nextIndex].requestFocus();
-      }
-      setState(() => _errorMessage = null);
-      return;
-    }
-
-    // Auto-advance on space
-    if (value.endsWith(' ') && index < _wordCount - 1) {
+      final next = (index + words.length).clamp(0, _wordCount - 1);
+      _focusNodes[next].requestFocus();
+    } else if (value.endsWith(' ') && index < _wordCount - 1) {
       _controllers[index].text = value.trim();
       _focusNodes[index + 1].requestFocus();
     }
-
     setState(() => _errorMessage = null);
   }
 
+  String get _input =>
+      _usePasteMode
+          ? _pasteController.text
+          : _controllers.map((c) => c.text.trim()).join(' ');
+
   Future<void> _restoreWallet() async {
-    String mnemonic;
-
-    if (_usePasteMode) {
-      mnemonic = _pasteController.text.trim().toLowerCase();
-    } else {
-      // Collect all words from grid
-      final words =
-          _controllers.map((c) => c.text.trim().toLowerCase()).toList();
-      if (words.any((w) => w.isEmpty)) {
-        setState(() => _errorMessage = 'Please enter all $_wordCount words');
-        return;
-      }
-      mnemonic = words.join(' ');
-    }
-
-    if (mnemonic.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your seed phrase');
+    FocusScope.of(context).unfocus();
+    if (!_usePasteMode && _controllers.any((c) => c.text.trim().isEmpty)) {
+      setState(() => _errorMessage = 'Enter all $_wordCount words');
       return;
     }
-
-    // Normalise whitespace (newlines, double spaces) and validate word count
-    final wordList = mnemonic.split(RegExp(r'\s+'));
-    mnemonic = wordList.join(' ');
-    if (wordList.length != 12 && wordList.length != 24) {
-      setState(() => _errorMessage = 'Recovery phrase must be 12 or 24 words');
+    final check = checkRecoveryPhrase(_input);
+    if (check.error != null) {
+      setState(() => _errorMessage = check.error);
       return;
     }
-
-    // Validate BIP39 mnemonic (checksum validation)
-    if (!bip39.validateMnemonic(mnemonic)) {
-      setState(
-        () =>
-            _errorMessage =
-                'Invalid seed phrase — check spelling and word count',
-      );
-      return;
-    }
+    final mnemonic = check.mnemonic;
 
     setState(() {
       _isRestoring = true;
@@ -158,381 +209,274 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
     });
 
     try {
-      // Restore wallet using Spark SDK (force restore flow)
       await BreezSparkService.initializeSparkSDK(
         mnemonic: mnemonic,
         isRestore: true,
       );
 
-      // Persist mnemonic and backup status so UI detects backup
+      // Persist mnemonic and backup status so the UI knows it is backed up.
       final storage = ref.read(secureStorageServiceProvider);
       await storage.saveWalletSeed(mnemonic);
       await storage.saveBackupStatus('seed');
 
       // Don't leave a pasted recovery phrase sitting on the clipboard.
-      if (_usePasteMode) {
+      if (_usePasteMode || _pastedFromClipboard) {
         await Clipboard.setData(const ClipboardData(text: ''));
       }
 
-      // CRITICAL: Mark onboarding complete so app never loops back
       await BreezSparkService.setOnboardingComplete();
-
-      // Start webhook bridge for push notifications
       BreezWebhookBridgeService().startListening();
-      debugPrint('✅ BreezWebhookBridgeService started after wallet recovery');
-
-      // Register FCM token for push notifications
       FCMTokenRegistrationService().registerToken();
 
       if (!mounted) return;
-
-      // Navigate to home screen using named route
-      Navigator.pushReplacementNamed(context, '/home');
-
-      // Note: ScaffoldMessenger after navigation will fail - message shown in new screen instead
+      // Clear the whole onboarding stack so Back can't return to it.
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
     } catch (e) {
+      debugPrint('SeedRecoveryScreen: restore failed: $e');
       if (!mounted) return;
       setState(() {
         _isRestoring = false;
-        _errorMessage = 'Failed to restore wallet: $e';
+        _errorMessage =
+            'We couldn\'t restore your wallet. Check your internet '
+            'connection and try again.';
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 12.w),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.arrow_back,
-                      color: AppColors.textPrimary,
-                      size: 25.sp,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  SizedBox(width: 7.w),
-                  Text(
-                    'Restore from Seed Phrase',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 15.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _usePasteMode
-                          ? 'Paste your 12 or 24-word recovery phrase'
-                          : 'Enter your $_wordCount-word seed phrase',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14.sp,
-                      ),
-                    ),
-                    SizedBox(height: 13.h),
-                    // Mode toggle
-                    Row(
-                      children: [
-                        _buildModeButton('Paste', _usePasteMode, () {
-                          setState(() => _usePasteMode = true);
-                        }),
-                        const SizedBox(width: 8),
-                        _buildModeButton('Type', !_usePasteMode, () {
-                          setState(() => _usePasteMode = false);
-                        }),
-                        const Spacer(),
-                        if (!_usePasteMode) _buildWordCountSelector(),
-                      ],
-                    ),
-                    SizedBox(height: 20.h),
-                    _usePasteMode ? _buildPasteField() : _buildWordGrid(),
-                    if (_errorMessage != null) ...[
-                      SizedBox(height: 20.h),
-                      Container(
-                        padding: EdgeInsets.all(12.w),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF4D4F).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12.r),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFFF4D4F,
-                            ).withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.error_outline,
-                              color: Color(0xFFFF4D4F),
-                              size: 20.sp,
-                            ),
-                            SizedBox(width: 12.w),
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  color: Color(0xFFFF4D4F),
-                                  fontSize: 13.sp,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    SizedBox(height: 30.h),
-                    Container(
-                      padding: EdgeInsets.all(16.r),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: AppColors.primary,
-                            size: 20.sp,
-                          ),
-                          SizedBox(width: 12.w),
-                          Expanded(
-                            child: Text(
-                              'Supports 12-word and 24-word BIP39 recovery phrases. Paste your full phrase or type word by word.',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12.sp,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _buildRestoreButton(),
-          ],
-        ),
+    return OnboardingScaffold(
+      title: 'Restore wallet',
+      bottom: SabiButton(
+        label: _isRestoring ? 'Restoring…' : 'Restore wallet',
+        loading: _isRestoring,
+        onPressed: _restoreWallet,
       ),
+      children: [
+        const OnboardingIntro(
+          icon: Iconsax.key,
+          title: 'Enter your recovery phrase',
+          body:
+              'The 12 or 24 words you wrote down when you backed up your '
+              'wallet, in the same order.',
+        ),
+        SizedBox(height: 20.h),
+        SabiSegmented(
+          labels: const ['Paste phrase', 'Type words'],
+          index: _usePasteMode ? 0 : 1,
+          onChanged: _setMode,
+        ),
+        SizedBox(height: 16.h),
+        if (_usePasteMode) _buildPasteField() else _buildWordGrid(),
+        if (_errorMessage != null) ...[
+          SizedBox(height: 16.h),
+          SabiNotice(
+            message: _errorMessage!,
+            icon: Iconsax.warning_2,
+            tone: SabiTone.red,
+          ),
+        ],
+        SizedBox(height: 16.h),
+        const SabiNotice(
+          icon: Iconsax.lock_1,
+          tone: SabiTone.neutral,
+          message:
+              'Your words never leave this phone. Sabi will never ask you '
+              'for them.',
+        ),
+      ],
     );
   }
 
   Widget _buildPasteField() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      padding: EdgeInsets.all(16.r),
-      child: TextField(
-        controller: _pasteController,
-        autocorrect: false,
-        enableSuggestions: false,
-        enableIMEPersonalizedLearning: false,
-        keyboardType: TextInputType.visiblePassword,
-        style: TextStyle(color: AppColors.textPrimary, fontSize: 14.sp),
-        maxLines: 6,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText:
-              'Paste your recovery phrase here...\n\ne.g., word1 word2 word3 ... word12',
-          hintStyle: TextStyle(color: AppColors.textTertiary, fontSize: 13.sp),
-        ),
-        onChanged: _onPasteChanged,
-      ),
-    );
-  }
-
-  Widget _buildModeButton(String label, bool isSelected, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(8.r),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : AppColors.textSecondary,
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWordCountSelector() {
-    return Row(
+    final check = checkRecoveryPhrase(_pasteController.text);
+    final count = check.words.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Words:',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
+        SabiTextField(
+          controller: _pasteController,
+          hint: 'word1 word2 word3 …',
+          private: true,
+          keyboardType: TextInputType.multiline,
+          maxLines: 5,
+          minLines: 4,
+          error: check.unknown.isNotEmpty,
+          onChanged: (_) => setState(() => _errorMessage = null),
         ),
-        SizedBox(width: 8.w),
-        ...[12, 24].map(
-          (count) => Padding(
-            padding: EdgeInsets.only(left: 4.w),
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _wordCount = count;
-                  _initializeControllers();
-                });
-              },
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-                decoration: BoxDecoration(
+        SizedBox(height: 10.h),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                count == 0
+                    ? '12 or 24 words'
+                    : check.unknown.isNotEmpty
+                    ? 'Check: ${check.unknown.take(3).join(', ')}'
+                    : '$count ${count == 1 ? 'word' : 'words'}',
+                style: AppText.caption.copyWith(
                   color:
-                      _wordCount == count
-                          ? AppColors.primary.withValues(alpha: 0.2)
-                          : AppColors.surface,
-                  borderRadius: BorderRadius.circular(6.r),
-                  border: Border.all(
-                    color:
-                        _wordCount == count
-                            ? AppColors.primary
-                            : Colors.transparent,
-                  ),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    color:
-                        _wordCount == count
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
+                      check.unknown.isNotEmpty
+                          ? AppColors.accentRed
+                          : count == 12 || count == 24
+                          ? AppColors.accentGreen
+                          : AppColors.textTertiary,
                 ),
               ),
             ),
-          ),
+            TextButton.icon(
+              onPressed: _pasteFromClipboard,
+              icon: Icon(
+                Iconsax.clipboard_text,
+                size: 18.sp,
+                color: AppColors.primary,
+              ),
+              label: Text(
+                'Paste',
+                style: AppText.label.copyWith(color: AppColors.primary),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
   Widget _buildWordGrid() {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12.h,
-        mainAxisSpacing: 12.w,
-        childAspectRatio: 3.5,
+    final half = _wordCount ~/ 2;
+    Widget column(int from) => Expanded(
+      child: Column(
+        children: [
+          for (var i = from; i < from + half; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: 8.h),
+              child: _WordField(
+                index: i,
+                controller: _controllers[i],
+                focusNode: _focusNodes[i],
+                last: i == _wordCount - 1,
+                onChanged: (v) => _onWordChanged(i, v),
+                onSubmitted: () {
+                  if (i < _wordCount - 1) _focusNodes[i + 1].requestFocus();
+                },
+              ),
+            ),
+        ],
       ),
-      itemCount: _wordCount,
-      itemBuilder: (context, index) {
-        return _buildWordField(index);
-      },
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Number of words', style: AppText.label)),
+            for (final n in const [12, 24])
+              Padding(
+                padding: EdgeInsets.only(left: 8.w),
+                child: ChoiceChip(
+                  label: Text('$n'),
+                  selected: _wordCount == n,
+                  onSelected: (_) => _setWordCount(n),
+                  showCheckmark: false,
+                  labelStyle: AppText.label.copyWith(
+                    color:
+                        _wordCount == n
+                            ? AppColors.onPrimary
+                            : AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  selectedColor: AppColors.primary,
+                  backgroundColor: AppColors.surface,
+                  side: BorderSide(
+                    color: _wordCount == n ? AppColors.primary : AppColors.line,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+          ],
+        ),
+        SizedBox(height: 12.h),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [column(0), SizedBox(width: 8.w), column(half)],
+        ),
+      ],
     );
   }
+}
 
-  Widget _buildWordField(int index) {
+/// One numbered word input; turns red once its text can't be a valid word.
+class _WordField extends StatelessWidget {
+  const _WordField({
+    required this.index,
+    required this.controller,
+    required this.focusNode,
+    required this.last,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final int index;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool last;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = controller.text.trim().toLowerCase();
+    final bad =
+        focusNode.hasFocus
+            ? !couldBeRecoveryWord(text)
+            : text.isNotEmpty && !isRecoveryWord(text);
     return Container(
+      height: 46.h,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12.r),
+        color: AppColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(
+          color:
+              bad ? AppColors.accentRed.withValues(alpha: 0.7) : AppColors.line,
+        ),
       ),
       child: Row(
         children: [
-          Container(
-            width: 36.w,
-            alignment: Alignment.center,
+          SizedBox(
+            width: 30.w,
             child: Text(
-              '${index + 1}.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
+              '${index + 1}',
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(color: AppColors.textMuted),
             ),
           ),
           Expanded(
             child: TextField(
-              controller: _controllers[index],
-              focusNode: _focusNodes[index],
+              controller: controller,
+              focusNode: focusNode,
               autocorrect: false,
               enableSuggestions: false,
               enableIMEPersonalizedLearning: false,
               keyboardType: TextInputType.visiblePassword,
-              style: TextStyle(color: Colors.white, fontSize: 14.sp),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: 'word',
-                hintStyle: TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 14.sp,
-                ),
-              ),
-              onChanged: (value) => _onWordChanged(index, value),
-              onSubmitted: (_) {
-                if (index < _wordCount - 1) {
-                  _focusNodes[index + 1].requestFocus();
-                }
-              },
               textInputAction:
-                  index < _wordCount - 1
-                      ? TextInputAction.next
-                      : TextInputAction.done,
+                  last ? TextInputAction.done : TextInputAction.next,
+              cursorColor: AppColors.primary,
+              style: AppText.title,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.only(right: 10.w),
+                hintText: 'word',
+                hintStyle: AppText.body.copyWith(color: AppColors.textMuted),
+              ),
+              onChanged: onChanged,
+              onSubmitted: (_) => onSubmitted(),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRestoreButton() {
-    return Container(
-      padding: EdgeInsets.fromLTRB(30.w, 0, 30.w, 30.h),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52.h,
-        child: ElevatedButton(
-          onPressed: _isRestoring ? null : _restoreWallet,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16.r),
-            ),
-          ),
-          child:
-              _isRestoring
-                  ? SizedBox(
-                    width: 20.w,
-                    height: 20.h,
-                    child: CircularProgressIndicator(
-                      color: AppColors.textPrimary,
-                      strokeWidth: 2.w,
-                    ),
-                  )
-                  : Text(
-                    'Restore Wallet',
-                    style: TextStyle(
-                      color: AppColors.surface,
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-        ),
       ),
     );
   }

@@ -1,183 +1,190 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_pad.dart';
 import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
-import 'package:sabi_wallet/features/wallet/presentation/screens/home_screen.dart';
 
 enum PinChangeStep { enterCurrent, enterNew, confirmNew }
 
-class ChangePinScreen extends ConsumerStatefulWidget {
-  final bool isCreate;
+/// True for PINs that are easy to guess: one repeated digit (1111) or a
+/// straight run up or down (1234, 9876).
+bool isWeakPin(String pin) {
+  if (pin.length < 2) return false;
+  final d = pin.codeUnits;
+  bool all(int step) {
+    for (var i = 1; i < d.length; i++) {
+      if (d[i] - d[i - 1] != step) return false;
+    }
+    return true;
+  }
 
+  return all(0) || all(1) || all(-1);
+}
+
+/// Creates the app PIN ([isCreate]) or changes it after checking the
+/// current one. Pops `true` once a PIN is saved.
+class ChangePinScreen extends ConsumerStatefulWidget {
   const ChangePinScreen({super.key, this.isCreate = false});
+
+  final bool isCreate;
 
   @override
   ConsumerState<ChangePinScreen> createState() => _ChangePinScreenState();
 }
 
 class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
-  late PinChangeStep _currentStep;
-  String _currentPin = '';
+  late PinChangeStep _step;
+  String _input = '';
   String _newPin = '';
-  String _confirmPin = '';
-  String _errorMessage = '';
+  String? _error;
+  bool _busy = false;
+  bool _locked = false;
+  Timer? _lockTimer;
+
+  SecureStorageService get _storage => ref.read(secureStorageServiceProvider);
 
   @override
   void initState() {
     super.initState();
-    // Skip current PIN step if creating new PIN
-    _currentStep =
+    _step =
         widget.isCreate ? PinChangeStep.enterNew : PinChangeStep.enterCurrent;
+    if (!widget.isCreate) _checkLock();
   }
 
-  String get _currentPinInput {
-    switch (_currentStep) {
-      case PinChangeStep.enterCurrent:
-        return _currentPin;
-      case PinChangeStep.enterNew:
-        return _newPin;
-      case PinChangeStep.confirmNew:
-        return _confirmPin;
-    }
+  @override
+  void dispose() {
+    _lockTimer?.cancel();
+    super.dispose();
   }
 
-  String get _title {
-    switch (_currentStep) {
-      case PinChangeStep.enterCurrent:
-        return 'Enter Current PIN';
-      case PinChangeStep.enterNew:
-        return 'Enter New PIN';
-      case PinChangeStep.confirmNew:
-        return 'Confirm New PIN';
-    }
+  Future<void> _checkLock() async {
+    final left = await _storage.pinLockRemaining();
+    if (left != null && mounted) _startLock(left);
   }
 
-  String get _subtitle {
-    switch (_currentStep) {
-      case PinChangeStep.enterCurrent:
-        return 'Please enter your current 4-digit PIN';
-      case PinChangeStep.enterNew:
-        return 'Create a new 4-digit PIN';
-      case PinChangeStep.confirmNew:
-        return 'Re-enter your new PIN to confirm';
-    }
-  }
+  String get _title => switch (_step) {
+    PinChangeStep.enterCurrent => 'Enter current PIN',
+    PinChangeStep.enterNew =>
+      widget.isCreate ? 'Create your PIN' : 'Choose a new PIN',
+    PinChangeStep.confirmNew => 'Confirm your PIN',
+  };
 
-  void _onNumberPressed(String number) {
+  String get _subtitle => switch (_step) {
+    PinChangeStep.enterCurrent => 'Enter the 4-digit PIN you use now',
+    PinChangeStep.enterNew =>
+      'You\'ll use it to unlock Sabi and approve bigger payments',
+    PinChangeStep.confirmNew => 'Enter the same 4 digits again',
+  };
+
+  void _onDigit(String digit) {
+    if (_busy || _locked || _input.length >= sabiPinLength) return;
     setState(() {
-      _errorMessage = '';
+      _error = null;
+      _input += digit;
+    });
+    if (_input.length == sabiPinLength) _onComplete();
+  }
 
-      switch (_currentStep) {
-        case PinChangeStep.enterCurrent:
-          if (_currentPin.length < 4) {
-            _currentPin += number;
-            if (_currentPin.length == 4) {
-              _validateCurrentPin();
-            }
-          }
-          break;
-        case PinChangeStep.enterNew:
-          if (_newPin.length < 4) {
-            _newPin += number;
-            if (_newPin.length == 4) {
-              _moveToConfirmStep();
-            }
-          }
-          break;
-        case PinChangeStep.confirmNew:
-          if (_confirmPin.length < 4) {
-            _confirmPin += number;
-            if (_confirmPin.length == 4) {
-              _validateAndSavePin();
-            }
-          }
-          break;
-      }
+  void _onDelete() {
+    if (_input.isEmpty) return;
+    setState(() => _input = _input.substring(0, _input.length - 1));
+  }
+
+  Future<void> _onComplete() async {
+    final pin = _input;
+    switch (_step) {
+      case PinChangeStep.enterCurrent:
+        setState(() => _busy = true);
+        final result = await _storage.attemptPin(pin);
+        if (!mounted) return;
+        if (result.ok) {
+          setState(() {
+            _busy = false;
+            _input = '';
+            _step = PinChangeStep.enterNew;
+          });
+        } else {
+          _fail(result.message);
+          if (result.lockedFor != null) _startLock(result.lockedFor!);
+        }
+      case PinChangeStep.enterNew:
+        if (isWeakPin(pin)) {
+          _fail('That PIN is too easy to guess. Try another');
+          return;
+        }
+        setState(() {
+          _newPin = pin;
+          _input = '';
+          _step = PinChangeStep.confirmNew;
+        });
+      case PinChangeStep.confirmNew:
+        if (pin != _newPin) {
+          // Start over: the user may not remember which PIN they meant.
+          _fail('PINs didn\'t match. Choose your PIN again');
+          setState(() {
+            _newPin = '';
+            _step = PinChangeStep.enterNew;
+          });
+          return;
+        }
+        await _save(pin);
+    }
+  }
+
+  void _fail(String message) {
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _busy = false;
+      _input = '';
+      _error = message;
     });
   }
 
-  void _onDeletePressed() {
-    setState(() {
-      _errorMessage = '';
+  void _startLock(Duration lockedFor) {
+    _lockTimer?.cancel();
+    final until = DateTime.now().add(lockedFor);
+    void tick() {
+      final left = until.difference(DateTime.now());
+      setState(() {
+        _locked = left > Duration.zero;
+        _error =
+            _locked
+                ? 'Too many wrong PINs. ${PinAttempt.waitText(left)}'
+                : null;
+      });
+      if (!_locked) _lockTimer?.cancel();
+    }
 
-      switch (_currentStep) {
-        case PinChangeStep.enterCurrent:
-          if (_currentPin.isNotEmpty) {
-            _currentPin = _currentPin.substring(0, _currentPin.length - 1);
-          }
-          break;
-        case PinChangeStep.enterNew:
-          if (_newPin.isNotEmpty) {
-            _newPin = _newPin.substring(0, _newPin.length - 1);
-          }
-          break;
-        case PinChangeStep.confirmNew:
-          if (_confirmPin.isNotEmpty) {
-            _confirmPin = _confirmPin.substring(0, _confirmPin.length - 1);
-          }
-          break;
-      }
+    tick();
+    _lockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) tick();
     });
   }
 
-  Future<void> _validateCurrentPin() async {
-    final storage = ref.read(secureStorageServiceProvider);
-    final isValid = await storage.verifyPinCode(_currentPin);
-
-    if (!isValid) {
-      setState(() {
-        _errorMessage = 'Incorrect PIN. Please try again.';
-        _currentPin = '';
-      });
-    } else {
-      setState(() {
-        _currentStep = PinChangeStep.enterNew;
-      });
-    }
-  }
-
-  void _moveToConfirmStep() {
-    setState(() {
-      _currentStep = PinChangeStep.confirmNew;
-    });
-  }
-
-  Future<void> _validateAndSavePin() async {
-    if (_newPin != _confirmPin) {
-      setState(() {
-        _errorMessage = 'PINs do not match. Please try again.';
-        _confirmPin = '';
-      });
-      return;
-    }
-
-    final storage = ref.read(secureStorageServiceProvider);
-    await storage.savePinCode(_newPin);
-
-    // Mark PIN suggestion as completed so it disappears from home screen
+  Future<void> _save(String pin) async {
+    setState(() => _busy = true);
+    await _storage.savePinCode(pin);
+    await _storage.resetPinAttempts();
     ref.read(suggestionsProvider.notifier).markCompleted(SuggestionType.pin);
-
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          widget.isCreate
-              ? 'PIN created successfully'
-              : 'PIN changed successfully',
-          style: TextStyle(color: AppColors.surface),
-        ),
         backgroundColor: AppColors.accentGreen,
+        content: Text(
+          widget.isCreate ? 'PIN created' : 'PIN changed',
+          style: const TextStyle(color: AppColors.onPrimary),
+        ),
       ),
     );
-
-    widget.isCreate
-        ? Navigator.of(
-          context,
-        ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()))
-        : Navigator.pop(context);
+    // Every caller pushes this screen on top of Home or Settings, so going
+    // back returns there (pushing a new Home would stack a second one).
+    Navigator.pop(context, true);
   }
 
   @override
@@ -187,214 +194,24 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Header
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 20.w),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.arrow_back,
-                      color: AppColors.textPrimary,
-                      size: 25.sp,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  SizedBox(width: 8.w),
-                  Text(
-                    widget.isCreate ? 'Create PIN' : 'Change PIN',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontFamily: 'Inter',
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.w700,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
+            SabiTopBar(title: widget.isCreate ? 'Create PIN' : 'Change PIN'),
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 30.w),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Spacer(),
-
-                    // Title
-                    Text(
-                      _title,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontFamily: 'Inter',
-                        fontSize: 24.sp,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 12.h),
-
-                    // Subtitle
-                    Text(
-                      _subtitle,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontFamily: 'Inter',
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    SizedBox(height: 30.h),
-
-                    // PIN Dots
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(4, (index) {
-                        final isFilled = index < _currentPinInput.length;
-                        return Container(
-                          margin: EdgeInsets.symmetric(horizontal: 8.w),
-                          width: 16.w,
-                          height: 16.h,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color:
-                                isFilled
-                                    ? AppColors.primary
-                                    : AppColors.surface,
-                            border: Border.all(
-                              color:
-                                  isFilled
-                                      ? AppColors.primary
-                                      : AppColors.borderColor,
-                              width: 2,
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-
-                    // Error Message
-                    SizedBox(height: 20.h),
-                    SizedBox(
-                      height: 20.h,
-                      child:
-                          _errorMessage.isNotEmpty
-                              ? Text(
-                                _errorMessage,
-                                style: TextStyle(
-                                  color: AppColors.accentRed,
-                                  fontFamily: 'Inter',
-                                  fontSize: 14.sp,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              )
-                              : null,
-                    ),
-
-                    const Spacer(),
-
-                    // Number Pad
-                    _NumberPad(
-                      onNumberPressed: _onNumberPressed,
-                      onDeletePressed: _onDeletePressed,
-                    ),
-
-                    SizedBox(height: 40.h),
-                  ],
-                ),
+              child: SabiPinEntry(
+                key: ValueKey(_step),
+                icon:
+                    _step == PinChangeStep.enterCurrent
+                        ? Iconsax.lock_1
+                        : Iconsax.key,
+                title: _title,
+                subtitle: _subtitle,
+                entered: _input.length,
+                error: _error,
+                enabled: !_busy && !_locked,
+                onDigit: _onDigit,
+                onDelete: _onDelete,
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NumberPad extends StatelessWidget {
-  final Function(String) onNumberPressed;
-  final VoidCallback onDeletePressed;
-
-  const _NumberPad({
-    required this.onNumberPressed,
-    required this.onDeletePressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      spacing: 16.h,
-      children: [
-        _buildNumberRow(['1', '2', '3']),
-        _buildNumberRow(['4', '5', '6']),
-        _buildNumberRow(['7', '8', '9']),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            SizedBox(width: 80.w, height: 80.h), // Empty space
-            _NumberButton(number: '0', onPressed: () => onNumberPressed('0')),
-            SizedBox(
-              width: 80.w,
-              height: 80.h,
-              child: IconButton(
-                icon: Icon(
-                  Icons.backspace_outlined,
-                  color: AppColors.textPrimary,
-                  size: 25.sp,
-                ),
-                onPressed: onDeletePressed,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildNumberRow(List<String> numbers) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children:
-          numbers
-              .map(
-                (number) => _NumberButton(
-                  number: number,
-                  onPressed: () => onNumberPressed(number),
-                ),
-              )
-              .toList(),
-    );
-  }
-}
-
-class _NumberButton extends StatelessWidget {
-  final String number;
-  final VoidCallback onPressed;
-
-  const _NumberButton({required this.number, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 80.w,
-      height: 80.h,
-      child: TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          shape: const CircleBorder(),
-          backgroundColor: AppColors.surface,
-        ),
-        child: Text(
-          number,
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontFamily: 'Inter',
-            fontSize: 24.sp,
-            fontWeight: FontWeight.w600,
-          ),
         ),
       ),
     );
