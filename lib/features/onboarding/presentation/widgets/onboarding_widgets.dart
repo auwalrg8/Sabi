@@ -7,50 +7,27 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 
-/// Sabi logo: orange bitcoin tile with the "Sabi" wordmark beside or below.
+/// The Sabi wordmark (K2 Block): "Sa", the orange ₿ block and the spark on
+/// the i. Drawn from the brand kit's PNGs, so it never depends on a font.
 class SabiBrandMark extends StatelessWidget {
-  const SabiBrandMark({super.key, this.size, this.vertical = false});
+  const SabiBrandMark({super.key, this.height});
 
-  /// Height of the bitcoin tile.
-  final double? size;
-  final bool vertical;
+  /// Height of the whole mark. The width follows the 2.13:1 artwork.
+  final double? height;
+
+  static const asset = 'assets/brand/sabi_wordmark.png';
+  static const aspectRatio = 2129 / 1001;
 
   @override
   Widget build(BuildContext context) {
-    final s = size ?? 56.w;
-    final tile = Container(
-      width: s,
-      height: s,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(s * 0.3),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
-            blurRadius: s * 0.6,
-          ),
-        ],
-      ),
-      child: Icon(
-        Icons.currency_bitcoin_rounded,
-        color: AppColors.onPrimary,
-        size: s * 0.62,
-      ),
-    );
-    final word = Text('Sabi', style: AppText.display(s * 0.62));
-    return Semantics(
-      label: 'Sabi',
-      excludeSemantics: true,
-      child:
-          vertical
-              ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [tile, SizedBox(height: s * 0.3), word],
-              )
-              : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [tile, SizedBox(width: s * 0.25), word],
-              ),
+    final h = height ?? 40.h;
+    return Image.asset(
+      asset,
+      height: h,
+      width: h * aspectRatio,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'Sabi',
     );
   }
 }

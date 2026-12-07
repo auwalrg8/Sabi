@@ -70,7 +70,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SabiBrandMark(size: 40.w),
+              SabiBrandMark(height: 36.h),
               const Spacer(),
               Text('Your money,\nyour control.', style: AppText.display(36.sp)),
               SizedBox(height: 12.h),

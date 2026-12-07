@@ -40,7 +40,7 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SabiBrandMark(size: 72.w, vertical: true),
+            SabiBrandMark(height: 90),
             SizedBox(height: 12.h),
             Text('Bitcoin, made simple', style: AppText.label),
           ],

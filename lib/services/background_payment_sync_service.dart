@@ -146,7 +146,7 @@ Future<void> _showLocalNotification({
       FlutterLocalNotificationsPlugin();
 
   // Initialize if needed
-  const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const androidSettings = AndroidInitializationSettings('ic_notification');
   const iosSettings = DarwinInitializationSettings();
   const settings = InitializationSettings(
     android: androidSettings,
@@ -163,7 +163,7 @@ Future<void> _showLocalNotification({
     priority: Priority.high,
     playSound: true,
     enableVibration: true,
-    icon: '@mipmap/ic_launcher',
+    icon: 'ic_notification',
   );
 
   const iosDetails = DarwinNotificationDetails(
@@ -194,7 +194,7 @@ Future<void> showForegroundNotification({
       FlutterLocalNotificationsPlugin();
 
   // Initialize if needed (mirrors _showLocalNotification initialization)
-  const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const androidSettings = AndroidInitializationSettings('ic_notification');
   const iosSettings = DarwinInitializationSettings();
   const settings = InitializationSettings(
     android: androidSettings,
@@ -208,7 +208,7 @@ Future<void> showForegroundNotification({
     channelDescription: 'Ongoing wallet sync',
     importance: Importance.low,
     priority: Priority.low,
-    icon: '@mipmap/ic_launcher',
+    icon: 'ic_notification',
     ongoing: true,
     onlyAlertOnce: true,
     showWhen: true,
