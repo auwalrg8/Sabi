@@ -518,7 +518,7 @@ class NostrService {
       _debug.info(
         'KEYS',
         'getNpub() called',
-        npub != null ? 'Found: ${npub.substring(0, 15)}...' : 'null',
+        npub != null ? 'Found: ${LoggerService.mask(npub)}' : 'null',
       );
       _debug.updateInitStatus(npub: npub);
       return npub;
@@ -587,7 +587,7 @@ class NostrService {
       _debug.success(
         'NOSTR',
         'Zap event published',
-        '$satoshis sats to $targetNpub',
+        '$satoshis sats to ${LoggerService.mask(targetNpub)}',
       );
       return event.id;
     } catch (e) {
@@ -610,7 +610,7 @@ class NostrService {
       _debug.info(
         'DM',
         'Sending encrypted DM',
-        'to: ${targetNpub.substring(0, 15)}...',
+        'to: ${LoggerService.mask(targetNpub)}',
       );
 
       // Convert target npub to hex pubkey
@@ -865,7 +865,7 @@ class NostrService {
         _debug.info(
           'DM',
           'Subscribing to DMs',
-          'for: ${hexPubkey.substring(0, 8)}...',
+          'for: ${LoggerService.mask(hexPubkey)}',
         );
 
         await _nostr!.pool.subscribe([filter], (event) {
@@ -1186,7 +1186,7 @@ class NostrService {
     _debug.info(
       'FOLLOWS_DIRECT',
       'Fetching follows for',
-      '${userPubkey.substring(0, 16)}...',
+      LoggerService.mask(userPubkey),
     );
 
     final filter = {
@@ -1658,7 +1658,7 @@ class NostrService {
       _debug.info(
         'FOLLOWS',
         'Fetching kind-3 contact list',
-        'pubkey: ${userPubkey.substring(0, 16)}...',
+        'pubkey: ${LoggerService.mask(userPubkey)}',
       );
 
       // First check cache
@@ -1683,7 +1683,7 @@ class NostrService {
       _debug.info(
         'FOLLOWS',
         'Subscription filter',
-        'kinds: [3], authors: [${userPubkey.substring(0, 16)}...], limit: 1',
+        'kinds: [3], authors: [${LoggerService.mask(userPubkey)}], limit: 1',
       );
 
       final completer = Completer<List<String>>();

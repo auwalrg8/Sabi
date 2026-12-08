@@ -13,6 +13,7 @@ import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/profile_service.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/onchain_deposits_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Receive method tab
 enum ReceiveMethod { lightning, bitcoin }
@@ -76,7 +77,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     try {
       profile = await ProfileService.getProfile();
     } catch (e) {
-      debugPrint('Receive: could not load profile: $e');
+      LoggerService.warn('Receive: could not load profile: $e');
     }
     if (mounted) {
       setState(() {
@@ -188,7 +189,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     try {
       await SharePlus.instance.share(ShareParams(text: text));
     } catch (e) {
-      debugPrint('Share failed: $e');
+      LoggerService.warn('Share failed: $e');
       if (mounted) sabiCopy(context, text, 'Address');
     }
   }

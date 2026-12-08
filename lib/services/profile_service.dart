@@ -1,8 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../core/constants/lightning_address.dart';
 import 'lightning_address_manager.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Represents a registered Lightning Address from Breez SDK.
 class StoredLightningAddress {
@@ -134,18 +134,16 @@ class ProfileService {
 
     try {
       _box = await Hive.openBox(_profileBox);
-      debugPrint('✅ ProfileService initialized');
+      LoggerService.info('ProfileService initialized');
 
       // Generate random profile for new users
       if (!_box!.containsKey(_profileKey)) {
         final randomProfile = _generateRandomProfile();
         await saveProfile(randomProfile);
-        debugPrint(
-          '✅ Generated random profile for new user: ${randomProfile.username}',
-        );
+        LoggerService.info('Generated random profile for new user');
       }
     } catch (e) {
-      debugPrint('❌ ProfileService init error: $e');
+      LoggerService.error('ProfileService init error: $e');
       rethrow;
     }
   }
@@ -189,7 +187,7 @@ class ProfileService {
       // Return default if not found
       return _generateRandomProfile();
     } catch (e) {
-      debugPrint('❌ Get profile error: $e');
+      LoggerService.error('Get profile error: $e');
       return _generateRandomProfile();
     }
   }
@@ -202,9 +200,9 @@ class ProfileService {
 
     try {
       await _box!.put(_profileKey, profile.toMap());
-      debugPrint('✅ Profile saved: ${profile.fullName}');
+      LoggerService.info('Profile saved');
     } catch (e) {
-      debugPrint('❌ Save profile error: $e');
+      LoggerService.error('Save profile error: $e');
       rethrow;
     }
   }
@@ -239,8 +237,8 @@ class ProfileService {
             ? currentProfile.copyWith(clearLightningAddress: true)
             : currentProfile.copyWith(lightningAddress: lightningAddress);
     await saveProfile(updatedProfile);
-    debugPrint(
-      '✅ Lightning address updated: ${lightningAddress?.address ?? "cleared"}',
+    LoggerService.info(
+      'Lightning address updated: ${lightningAddress == null ? "cleared" : LoggerService.mask(lightningAddress.address)}',
     );
   }
 

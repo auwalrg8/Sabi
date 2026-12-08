@@ -5,6 +5,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Camera QR scanner. Pops with the scanned (or pasted) text.
 class QRScannerScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       await controller.toggleTorch();
       setState(() => _torchEnabled = !_torchEnabled);
     } catch (e) {
-      debugPrint('Torch error: $e');
+      LoggerService.warn('Torch error: $e');
     }
   }
 

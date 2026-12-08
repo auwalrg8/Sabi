@@ -12,6 +12,7 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_pad.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/home_screen.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// App lock screen shown at start-up when a wallet exists. Goes straight to
 /// Home when no PIN is set; otherwise asks for the PIN (or biometrics, if
@@ -64,7 +65,7 @@ class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
             await _localAuth.canCheckBiometrics &&
             await _localAuth.isDeviceSupported();
       } catch (e) {
-        debugPrint('Biometric check error: $e');
+        LoggerService.warn('Biometric check error: $e');
       }
     }
     if (!mounted) return;
@@ -90,7 +91,7 @@ class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
         if (mounted) _openHome();
       }
     } catch (e) {
-      debugPrint('Biometric auth error: $e');
+      LoggerService.warn('Biometric auth error: $e');
     }
   }
 

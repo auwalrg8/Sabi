@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
 import 'package:http/http.dart' as http;
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'nostr_profile_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// LNURL-pay response data
 class LnurlPayData {
@@ -97,15 +97,15 @@ class ZapService {
     required Future<int> Function() getBalance, // Get wallet balance
     required Future<String?> Function(String bolt11) payInvoice, // Pay bolt11
   }) async {
-    debugPrint(
-      '⚡ Starting zap: $amountSats sats to ${recipientPubkey.substring(0, 8)}...',
+    LoggerService.debug(
+      'Starting zap: $amountSats sats to ${LoggerService.mask(recipientPubkey)}',
     );
 
     try {
       // 1. Check balance first
       final balance = await getBalance();
       if (balance < amountSats) {
-        debugPrint('❌ Insufficient balance: $balance < $amountSats');
+        LoggerService.error('Insufficient balance: $balance < $amountSats');
         return ZapResult.insufficientBalance(amountSats, balance);
       }
 
@@ -117,13 +117,13 @@ class ZapService {
 
       final lightningAddress = profile.lud16 ?? profile.lud06;
       if (lightningAddress == null) {
-        debugPrint(
-          '❌ No Lightning address for ${profile.displayNameOrFallback}',
-        );
+        LoggerService.error('No Lightning address for recipient');
         return ZapResult.noLightningAddress();
       }
 
-      debugPrint('⚡ Lightning address: $lightningAddress');
+      LoggerService.debug(
+        'Lightning address: ${LoggerService.mask(lightningAddress)}',
+      );
 
       // 3. Resolve Lightning address to LNURL-pay data
       final lnurlData = await _resolveLightningAddress(lightningAddress);
@@ -157,7 +157,7 @@ class ZapService {
 
         if (zapRequest != null) {
           zapRequestJson = jsonEncode(zapRequest);
-          debugPrint('⚡ Created zap request event');
+          LoggerService.debug('Created zap request event');
         }
       }
 
@@ -175,19 +175,21 @@ class ZapService {
         );
       }
 
-      debugPrint('⚡ Got invoice: ${invoice.substring(0, 30)}...');
+      LoggerService.debug('Got invoice: ${LoggerService.mask(invoice)}');
 
       // 7. Pay the invoice via Breez SDK
       final paymentResult = await payInvoice(invoice);
 
       if (paymentResult != null) {
-        debugPrint('✅ Zap successful! Payment hash: $paymentResult');
+        LoggerService.info(
+          'Zap successful! Payment hash: ${LoggerService.mask(paymentResult)}',
+        );
         return ZapResult.success(amountSats, paymentHash: paymentResult);
       } else {
         return ZapResult.failure('Payment failed');
       }
     } catch (e) {
-      debugPrint('❌ Zap error: $e');
+      LoggerService.error('Zap error: $e');
       return ZapResult.failure(e.toString());
     }
   }
@@ -218,14 +220,16 @@ class ZapService {
         return null;
       }
 
-      debugPrint('⚡ Resolving LNURL: $url');
+      LoggerService.debug(
+        'Resolving LNURL on host: ${Uri.tryParse(url)?.host}',
+      );
 
       final response = await http
           .get(Uri.parse(url))
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
-        debugPrint('❌ LNURL resolution failed: ${response.statusCode}');
+        LoggerService.error('LNURL resolution failed: ${response.statusCode}');
         return null;
       }
 
@@ -233,17 +237,17 @@ class ZapService {
 
       // Check for error
       if (json['status'] == 'ERROR') {
-        debugPrint('❌ LNURL error: ${json['reason']}');
+        LoggerService.error('LNURL error: ${json['reason']}');
         return null;
       }
 
       final data = LnurlPayData.fromJson(json);
       _lnurlCache[address] = data;
 
-      debugPrint('⚡ LNURL resolved. Allows Nostr: ${data.allowsNostr}');
+      LoggerService.debug('LNURL resolved. Allows Nostr: ${data.allowsNostr}');
       return data;
     } catch (e) {
-      debugPrint('❌ Error resolving Lightning address: $e');
+      LoggerService.error('Error resolving Lightning address: $e');
       return null;
     }
   }
@@ -258,7 +262,7 @@ class ZapService {
   }) async {
     final senderPubkey = _profileService.currentPubkey;
     if (senderPubkey == null) {
-      debugPrint('❌ No sender pubkey available');
+      LoggerService.error('No sender pubkey available');
       return null;
     }
 
@@ -280,7 +284,7 @@ class ZapService {
       // Get nsec for signing
       final nsec = await _profileService.getNsec();
       if (nsec == null) {
-        debugPrint('⚠️ No private key - creating unsigned zap request');
+        LoggerService.warn('No private key - creating unsigned zap request');
         // Can still send zap, just won't get zap receipt
         return null;
       }
@@ -296,8 +300,8 @@ class ZapService {
 
       // The nostr instance is used to initialize with the key
       // Event signing happens automatically via nostr_dart
-      debugPrint(
-        '🔑 Zap request created with pubkey: ${senderPubkey.substring(0, 8)}...',
+      LoggerService.debug(
+        'Zap request created with pubkey: ${LoggerService.mask(senderPubkey)}',
       );
 
       return {
@@ -310,7 +314,7 @@ class ZapService {
         'sig': event.sig,
       };
     } catch (e) {
-      debugPrint('❌ Error creating zap request: $e');
+      LoggerService.error('Error creating zap request: $e');
       return null;
     }
   }
@@ -339,16 +343,14 @@ class ZapService {
         queryParameters: {...uri.queryParameters, ...params},
       );
 
-      debugPrint(
-        '⚡ Fetching invoice from: ${fullUri.toString().substring(0, 50)}...',
-      );
+      LoggerService.debug('Fetching invoice from: ${fullUri.host}');
 
       final response = await http
           .get(fullUri)
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode != 200) {
-        debugPrint('❌ Invoice fetch failed: ${response.statusCode}');
+        LoggerService.error('Invoice fetch failed: ${response.statusCode}');
         return null;
       }
 
@@ -356,19 +358,19 @@ class ZapService {
 
       // Check for error
       if (json['status'] == 'ERROR') {
-        debugPrint('❌ Invoice error: ${json['reason']}');
+        LoggerService.error('Invoice error: ${json['reason']}');
         return null;
       }
 
       final pr = json['pr'] as String?;
       if (pr == null) {
-        debugPrint('❌ No invoice in response');
+        LoggerService.error('No invoice in response');
         return null;
       }
 
       return pr;
     } catch (e) {
-      debugPrint('❌ Error fetching invoice: $e');
+      LoggerService.error('Error fetching invoice: $e');
       return null;
     }
   }
@@ -391,7 +393,7 @@ class ZapService {
           );
           controller.add(receipt);
         } catch (e) {
-          debugPrint('⚠️ Failed to parse zap receipt: $e');
+          LoggerService.warn('Failed to parse zap receipt: $e');
         }
       },
     );

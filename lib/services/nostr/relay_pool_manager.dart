@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'models/models.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Relay connection status
 enum RelayStatus { connecting, connected, disconnected, error }
@@ -74,17 +74,17 @@ class RelayConnection {
       final latency = DateTime.now().difference(startTime).inMilliseconds;
       _recordLatency(latency);
 
-      debugPrint('✅ Connected to $url (${latency}ms)');
+      LoggerService.info('Connected to $url (${latency}ms)');
 
       // Listen for messages
       _socket!.listen(
         _handleMessage,
         onError: (error) {
-          debugPrint('❌ Relay error ($url): $error');
+          LoggerService.error('Relay error ($url): $error');
           _handleDisconnect();
         },
         onDone: () {
-          debugPrint('🔌 Relay disconnected: $url');
+          LoggerService.debug('Relay disconnected: $url');
           _handleDisconnect();
         },
         cancelOnError: false,
@@ -97,7 +97,7 @@ class RelayConnection {
     } catch (e) {
       _status = RelayStatus.error;
       _failedRequests++;
-      debugPrint('❌ Failed to connect to $url: $e');
+      LoggerService.error('Failed to connect to $url: $e');
       _scheduleReconnect();
       return false;
     }
@@ -153,7 +153,7 @@ class RelayConnection {
       return true;
     } catch (e) {
       _failedRequests++;
-      debugPrint('❌ Failed to publish to $url: $e');
+      LoggerService.error('Failed to publish to $url: $e');
       return false;
     }
   }
@@ -195,18 +195,18 @@ class RelayConnection {
           break;
 
         case 'NOTICE':
-          debugPrint(
-            '📢 Relay notice ($url): ${message.length > 1 ? message[1] : ""}',
+          LoggerService.debug(
+            'Relay notice ($url): ${message.length > 1 ? message[1] : ""}',
           );
           break;
 
         case 'AUTH':
           // NIP-42 authentication required - not implemented yet
-          debugPrint('🔐 Auth required for $url (not implemented)');
+          LoggerService.debug('Auth required for $url (not implemented)');
           break;
       }
     } catch (e) {
-      debugPrint('⚠️ Failed to parse message from $url: $e');
+      LoggerService.warn('Failed to parse message from $url: $e');
     }
   }
 
@@ -226,8 +226,8 @@ class RelayConnection {
       seconds: (1 << _reconnectAttempts.clamp(0, 5)).clamp(1, 30),
     );
 
-    debugPrint(
-      '⏰ Scheduling reconnect to $url in ${delay.inSeconds}s (attempt $_reconnectAttempts)',
+    LoggerService.debug(
+      'Scheduling reconnect to $url in ${delay.inSeconds}s (attempt $_reconnectAttempts)',
     );
 
     _reconnectTimer = Timer(delay, () {
@@ -355,7 +355,9 @@ class RelayPoolManager {
     if (_initialized) return;
 
     final relays = customRelays ?? primalRelays;
-    debugPrint('🔌 Initializing relay pool with ${relays.length} relays...');
+    LoggerService.debug(
+      'Initializing relay pool with ${relays.length} relays...',
+    );
 
     // Create relay connections
     for (final url in relays) {
@@ -377,14 +379,14 @@ class RelayPoolManager {
     _startHealthCheckTimer();
 
     _initialized = true;
-    debugPrint(
-      '✅ Relay pool initialized. ${connectedRelays.length}/${_relays.length} connected.',
+    LoggerService.info(
+      'Relay pool initialized. ${connectedRelays.length}/${_relays.length} connected.',
     );
   }
 
   /// Reconnect to all relays
   Future<void> reconnect() async {
-    debugPrint('🔄 Reconnecting all relays...');
+    LoggerService.debug('Reconnecting all relays...');
     await Future.wait(_relays.values.map((r) => r.connect()));
   }
 
@@ -426,8 +428,8 @@ class RelayPoolManager {
       }),
     );
 
-    debugPrint(
-      '📤 Published event to $successCount/${connectedRelays.length} relays',
+    LoggerService.debug(
+      'Published event to $successCount/${connectedRelays.length} relays',
     );
     return successCount;
   }
@@ -451,17 +453,17 @@ class RelayPoolManager {
     final targetRelays = relays.length;
 
     if (targetRelays == 0) {
-      debugPrint('⚠️ No connected relays for fetch');
+      LoggerService.warn('No connected relays for fetch');
       return [];
     }
 
-    debugPrint('📨 Fetching from $targetRelays relays...');
+    LoggerService.debug('Fetching from $targetRelays relays...');
 
     // Set up timeout
     final timeoutTimer = Timer(Duration(seconds: timeoutSeconds), () {
       if (!completer.isCompleted) {
-        debugPrint(
-          '📨 Fetch timeout: ${events.length} events from $relaysResponded/$targetRelays relays',
+        LoggerService.warn(
+          'Fetch timeout: ${events.length} events from $relaysResponded/$targetRelays relays',
         );
         completer.complete(events.values.toList());
       }
@@ -475,7 +477,7 @@ class RelayPoolManager {
 
       // Complete early if we have enough events
       if (events.length >= maxEvents) {
-        debugPrint('📨 Early complete: got $maxEvents events');
+        LoggerService.debug('Early complete: got $maxEvents events');
         timeoutTimer.cancel();
         completer.complete(events.values.toList());
         return;
@@ -483,8 +485,8 @@ class RelayPoolManager {
 
       // Complete early if 60% of relays responded (don't wait for slow ones)
       if (relaysResponded >= (targetRelays * 0.6).ceil()) {
-        debugPrint(
-          '📨 Early complete: $relaysResponded/$targetRelays relays, ${events.length} events',
+        LoggerService.debug(
+          'Early complete: $relaysResponded/$targetRelays relays, ${events.length} events',
         );
         timeoutTimer.cancel();
         completer.complete(events.values.toList());

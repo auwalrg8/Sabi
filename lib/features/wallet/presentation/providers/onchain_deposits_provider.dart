@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class OnchainDeposit {
   final String txid;
@@ -82,7 +82,7 @@ class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
       final items = _box.get('deposits', defaultValue: []) as List;
       state = items.map((e) => OnchainDeposit.fromMap(Map.from(e))).toList();
     } catch (e) {
-      debugPrint('Failed to load deposits from box: $e');
+      LoggerService.warn('Failed to load deposits from box: $e');
     }
   }
 
@@ -114,7 +114,7 @@ class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
       state = parsed;
       await _box.put('deposits', parsed.map((e) => e.toMap()).toList());
     } catch (e) {
-      debugPrint('Failed to poll unclaimed deposits: $e');
+      LoggerService.warn('Failed to poll unclaimed deposits: $e');
     }
   }
 
@@ -128,7 +128,7 @@ class OnchainDepositsNotifier extends StateNotifier<List<OnchainDeposit>> {
       // After claim, refresh
       await pollOnce();
     } catch (e) {
-      debugPrint('Claim failed: $e');
+      LoggerService.warn('Claim failed: $e');
       rethrow;
     }
   }

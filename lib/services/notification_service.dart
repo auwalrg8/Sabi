@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class NotificationModel {
   final String id;
@@ -67,9 +67,9 @@ class NotificationService {
 
   static Future<void> init() async {
     try {
-      debugPrint('✅ Notification service initialized (in-memory)');
+      LoggerService.info('Notification service initialized (in-memory)');
     } catch (e) {
-      debugPrint('❌ Notification service init error: $e');
+      LoggerService.error('Notification service init error: $e');
     }
   }
 
@@ -77,9 +77,9 @@ class NotificationService {
   static Future<void> addNotification(NotificationModel notification) async {
     try {
       _notifications.insert(0, notification); // Add to beginning (newest first)
-      debugPrint('✅ Added notification: ${notification.title}');
+      LoggerService.info('Added notification: ${notification.title}');
     } catch (e) {
-      debugPrint('❌ Add notification error: $e');
+      LoggerService.error('Add notification error: $e');
     }
   }
 
@@ -88,7 +88,7 @@ class NotificationService {
     try {
       return List.from(_notifications);
     } catch (e) {
-      debugPrint('❌ Get notifications error: $e');
+      LoggerService.error('Get notifications error: $e');
       return [];
     }
   }
@@ -98,7 +98,7 @@ class NotificationService {
     try {
       return _notifications.where((n) => !n.isRead).length;
     } catch (e) {
-      debugPrint('❌ Get unread count error: $e');
+      LoggerService.error('Get unread count error: $e');
       return 0;
     }
   }
@@ -109,10 +109,10 @@ class NotificationService {
       final index = _notifications.indexWhere((n) => n.id == notificationId);
       if (index >= 0) {
         _notifications[index].isRead = true;
-        debugPrint('✅ Marked notification as read: $notificationId');
+        LoggerService.info('Marked notification as read: $notificationId');
       }
     } catch (e) {
-      debugPrint('❌ Mark as read error: $e');
+      LoggerService.error('Mark as read error: $e');
     }
   }
 
@@ -122,9 +122,9 @@ class NotificationService {
       for (final notification in _notifications) {
         notification.isRead = true;
       }
-      debugPrint('✅ Marked all notifications as read');
+      LoggerService.info('Marked all notifications as read');
     } catch (e) {
-      debugPrint('❌ Mark all as read error: $e');
+      LoggerService.error('Mark all as read error: $e');
     }
   }
 
@@ -132,9 +132,9 @@ class NotificationService {
   static Future<void> deleteNotification(String notificationId) async {
     try {
       _notifications.removeWhere((n) => n.id == notificationId);
-      debugPrint('✅ Deleted notification: $notificationId');
+      LoggerService.info('Deleted notification: $notificationId');
     } catch (e) {
-      debugPrint('❌ Delete notification error: $e');
+      LoggerService.error('Delete notification error: $e');
     }
   }
 
@@ -142,9 +142,9 @@ class NotificationService {
   static Future<void> clearAll() async {
     try {
       _notifications.clear();
-      debugPrint('✅ Cleared all notifications');
+      LoggerService.info('Cleared all notifications');
     } catch (e) {
-      debugPrint('❌ Clear notifications error: $e');
+      LoggerService.error('Clear notifications error: $e');
     }
   }
 

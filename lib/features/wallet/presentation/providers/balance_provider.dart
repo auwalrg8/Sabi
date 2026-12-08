@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Direct balance provider that fetches from Breez SDK
 final balanceProvider = FutureProvider<int>((ref) async {
@@ -47,10 +47,10 @@ class BalanceNotifier extends StateNotifier<AsyncValue<int>> {
       final balance = await BreezSparkService.getBalance();
       if (mounted) {
         state = AsyncValue.data(balance);
-        debugPrint('💰 Balance provider updated: $balance sats');
+        LoggerService.debug('Balance provider updated: $balance sats');
       }
     } catch (e) {
-      debugPrint('⚠️ Balance provider error: $e');
+      LoggerService.warn('Balance provider error: $e');
       // Don't update state on error - keep last known value
     }
   }

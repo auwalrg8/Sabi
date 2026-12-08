@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/config/vtu_config.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -13,6 +12,7 @@ import 'package:uuid/uuid.dart';
 
 import '../data/models/models.dart';
 import 'vtu_api_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Service for managing VTU (Virtual Top-Up) operations
 /// Now with automatic payment and VTU.ng API integration
@@ -60,7 +60,7 @@ class VtuService {
       final balance = await BreezSparkService.getBalance();
       return balance >= amountSats;
     } catch (e) {
-      debugPrint('❌ Balance check error: $e');
+      LoggerService.error('Balance check error: $e');
       return false;
     }
   }
@@ -70,7 +70,7 @@ class VtuService {
     try {
       return await BreezSparkService.getBalance();
     } catch (e) {
-      debugPrint('❌ Get balance error: $e');
+      LoggerService.error('Get balance error: $e');
       return 0;
     }
   }
@@ -122,7 +122,9 @@ class VtuService {
       await updateOrderStatus(order.id, VtuOrderStatus.processing);
 
       // Step 4: Call VTU.ng API to deliver airtime (OPTIMISTIC DELIVERY)
-      debugPrint('🚀 Delivery First: Attempting API call for ${order.id}');
+      LoggerService.debug(
+        'Delivery First: Attempting API call for ${order.id}',
+      );
       final apiResponse = await VtuApiService.buyAirtime(
         phone: formatPhoneNumber(phone),
         networkCode: networkCode,
@@ -130,7 +132,7 @@ class VtuService {
       );
 
       if (apiResponse.success) {
-        debugPrint('✅ Delivery Successful. Charging user...');
+        LoggerService.info('Delivery Successful. Charging user...');
 
         // Step 5: Charge User (Payment Settlement)
         try {
@@ -151,8 +153,8 @@ class VtuService {
 
           return completedOrder!;
         } catch (paymentError) {
-          debugPrint(
-            '⚠️ Payment to agent failed after delivery: $paymentError',
+          LoggerService.warn(
+            'Payment to agent failed after delivery: $paymentError',
           );
 
           // Enqueue background retry to settle the agent
@@ -232,7 +234,9 @@ class VtuService {
     try {
       await updateOrderStatus(order.id, VtuOrderStatus.processing);
 
-      debugPrint('🚀 Delivery First: Attempting Data API call for ${order.id}');
+      LoggerService.debug(
+        'Delivery First: Attempting Data API call for ${order.id}',
+      );
       final apiResponse = await VtuApiService.buyData(
         phone: formatPhoneNumber(phone),
         networkCode: networkCode,
@@ -240,7 +244,7 @@ class VtuService {
       );
 
       if (apiResponse.success) {
-        debugPrint('✅ Delivery Successful. Charging user...');
+        LoggerService.info('Delivery Successful. Charging user...');
 
         try {
           await _payToAgent(amountSats, 'Data: $planName to $phone');
@@ -254,8 +258,8 @@ class VtuService {
           await _saveToRecentContacts(phone, 'Data Purchase');
           return completedOrder!;
         } catch (paymentError) {
-          debugPrint(
-            '⚠️ Payment to agent failed after delivery: $paymentError',
+          LoggerService.warn(
+            'Payment to agent failed after delivery: $paymentError',
           );
 
           await PaymentRetryService.enqueue(
@@ -327,8 +331,8 @@ class VtuService {
     try {
       await updateOrderStatus(order.id, VtuOrderStatus.processing);
 
-      debugPrint(
-        '🚀 Delivery First: Attempting Electricity API call for ${order.id}',
+      LoggerService.debug(
+        'Delivery First: Attempting Electricity API call for ${order.id}',
       );
       final apiResponse = await VtuApiService.buyElectricity(
         meterNumber: meterNumber,
@@ -338,7 +342,7 @@ class VtuService {
       );
 
       if (apiResponse.success) {
-        debugPrint('✅ Delivery Successful. Charging user...');
+        LoggerService.info('Delivery Successful. Charging user...');
 
         try {
           await _payToAgent(
@@ -353,8 +357,8 @@ class VtuService {
           );
           return completedOrder!;
         } catch (paymentError) {
-          debugPrint(
-            '⚠️ Payment to agent failed after delivery: $paymentError',
+          LoggerService.warn(
+            'Payment to agent failed after delivery: $paymentError',
           );
 
           await PaymentRetryService.enqueue(
@@ -426,8 +430,8 @@ class VtuService {
     try {
       await updateOrderStatus(order.id, VtuOrderStatus.processing);
 
-      debugPrint(
-        '🚀 Delivery First: Attempting Cable TV API call for ${order.id}',
+      LoggerService.debug(
+        'Delivery First: Attempting Cable TV API call for ${order.id}',
       );
       final apiResponse = await VtuApiService.buyCableTv(
         smartcardNumber: smartcardNumber,
@@ -437,7 +441,7 @@ class VtuService {
       );
 
       if (apiResponse.success) {
-        debugPrint('✅ Delivery Successful. Charging user...');
+        LoggerService.info('Delivery Successful. Charging user...');
 
         try {
           await _payToAgent(
@@ -452,8 +456,8 @@ class VtuService {
           );
           return completedOrder!;
         } catch (paymentError) {
-          debugPrint(
-            '⚠️ Payment to agent failed after delivery: $paymentError',
+          LoggerService.warn(
+            'Payment to agent failed after delivery: $paymentError',
           );
 
           await PaymentRetryService.enqueue(
@@ -502,7 +506,9 @@ class VtuService {
   /// Pay to agent's Lightning address
   static Future<void> _payToAgent(int sats, String memo) async {
     try {
-      debugPrint('⚡ Paying $sats sats to agent: ${VtuConfig.lightningAddress}');
+      LoggerService.debug(
+        'Paying $sats sats to agent: ${VtuConfig.lightningAddress}',
+      );
 
       // Resolve Lightning address to invoice
       final invoice = await LnAddressService.fetchInvoice(
@@ -521,9 +527,9 @@ class VtuService {
         description: memo,
       );
 
-      debugPrint('✅ Agent payment successful');
+      LoggerService.info('Agent payment successful');
     } catch (e) {
-      debugPrint('❌ Agent payment failed: $e');
+      LoggerService.error('Agent payment failed: $e');
 
       // Send push notification for failed VTU payment
       BreezWebhookBridgeService().sendPaymentFailedNotification(
@@ -547,10 +553,12 @@ class VtuService {
           type: 'phone',
         ),
       );
-      debugPrint('✅ Saved to recent contacts: $formattedPhone');
+      LoggerService.info(
+        'Saved to recent contacts: ${LoggerService.mask(formattedPhone, keep: 4)}',
+      );
     } catch (e) {
       // Don't fail the purchase if contact save fails
-      debugPrint('⚠️ Failed to save to recent contacts: $e');
+      LoggerService.warn('Failed to save to recent contacts: $e');
     }
   }
 
@@ -586,7 +594,7 @@ class VtuService {
     );
 
     await box.put(order.id, jsonEncode(order.toJson()));
-    debugPrint('📝 VTU Order created: ${order.id}');
+    LoggerService.debug('VTU Order created: ${order.id}');
     return order;
   }
 
@@ -634,7 +642,7 @@ class VtuService {
     );
 
     await box.put(orderId, jsonEncode(updatedOrder.toJson()));
-    debugPrint('📝 VTU Order updated: $orderId -> ${status.name}');
+    LoggerService.debug('VTU Order updated: $orderId -> ${status.name}');
     return updatedOrder;
   }
 
@@ -649,7 +657,7 @@ class VtuService {
         try {
           orders.add(VtuOrder.fromJson(jsonDecode(orderJson)));
         } catch (e) {
-          debugPrint('Error parsing order $key: $e');
+          LoggerService.warn('Error parsing order $key: $e');
         }
       }
     }
@@ -715,7 +723,7 @@ class VtuService {
       // Add 10% buffer for safety
       return balance.balance >= (amountNaira * 1.1);
     } catch (e) {
-      debugPrint('⚠️ Could not check VTU.ng balance: $e');
+      LoggerService.warn('Could not check VTU.ng balance: $e');
       // Assume available if we can't check
       return true;
     }
@@ -739,7 +747,7 @@ class VtuService {
     try {
       return await VtuApiService.getCableTvPlans(providerCode);
     } catch (e) {
-      debugPrint('⚠️ Failed to fetch cable TV plans: $e');
+      LoggerService.warn('Failed to fetch cable TV plans: $e');
       return [];
     }
   }
@@ -776,7 +784,7 @@ class VtuService {
     );
 
     await box.put(orderId, jsonEncode(updatedOrder.toJson()));
-    debugPrint('✅ Refund completed for order: $orderId');
+    LoggerService.info('Refund completed for order: $orderId');
 
     return updatedOrder;
   }
@@ -821,7 +829,7 @@ class VtuService {
     );
 
     await box.put(orderId, jsonEncode(updatedOrder.toJson()));
-    debugPrint('🚫 Refund request cancelled for order: $orderId');
+    LoggerService.debug('Refund request cancelled for order: $orderId');
 
     return updatedOrder;
   }

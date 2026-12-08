@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Feed type enum
 enum FeedType { following, global, trending }
@@ -39,7 +39,7 @@ class FeedAggregator {
     // Load cached follows
     if (userPubkey != null) {
       _userFollows = await _cache.getCachedFollows(userPubkey);
-      debugPrint('📰 Loaded ${_userFollows.length} cached follows');
+      LoggerService.debug('Loaded ${_userFollows.length} cached follows');
     }
 
     // Load cached profiles
@@ -66,7 +66,7 @@ class FeedAggregator {
 
   /// Fetch user's follows (kind 3 contact list)
   Future<List<String>> fetchFollows(String pubkey) async {
-    debugPrint('📰 Fetching follows for ${pubkey.substring(0, 8)}...');
+    LoggerService.debug('Fetching follows for ${LoggerService.mask(pubkey)}');
 
     final events = await _relayPool.fetch(
       filter: {
@@ -79,7 +79,7 @@ class FeedAggregator {
     );
 
     if (events.isEmpty) {
-      debugPrint('📰 No follows found');
+      LoggerService.debug('No follows found');
       return _userFollows;
     }
 
@@ -96,7 +96,7 @@ class FeedAggregator {
     // Cache follows
     await _cache.cacheFollows(pubkey, follows);
 
-    debugPrint('📰 Fetched ${follows.length} follows');
+    LoggerService.debug('Fetched ${follows.length} follows');
     return follows;
   }
 
@@ -120,7 +120,9 @@ class FeedAggregator {
     if (!forceRefresh) {
       final cached = await _cache.loadCachedFeedPosts(feedType: cacheKey);
       if (cached.isNotEmpty) {
-        debugPrint('📰 Returning ${cached.length} cached posts for $cacheKey');
+        LoggerService.debug(
+          'Returning ${cached.length} cached posts for $cacheKey',
+        );
         // Refresh in background
         _refreshFeedInBackground(type, limit);
         return cached;
@@ -137,13 +139,13 @@ class FeedAggregator {
     int limit,
     DateTime? before,
   ) async {
-    debugPrint('📰 Fetching fresh ${type.name} feed...');
+    LoggerService.debug('Fetching fresh ${type.name} feed...');
 
     Map<String, dynamic> filter;
 
     if (type == FeedType.following) {
       if (_userFollows.isEmpty) {
-        debugPrint('📰 No follows, falling back to global');
+        LoggerService.debug('No follows, falling back to global');
         return await _fetchFreshFeed(FeedType.global, limit, before);
       }
 
@@ -195,7 +197,7 @@ class FeedAggregator {
     final cacheKey = type == FeedType.following ? 'following' : 'global';
     await _cache.cacheFeedPosts(posts, feedType: cacheKey);
 
-    debugPrint('📰 Fetched ${posts.length} posts for ${type.name} feed');
+    LoggerService.debug('Fetched ${posts.length} posts for ${type.name} feed');
     return posts;
   }
 
@@ -264,7 +266,7 @@ class FeedAggregator {
         );
         profiles.add(profile);
       } catch (e) {
-        debugPrint('⚠️ Failed to parse profile: $e');
+        LoggerService.warn('Failed to parse profile: $e');
       }
     }
 

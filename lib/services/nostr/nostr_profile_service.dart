@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
 /// Includes lud16 Lightning address and nostr.build image upload
@@ -58,11 +59,11 @@ class NostrProfileService {
       const storage = FlutterSecureStorage();
       _cachedDisplayName = await storage.read(key: _quickCacheNameKey);
       _cachedPicture = await storage.read(key: _quickCachePictureKey);
-      debugPrint(
-        '⚡ Quick cache loaded: name=${_cachedDisplayName ?? "null"}, pic=${_cachedPicture != null}',
+      LoggerService.debug(
+        'Quick cache loaded: hasName=${_cachedDisplayName != null}, pic=${_cachedPicture != null}',
       );
     } catch (e) {
-      debugPrint('⚠️ Failed to load quick cache: $e');
+      LoggerService.warn('Failed to load quick cache: $e');
     }
   }
 
@@ -85,24 +86,24 @@ class NostrProfileService {
         } else {
           await _secureStorage.delete(key: _quickCachePictureKey);
         }
-        debugPrint('⚡ Quick cache updated: $name');
+        LoggerService.debug('Quick cache updated');
       }
     } catch (e) {
-      debugPrint('⚠️ Failed to update quick cache: $e');
+      LoggerService.warn('Failed to update quick cache: $e');
     }
   }
 
   /// Reset initialization state (for app lifecycle handling)
   void resetInitState() {
     _initialized = false;
-    debugPrint('🔄 NostrProfileService: Init state reset for app resume');
+    LoggerService.debug('NostrProfileService: Init state reset for app resume');
   }
 
   /// Initialize the profile service
   /// Set [force] to true to re-check keys even if already initialized
   Future<void> init({bool force = false}) async {
     if (_initialized && !force) {
-      debugPrint('ℹ️ NostrProfileService: Already initialized, skipping');
+      LoggerService.debug('NostrProfileService: Already initialized, skipping');
       return;
     }
 
@@ -117,29 +118,31 @@ class NostrProfileService {
         final legacyNpub = await _secureStorage.read(key: _npubKey);
 
         if (legacyNsec != null && legacyNsec.startsWith('nsec1')) {
-          debugPrint('🔄 Found legacy nsec, converting to hex...');
+          LoggerService.debug('Found legacy nsec, converting to hex...');
           _hexPrivateKey = _nsecToHex(legacyNsec);
           if (_hexPrivateKey != null) {
             _hexPublicKey = getPublicKey(_hexPrivateKey!);
             // Store hex versions for future use
             await _secureStorage.write(key: _hexPrivKey, value: _hexPrivateKey);
             await _secureStorage.write(key: _hexPubKey, value: _hexPublicKey);
-            debugPrint('✅ Converted legacy keys to hex format');
+            LoggerService.info('Converted legacy keys to hex format');
           }
         } else if (legacyNpub != null && legacyNpub.startsWith('npub1')) {
           // Read-only mode - only public key available
-          debugPrint('🔄 Found legacy npub, converting to hex...');
+          LoggerService.debug('Found legacy npub, converting to hex...');
           _hexPublicKey = npubToHex(legacyNpub);
           if (_hexPublicKey != null) {
             await _secureStorage.write(key: _hexPubKey, value: _hexPublicKey);
-            debugPrint('✅ Converted legacy npub to hex format');
+            LoggerService.info('Converted legacy npub to hex format');
           }
         }
       }
 
       // If we have hex keys, try to load/fetch profile
       if (_hexPublicKey != null) {
-        debugPrint('🔑 Loaded pubkey: ${_hexPublicKey!.substring(0, 8)}...');
+        LoggerService.debug(
+          'Loaded pubkey: ${LoggerService.mask(_hexPublicKey)}',
+        );
 
         // Try cache first
         _currentProfile = await _cache.getCachedProfile(_hexPublicKey!);
@@ -161,7 +164,7 @@ class NostrProfileService {
           if (_currentProfile == null) {
             final npub = hexToNpub(_hexPublicKey!);
             if (npub != null) {
-              debugPrint('📝 Creating local profile for new identity');
+              LoggerService.debug('Creating local profile for new identity');
               _currentProfile = NostrProfile(
                 pubkey: _hexPublicKey!,
                 npub: npub,
@@ -174,9 +177,9 @@ class NostrProfileService {
       }
 
       _initialized = true;
-      debugPrint('✅ NostrProfileService initialized');
+      LoggerService.info('NostrProfileService initialized');
     } catch (e) {
-      debugPrint('❌ Failed to initialize NostrProfileService: $e');
+      LoggerService.error('Failed to initialize NostrProfileService: $e');
       _initialized = true; // Mark as initialized even on error to prevent loops
     }
   }
@@ -205,7 +208,7 @@ class NostrProfileService {
     // Create initial profile
     _currentProfile = NostrProfile(pubkey: _hexPublicKey!, npub: npub);
 
-    debugPrint('✅ Generated new Nostr keys');
+    LoggerService.info('Generated new Nostr keys');
     return {'npub': npub, 'nsec': nsec};
   }
 
@@ -229,7 +232,7 @@ class NostrProfileService {
       // Fetch profile
       _currentProfile = await fetchProfile(_hexPublicKey!);
 
-      debugPrint('✅ Imported nsec');
+      LoggerService.info('Imported nsec');
     } else if (npub != null && npub.startsWith('npub1')) {
       // Import public key only (read-only mode)
       _hexPublicKey = npubToHex(npub);
@@ -246,7 +249,7 @@ class NostrProfileService {
       // Fetch profile
       _currentProfile = await fetchProfile(_hexPublicKey!);
 
-      debugPrint('✅ Imported npub (read-only mode)');
+      LoggerService.info('Imported npub (read-only mode)');
     } else {
       throw Exception('Please provide a valid nsec or npub');
     }
@@ -265,12 +268,12 @@ class NostrProfileService {
     _currentProfile = null;
     _cachedDisplayName = null;
     _cachedPicture = null;
-    debugPrint('✅ Nostr keys cleared');
+    LoggerService.info('Nostr keys cleared');
   }
 
   /// Fetch a profile from relays
   Future<NostrProfile?> fetchProfile(String pubkey) async {
-    debugPrint('👤 Fetching profile for ${pubkey.substring(0, 8)}...');
+    LoggerService.debug('Fetching profile for ${LoggerService.mask(pubkey)}');
 
     final events = await _relayPool.fetch(
       filter: {
@@ -283,7 +286,7 @@ class NostrProfileService {
     );
 
     if (events.isEmpty) {
-      debugPrint('👤 No profile found');
+      LoggerService.debug('No profile found');
       return null;
     }
 
@@ -306,10 +309,10 @@ class NostrProfileService {
         await _updateQuickCache(profile);
       }
 
-      debugPrint('👤 Profile fetched: ${profile.displayNameOrFallback}');
+      LoggerService.debug('Profile fetched');
       return profile;
     } catch (e) {
-      debugPrint('❌ Failed to parse profile: $e');
+      LoggerService.error('Failed to parse profile: $e');
       return null;
     }
   }
@@ -337,20 +340,26 @@ class NostrProfileService {
   }) async {
     // Ensure service is initialized before updating
     if (!_initialized || _hexPrivateKey == null) {
-      debugPrint('⚠️ NostrProfileService not initialized, initializing now...');
+      LoggerService.warn(
+        'NostrProfileService not initialized, initializing now...',
+      );
       await init(force: true);
     }
 
     if (_hexPrivateKey == null || _hexPublicKey == null) {
-      debugPrint('❌ NostrProfileService: No private key available after init');
-      debugPrint('❌ _hexPrivateKey is null: ${_hexPrivateKey == null}');
-      debugPrint('❌ _hexPublicKey is null: ${_hexPublicKey == null}');
+      LoggerService.error(
+        'NostrProfileService: No private key available after init',
+      );
+      LoggerService.error('_hexPrivateKey is null: ${_hexPrivateKey == null}');
+      LoggerService.error('_hexPublicKey is null: ${_hexPublicKey == null}');
       throw Exception(
         'No private key available - cannot update profile. Please set up Nostr keys first.',
       );
     }
 
-    debugPrint('📝 Updating profile for ${_hexPublicKey!.substring(0, 8)}...');
+    LoggerService.debug(
+      'Updating profile for ${LoggerService.mask(_hexPublicKey)}',
+    );
 
     // Get current profile or create new one
     final current =
@@ -387,20 +396,20 @@ class NostrProfileService {
     if (successCount > 0) {
       _currentProfile = updated;
       await _cache.cacheProfile(updated);
-      debugPrint(
-        '✅ Profile updated successfully (published to $successCount relays)',
+      LoggerService.info(
+        'Profile updated successfully (published to $successCount relays)',
       );
       return true;
     }
 
-    debugPrint('❌ Failed to publish profile update');
+    LoggerService.error('Failed to publish profile update');
     return false;
   }
 
   /// Upload image to nostr.build
   /// Returns the URL of the uploaded image
   Future<String?> uploadImage(File imageFile) async {
-    debugPrint('📷 Uploading image to nostr.build...');
+    LoggerService.debug('Uploading image to nostr.build...');
 
     try {
       final uri = Uri.parse('https://nostr.build/api/v2/upload/files');
@@ -427,24 +436,26 @@ class NostrProfileService {
           if (data.isNotEmpty) {
             final imageUrl = data[0]['url'] as String?;
             if (imageUrl != null) {
-              debugPrint('✅ Image uploaded: $imageUrl');
+              LoggerService.info('Image uploaded: $imageUrl');
               return imageUrl;
             }
           }
         }
       }
 
-      debugPrint('❌ Upload failed: ${response.statusCode} ${response.body}');
+      LoggerService.error(
+        'Upload failed: ${response.statusCode} ${response.body}',
+      );
       return null;
     } catch (e) {
-      debugPrint('❌ Upload error: $e');
+      LoggerService.error('Upload error: $e');
       return null;
     }
   }
 
   /// Upload image from bytes (for picker results)
   Future<String?> uploadImageBytes(Uint8List bytes, String filename) async {
-    debugPrint('📷 Uploading image bytes to nostr.build...');
+    LoggerService.debug('Uploading image bytes to nostr.build...');
 
     try {
       final uri = Uri.parse('https://nostr.build/api/v2/upload/files');
@@ -470,17 +481,17 @@ class NostrProfileService {
           if (data.isNotEmpty) {
             final imageUrl = data[0]['url'] as String?;
             if (imageUrl != null) {
-              debugPrint('✅ Image uploaded: $imageUrl');
+              LoggerService.info('Image uploaded: $imageUrl');
               return imageUrl;
             }
           }
         }
       }
 
-      debugPrint('❌ Upload failed: ${response.statusCode}');
+      LoggerService.error('Upload failed: ${response.statusCode}');
       return null;
     } catch (e) {
-      debugPrint('❌ Upload error: $e');
+      LoggerService.error('Upload error: $e');
       return null;
     }
   }
@@ -509,15 +520,15 @@ class NostrProfileService {
       // Calculate event ID (SHA256 of serialized event)
       final serialized = jsonEncode(eventData);
       final hash = sha256.convert(utf8.encode(serialized));
-      debugPrint('📝 Event hash: ${hash.toString().substring(0, 16)}...');
+      LoggerService.debug('Event hash: ${hash.toString().substring(0, 16)}...');
 
       // Sign with nostr_dart - Event class handles ID and signature
       // ignore: unused_local_variable
       final nostrInstance = Nostr(privateKey: _hexPrivateKey!);
       final event = Event(_hexPublicKey!, kind, tags, content);
 
-      debugPrint(
-        '✅ Event signed with pubkey: ${_hexPublicKey!.substring(0, 8)}...',
+      LoggerService.info(
+        'Event signed with pubkey: ${LoggerService.mask(_hexPublicKey)}',
       );
 
       return {
@@ -530,7 +541,7 @@ class NostrProfileService {
         'sig': event.sig,
       };
     } catch (e) {
-      debugPrint('❌ Failed to sign event: $e');
+      LoggerService.error('Failed to sign event: $e');
       return null;
     }
   }
@@ -576,7 +587,7 @@ class NostrProfileService {
 
     if (successCount > 0) {
       await _cache.cacheFollows(_hexPublicKey!, follows);
-      debugPrint('✅ Follow list updated ($successCount relays)');
+      LoggerService.info('Follow list updated ($successCount relays)');
       return true;
     }
 

@@ -17,6 +17,7 @@ import 'package:sabi_wallet/features/settings/presentation/screens/notification_
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/l10n/language_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Security (PIN, biometrics) and app preferences.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -124,7 +125,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
       if (ok) await notifier.toggleBiometric(true);
     } on PlatformException catch (e) {
-      debugPrint('Biometric enable failed: $e');
+      LoggerService.warn('Biometric enable failed: $e');
       if (mounted) _toast('Couldn\'t turn on biometric login. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -158,7 +159,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await BreezSparkService.setStableBalanceActive(value);
     } catch (e) {
-      debugPrint('Failed to notify Breez SDK about stable balance: $e');
+      LoggerService.warn('Failed to notify Breez SDK about stable balance: $e');
       await notifier.toggleStableBalance(!value);
       await BreezSparkService.setStableBalanceActive(!value).catchError((_) {});
       if (mounted) {

@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'models/models.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Event and metadata caching service for instant feed loading
 class EventCacheService {
@@ -35,9 +35,9 @@ class EventCacheService {
       _followsBox = await Hive.openBox(_followsCacheBox);
       _metaBox = await Hive.openBox(_metadataCacheBox);
       _initialized = true;
-      debugPrint('✅ EventCacheService initialized');
+      LoggerService.info('EventCacheService initialized');
     } catch (e) {
-      debugPrint('❌ Failed to initialize EventCacheService: $e');
+      LoggerService.error('Failed to initialize EventCacheService: $e');
     }
   }
 
@@ -73,9 +73,9 @@ class EventCacheService {
       final toSave = merged.take(_maxFeedPosts).map((p) => p.toJson()).toList();
       await _feedBox!.put(feedType, jsonEncode(toSave));
 
-      debugPrint('📦 Cached ${toSave.length} posts for $feedType feed');
+      LoggerService.debug('Cached ${toSave.length} posts for $feedType feed');
     } catch (e) {
-      debugPrint('❌ Failed to cache feed posts: $e');
+      LoggerService.error('Failed to cache feed posts: $e');
     }
   }
 
@@ -97,10 +97,12 @@ class EventCacheService {
               )
               .toList();
 
-      debugPrint('📦 Loaded ${posts.length} cached posts for $feedType feed');
+      LoggerService.debug(
+        'Loaded ${posts.length} cached posts for $feedType feed',
+      );
       return posts;
     } catch (e) {
-      debugPrint('❌ Failed to load cached posts: $e');
+      LoggerService.error('Failed to load cached posts: $e');
       return [];
     }
   }
@@ -135,7 +137,7 @@ class EventCacheService {
         }
       }
     } catch (e) {
-      debugPrint('❌ Failed to cache profile: $e');
+      LoggerService.error('Failed to cache profile: $e');
     }
   }
 
@@ -190,9 +192,9 @@ class EventCacheService {
         '${userPubkey}_timestamp',
         DateTime.now().millisecondsSinceEpoch,
       );
-      debugPrint('📦 Cached ${follows.length} follows for user');
+      LoggerService.debug('Cached ${follows.length} follows for user');
     } catch (e) {
-      debugPrint('❌ Failed to cache follows: $e');
+      LoggerService.error('Failed to cache follows: $e');
     }
   }
 
@@ -295,7 +297,7 @@ class EventCacheService {
     await _profileBox?.clear();
     await _followsBox?.clear();
     await _metaBox?.clear();
-    debugPrint('🧹 All caches cleared');
+    LoggerService.debug('All caches cleared');
   }
 
   /// Get cache statistics

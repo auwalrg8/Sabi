@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class ContactInfo {
   final String displayName;
@@ -34,9 +34,9 @@ class ContactService {
   static Future<void> init() async {
     try {
       _box = await Hive.openBox(_recentContactsBox);
-      debugPrint('✅ Contact service initialized');
+      LoggerService.info('Contact service initialized');
     } catch (e) {
-      debugPrint('❌ Contact service init error: $e');
+      LoggerService.error('Contact service init error: $e');
     }
   }
 
@@ -44,10 +44,10 @@ class ContactService {
   static Future<bool> requestContactPermission() async {
     try {
       final status = await Permission.contacts.request();
-      debugPrint('📱 Contact permission status: $status');
+      LoggerService.debug('Contact permission status: $status');
       return status.isGranted;
     } catch (e) {
-      debugPrint('❌ Contact permission error: $e');
+      LoggerService.error('Contact permission error: $e');
       return false;
     }
   }
@@ -58,7 +58,7 @@ class ContactService {
       // Use flutter_contacts package
       final hasPermission = await FlutterContacts.requestPermission();
       if (!hasPermission) {
-        debugPrint('⚠️ Contact permission denied');
+        LoggerService.warn('Contact permission denied');
         return [];
       }
 
@@ -108,13 +108,16 @@ class ContactService {
         }
       }
 
-      debugPrint(
-        '✅ Imported ${contactsList.length} contacts from ${contacts.length} device contacts',
+      LoggerService.info(
+        'Imported ${contactsList.length} contacts from ${contacts.length} device contacts',
       );
       return contactsList;
     } catch (e, stackTrace) {
-      debugPrint('❌ Contact import error: $e');
-      debugPrint('Stack trace: $stackTrace');
+      LoggerService.error(
+        'Contact import error',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return [];
     }
   }
@@ -127,9 +130,9 @@ class ContactService {
         ...contact.toMap(),
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       });
-      debugPrint('✅ Added recent contact: ${contact.displayName}');
+      LoggerService.info('Added recent contact');
     } catch (e) {
-      debugPrint('❌ Add recent contact error: $e');
+      LoggerService.error('Add recent contact error: $e');
     }
   }
 
@@ -158,7 +161,7 @@ class ContactService {
 
       return contacts.take(limit).toList();
     } catch (e) {
-      debugPrint('❌ Get recent contacts error: $e');
+      LoggerService.error('Get recent contacts error: $e');
       return [];
     }
   }
@@ -180,7 +183,7 @@ class ContactService {
           )
           .toList();
     } catch (e) {
-      debugPrint('❌ Search contacts error: $e');
+      LoggerService.error('Search contacts error: $e');
       return [];
     }
   }
@@ -189,9 +192,9 @@ class ContactService {
   static Future<void> clearRecentContacts() async {
     try {
       await _box.clear();
-      debugPrint('✅ Cleared recent contacts');
+      LoggerService.info('Cleared recent contacts');
     } catch (e) {
-      debugPrint('❌ Clear recent contacts error: $e');
+      LoggerService.error('Clear recent contacts error: $e');
     }
   }
 }

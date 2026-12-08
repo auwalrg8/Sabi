@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 const bool _skipBreezSdkDiagnostics = bool.fromEnvironment(
@@ -43,13 +44,10 @@ void main() {
 
       expect(balance, isNotNull, reason: 'SDK should return balance');
 
-      // Print diagnostic info
-      print('');
-      print('========== SPARK SDK DIAGNOSTIC REPORT ==========');
-      print('Status: ✅ READY');
-      print('Balance: $balance sats');
-      print('==============================================');
-      print('');
+      // Diagnostic info
+      LoggerService.info(
+        'SPARK SDK DIAGNOSTIC REPORT: ready, balance $balance sats',
+      );
     });
 
     test('Can create invoice for receiving', () async {
@@ -59,9 +57,7 @@ void main() {
       );
 
       expect(response, isNotEmpty, reason: 'Should generate invoice');
-      print(
-        'Generated invoice (first 80 chars): ${response.substring(0, 80)}...',
-      );
+      LoggerService.info('Generated invoice: ${LoggerService.mask(response)}');
     });
 
     test('SDK initialization with restore', () async {
@@ -81,9 +77,9 @@ void main() {
           isNotNull,
           reason: 'SDK should be initialized on restore',
         );
-        print('✅ Wallet restored successfully');
+        LoggerService.info('Wallet restored successfully');
       } else {
-        print('ℹ️  No mnemonic found - skipping restore test');
+        LoggerService.info('No mnemonic found - skipping restore test');
       }
     });
   }, skip: _skipBreezSdkDiagnostics);

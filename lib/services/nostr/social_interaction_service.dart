@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
 import 'relay_pool_manager.dart';
 import 'nostr_profile_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Service for handling Nostr social interactions
 /// - NIP-25 Reactions (likes)
@@ -38,7 +38,7 @@ class SocialInteractionService {
       throw Exception('No Nostr identity - please set up your keys first');
     }
 
-    debugPrint('❤️ Liking event: $eventId');
+    LoggerService.debug('Liking event: $eventId');
 
     try {
       // Ensure relay pool is initialized
@@ -79,14 +79,14 @@ class SocialInteractionService {
       final successCount = await _relayPool.publish(eventJson);
 
       if (successCount > 0) {
-        debugPrint('✅ Liked event successfully ($successCount relays)');
+        LoggerService.info('Liked event successfully ($successCount relays)');
         return true;
       }
 
-      debugPrint('❌ Failed to publish like');
+      LoggerService.error('Failed to publish like');
       return false;
     } catch (e) {
-      debugPrint('❌ Error liking event: $e');
+      LoggerService.error('Error liking event: $e');
       return false;
     }
   }
@@ -130,7 +130,7 @@ class SocialInteractionService {
       final successCount = await _relayPool.publish(eventJson);
       return successCount > 0;
     } catch (e) {
-      debugPrint('❌ Error unliking event: $e');
+      LoggerService.error('Error unliking event: $e');
       return false;
     }
   }
@@ -147,7 +147,7 @@ class SocialInteractionService {
       throw Exception('No Nostr identity');
     }
 
-    debugPrint('🔄 Reposting event: $eventId');
+    LoggerService.debug('Reposting event: $eventId');
 
     try {
       // Ensure relay pool is initialized
@@ -193,14 +193,14 @@ class SocialInteractionService {
       final successCount = await _relayPool.publish(eventJson);
 
       if (successCount > 0) {
-        debugPrint('✅ Reposted successfully ($successCount relays)');
+        LoggerService.info('Reposted successfully ($successCount relays)');
         return true;
       }
 
-      debugPrint('❌ Failed to repost');
+      LoggerService.error('Failed to repost');
       return false;
     } catch (e) {
-      debugPrint('❌ Error reposting: $e');
+      LoggerService.error('Error reposting: $e');
       return false;
     }
   }
@@ -218,7 +218,7 @@ class SocialInteractionService {
       throw Exception('No Nostr identity');
     }
 
-    debugPrint('💬 Replying to event: $eventId');
+    LoggerService.debug('Replying to event: $eventId');
 
     try {
       // Ensure relay pool is initialized
@@ -270,21 +270,23 @@ class SocialInteractionService {
       final successCount = await _relayPool.publish(eventJson);
 
       if (successCount > 0) {
-        debugPrint('✅ Reply sent successfully ($successCount relays)');
+        LoggerService.info('Reply sent successfully ($successCount relays)');
         return event.id;
       }
 
-      debugPrint('❌ Failed to send reply');
+      LoggerService.error('Failed to send reply');
       return null;
     } catch (e) {
-      debugPrint('❌ Error sending reply: $e');
+      LoggerService.error('Error sending reply: $e');
       return null;
     }
   }
 
   /// Fetch engagement data for an event (likes, reposts, replies, zaps)
   Future<EngagementData> fetchEngagement(String eventId) async {
-    debugPrint('📊 Fetching engagement for: ${eventId.substring(0, 8)}...');
+    LoggerService.debug(
+      'Fetching engagement for: ${eventId.substring(0, 8)}...',
+    );
 
     // Check cache first
     if (_engagementCache.containsKey(eventId)) {
@@ -385,11 +387,11 @@ class SocialInteractionService {
         }
       }
 
-      debugPrint(
-        '📊 Engagement: $likeCount likes, $repostCount reposts, $replyCount replies, $zapCount zaps ($zapTotal sats)',
+      LoggerService.debug(
+        'Engagement: $likeCount likes, $repostCount reposts, $replyCount replies, $zapCount zaps ($zapTotal sats)',
       );
     } catch (e) {
-      debugPrint('⚠️ Error fetching engagement: $e');
+      LoggerService.warn('Error fetching engagement: $e');
     }
 
     final data = EngagementData(

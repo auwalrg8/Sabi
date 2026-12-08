@@ -3,9 +3,9 @@
 // Handles auto-registration, editing, and syncing with Nostr profile
 
 import 'dart:math';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'profile_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Centralized manager for Lightning Address operations.
 /// Handles auto-generation, registration, and persistence.
@@ -151,7 +151,9 @@ class LightningAddressManager {
   }) async {
     await _storage.write(key: _lightningUsernameKey, value: username);
     await _storage.write(key: _lightningAddressKey, value: fullAddress);
-    debugPrint('💾 Lightning address saved: $fullAddress');
+    LoggerService.debug(
+      'Lightning address saved: ${LoggerService.mask(fullAddress)}',
+    );
   }
 
   /// Get the stored lightning address.
@@ -174,12 +176,12 @@ class LightningAddressManager {
   static Future<void> clearStoredAddress() async {
     await _storage.delete(key: _lightningAddressKey);
     await _storage.delete(key: _lightningUsernameKey);
-    debugPrint('🗑️ Lightning address cleared from storage');
+    LoggerService.debug('Lightning address cleared from storage');
   }
 
   /// Sync lightning address to local profile.
   static Future<void> syncToLocalProfile(StoredLightningAddress address) async {
     await ProfileService.updateLightningAddress(address);
-    debugPrint('🔄 Lightning address synced to local profile');
+    LoggerService.debug('Lightning address synced to local profile');
   }
 }

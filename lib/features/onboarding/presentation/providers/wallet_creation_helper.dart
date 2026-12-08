@@ -1,10 +1,10 @@
 import 'package:bip39/bip39.dart' as bip39;
-import 'package:flutter/foundation.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_info_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Helper to create wallet with a specific backup type and store locally
 class WalletCreationHelper {
@@ -37,15 +37,17 @@ class WalletCreationHelper {
 
       // CRITICAL: Always save mnemonic to secure storage (for SDK re-init on app restart)
       await storage.saveMnemonic(mnemonic);
-      debugPrint('✅ Mnemonic saved to secure storage');
+      LoggerService.info('Mnemonic saved to secure storage');
 
       // CRITICAL: Mark onboarding complete so app never loops back
       await BreezSparkService.setOnboardingComplete();
-      debugPrint('✅ Onboarding marked complete');
+      LoggerService.info('Onboarding marked complete');
 
       // Start webhook bridge for push notifications
       BreezWebhookBridgeService().startListening();
-      debugPrint('✅ BreezWebhookBridgeService started after wallet creation');
+      LoggerService.info(
+        'BreezWebhookBridgeService started after wallet creation',
+      );
 
       // Register FCM token for push notifications
       FCMTokenRegistrationService().registerToken();

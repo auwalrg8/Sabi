@@ -31,35 +31,36 @@ import 'features/onboarding/presentation/screens/splash_screen.dart';
 import 'features/onboarding/presentation/screens/entry_screen.dart';
 // ...existing code...
 import 'package:sabi_wallet/features/wallet/presentation/providers/auto_claim_manager.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Register FCM token with retry logic
 /// This handles cases where the token or pubkey isn't available immediately
 Future<void> _registerFCMWithRetry({int maxRetries = 3}) async {
   for (int attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      debugPrint('🔔 FCM registration attempt $attempt/$maxRetries');
+      LoggerService.debug('FCM registration attempt $attempt/$maxRetries');
       await FCMTokenRegistrationService().registerToken();
 
       // Check if registration succeeded
       final status = await FCMTokenRegistrationService().debugStatus();
       if (status['isRegistered'] == true) {
-        debugPrint('✅ FCM token registered successfully on attempt $attempt');
+        LoggerService.info('FCM token registered successfully on attempt $attempt');
         return;
       }
 
       // If not registered, wait and retry
       if (attempt < maxRetries) {
-        debugPrint('⚠️ FCM registration incomplete, retrying in 3s...');
+        LoggerService.warn('FCM registration incomplete, retrying in 3s...');
         await Future.delayed(const Duration(seconds: 3));
       }
     } catch (e) {
-      debugPrint('⚠️ FCM registration attempt $attempt failed: $e');
+      LoggerService.warn('FCM registration attempt $attempt failed: $e');
       if (attempt < maxRetries) {
         await Future.delayed(const Duration(seconds: 3));
       }
     }
   }
-  debugPrint('⚠️ FCM registration failed after $maxRetries attempts');
+  LoggerService.warn('FCM registration failed after $maxRetries attempts');
 }
 
 void main() async {
@@ -73,33 +74,33 @@ void main() async {
   // 1. Hive - Required for AppStateService (fast: ~50-100ms)
   try {
     await Hive.initFlutter();
-    debugPrint('✅ Hive.initFlutter() initialized globally');
+    LoggerService.info('Hive.initFlutter() initialized globally');
   } catch (e) {
-    debugPrint('⚠️ Hive.initFlutter() error: $e');
+    LoggerService.warn('Hive.initFlutter() error: $e');
   }
 
   // 2. SecureStorage - Required to check wallet existence (fast: ~50ms)
   try {
     await SecureStorage.init();
-    debugPrint('✅ SecureStorage initialized');
+    LoggerService.info('SecureStorage initialized');
   } catch (e) {
-    debugPrint('⚠️ SecureStorage error: $e');
+    LoggerService.warn('SecureStorage error: $e');
   }
 
   // 3. AppStateService - Required to determine initial route (fast: ~20ms)
   try {
     await AppStateService.init();
-    debugPrint('✅ AppStateService initialized');
+    LoggerService.info('AppStateService initialized');
   } catch (e) {
-    debugPrint('⚠️ AppStateService error: $e');
+    LoggerService.warn('AppStateService error: $e');
   }
 
   // 4. Quick cache for instant profile display (fast: ~20ms)
   try {
     await NostrProfileService.loadQuickCache();
-    debugPrint('✅ NostrProfileService quick cache loaded');
+    LoggerService.info('NostrProfileService quick cache loaded');
   } catch (e) {
-    debugPrint('⚠️ NostrProfileService quick cache error: $e');
+    LoggerService.warn('NostrProfileService quick cache error: $e');
   }
 
     runApp(
@@ -125,7 +126,7 @@ void main() async {
 /// Background initialization of all heavy services
 /// This runs AFTER the UI is displayed, so user sees instant startup
 Future<void> _initializeServicesInBackground() async {
-  debugPrint('🚀 Starting background initialization...');
+  LoggerService.debug('Starting background initialization...');
 
   // Firebase - Initialize in parallel (non-blocking)
   _initializeFirebaseServices();
@@ -147,19 +148,19 @@ Future<void> _initializeFirebaseServices() async {
     Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     ).then((_) {
-      debugPrint('✅ Firebase initialized');
+      LoggerService.info('Firebase initialized');
 
       // Chain FCM init after Firebase is ready
       FirebaseNotificationService().init().then((_) {
-        debugPrint('✅ FirebaseNotificationService initialized');
+        LoggerService.info('FirebaseNotificationService initialized');
       }).catchError((e) {
-        debugPrint('⚠️ FirebaseNotificationService error: $e');
+        LoggerService.warn('FirebaseNotificationService error: $e');
       });
     }).catchError((e) {
-      debugPrint('⚠️ Firebase initialization error: $e');
+      LoggerService.warn('Firebase initialization error: $e');
     });
   } catch (e) {
-    debugPrint('⚠️ Firebase setup error: $e');
+    LoggerService.warn('Firebase setup error: $e');
   }
 }
 
@@ -170,19 +171,22 @@ Future<void> _initializeWalletServices() async {
   try {
     await BreezSdkSparkLib.init();
     rustBridgeInitialized = true;
-    debugPrint('✅ BreezSdkSparkLib.init() called - Bridge initialized');
+    LoggerService.info('BreezSdkSparkLib.init() called - Bridge initialized');
   } catch (e, stackTrace) {
-    debugPrint('❌ CRITICAL: BreezSdkSparkLib.init() FAILED: $e');
-    debugPrint('Stack trace: $stackTrace');
+    LoggerService.critical(
+      'BreezSdkSparkLib.init() FAILED',
+      error: e,
+      stackTrace: stackTrace,
+    );
   }
   BreezSparkService.rustBridgeInitialized = rustBridgeInitialized;
 
   // Initialize persistence
   try {
     await BreezSparkService.initPersistence();
-    debugPrint('✅ BreezSparkService persistence initialized');
+    LoggerService.info('BreezSparkService persistence initialized');
   } catch (e) {
-    debugPrint('⚠️ BreezSparkService.initPersistence error: $e');
+    LoggerService.warn('BreezSparkService.initPersistence error: $e');
   }
 
   // Auto-recover wallet if exists
@@ -191,7 +195,7 @@ Future<void> _initializeWalletServices() async {
     if (savedMnemonic != null && savedMnemonic.isNotEmpty) {
       try {
         await BreezSparkService.initializeSparkSDK(mnemonic: savedMnemonic);
-        debugPrint('🔓 Auto-recovered wallet from storage');
+        LoggerService.debug('Auto-recovered wallet from storage');
 
         // Register FCM token after wallet is recovered (with retry)
         _registerFCMWithRetry();
@@ -199,9 +203,9 @@ Future<void> _initializeWalletServices() async {
         // Start listening for payments (non-blocking)
         try {
           BreezWebhookBridgeService().startListening();
-          debugPrint('✅ BreezWebhookBridgeService started');
+          LoggerService.info('BreezWebhookBridgeService started');
         } catch (e) {
-          debugPrint('⚠️ BreezWebhookBridgeService error: $e');
+          LoggerService.warn('BreezWebhookBridgeService error: $e');
         }
 
           // Start local payment notification sync (OS notifications)
@@ -209,27 +213,27 @@ Future<void> _initializeWalletServices() async {
             await LocalNotificationService.initialize();
             await LocalNotificationService.requestPermissions();
             await PaymentNotificationSync.startListeningToPayments();
-            debugPrint('✅ PaymentNotificationSync started');
+            LoggerService.info('PaymentNotificationSync started');
           } catch (e) {
-            debugPrint('⚠️ PaymentNotificationSync start failed: $e');
+            LoggerService.warn('PaymentNotificationSync start failed: $e');
           }
 
         // Background payment sync (non-blocking)
         _initializeBackgroundPaymentSync();
       } catch (e) {
-        debugPrint('⚠️ Failed to auto-recover wallet: $e');
+        LoggerService.warn('Failed to auto-recover wallet: $e');
       }
     }
   } catch (e) {
-    debugPrint('⚠️ Wallet recovery error: $e');
+    LoggerService.warn('Wallet recovery error: $e');
   }
 
   // Start payment retry service
   try {
     await PaymentRetryService.start();
-    debugPrint('✅ PaymentRetryService started');
+    LoggerService.info('PaymentRetryService started');
   } catch (e) {
-    debugPrint('⚠️ PaymentRetryService start error: $e');
+    LoggerService.warn('PaymentRetryService start error: $e');
   }
 }
 
@@ -243,9 +247,9 @@ Future<void> _initializeBackgroundPaymentSync() async {
     if (pubkey != null) {
       await BackgroundPaymentSyncService().saveNostrPubkey(pubkey);
     }
-    debugPrint('✅ BackgroundPaymentSyncService started');
+    LoggerService.info('BackgroundPaymentSyncService started');
   } catch (e) {
-    debugPrint('⚠️ BackgroundPaymentSyncService error: $e');
+    LoggerService.warn('BackgroundPaymentSyncService error: $e');
   }
 }
 
@@ -254,25 +258,25 @@ Future<void> _initializeNostrServices() async {
   // Legacy NostrService
   try {
     await NostrService.init();
-    debugPrint('✅ NostrService (legacy) initialized');
+    LoggerService.info('NostrService (legacy) initialized');
   } catch (e) {
-    debugPrint('⚠️ NostrService error: $e');
+    LoggerService.warn('NostrService error: $e');
   }
 
   // NostrProfileService
   try {
     await NostrProfileService().init();
-    debugPrint('✅ NostrProfileService initialized');
+    LoggerService.info('NostrProfileService initialized');
   } catch (e) {
-    debugPrint('⚠️ NostrProfileService error: $e');
+    LoggerService.warn('NostrProfileService error: $e');
   }
 
   // Event cache service
   try {
     await nostr_v2.EventCacheService().initialize();
-    debugPrint('✅ Nostr EventCacheService initialized');
+    LoggerService.info('Nostr EventCacheService initialized');
   } catch (e) {
-    debugPrint('⚠️ Nostr EventCacheService error: $e');
+    LoggerService.warn('Nostr EventCacheService error: $e');
   }
 
   // Relay pool manager (already non-blocking pattern)
@@ -280,7 +284,7 @@ Future<void> _initializeNostrServices() async {
     nostr_v2.RelayPoolManager()
         .init()
         .then((_) {
-          debugPrint('✅ Nostr RelayPoolManager connected');
+          LoggerService.info('Nostr RelayPoolManager connected');
 
           FeedAggregator()
               .init(NostrProfileService().currentPubkey)
@@ -288,23 +292,23 @@ Future<void> _initializeNostrServices() async {
                 FeedAggregator()
                     .fetchFeed(type: FeedType.global, limit: 30)
                     .then((posts) {
-                      debugPrint(
-                        '✅ Pre-fetched ${posts.length} global feed posts',
+                      LoggerService.info(
+                        'Pre-fetched ${posts.length} global feed posts',
                       );
                     })
                     .catchError((e) {
-                      debugPrint('⚠️ Pre-fetch global feed error: $e');
+                      LoggerService.warn('Pre-fetch global feed error: $e');
                     });
               })
               .catchError((e) {
-                debugPrint('⚠️ FeedAggregator init error: $e');
+                LoggerService.warn('FeedAggregator init error: $e');
               });
         })
         .catchError((e) {
-          debugPrint('⚠️ Nostr RelayPoolManager error: $e');
+          LoggerService.warn('Nostr RelayPoolManager error: $e');
         });
   } catch (e) {
-    debugPrint('⚠️ Nostr RelayPoolManager init error: $e');
+    LoggerService.warn('Nostr RelayPoolManager init error: $e');
   }
 }
 
@@ -313,36 +317,36 @@ Future<void> _initializeOtherServices() async {
   // ContactService
   try {
     await ContactService.init();
-    debugPrint('✅ ContactService initialized');
+    LoggerService.info('ContactService initialized');
   } catch (e) {
-    debugPrint('⚠️ ContactService error: $e');
+    LoggerService.warn('ContactService error: $e');
   }
 
   // NotificationService
   try {
     await NotificationService.init();
-    debugPrint('✅ NotificationService initialized');
+    LoggerService.info('NotificationService initialized');
   } catch (e) {
-    debugPrint('⚠️ NotificationService error: $e');
+    LoggerService.warn('NotificationService error: $e');
   }
 
   // ProfileService
   try {
     await ProfileService.init();
-    debugPrint('✅ ProfileService initialized');
+    LoggerService.info('ProfileService initialized');
   } catch (e) {
-    debugPrint('⚠️ ProfileService error: $e');
+    LoggerService.warn('ProfileService error: $e');
   }
 
   // Mark app as opened
   try {
     await AppStateService.markAppOpened();
-    debugPrint('✅ App marked as opened');
+    LoggerService.info('App marked as opened');
   } catch (e) {
-    debugPrint('⚠️ markAppOpened error: $e');
+    LoggerService.warn('markAppOpened error: $e');
   }
 
-  debugPrint('🎉 Background initialization complete!');
+  LoggerService.info('Background initialization complete!');
 }
 
 class SabiWalletApp extends ConsumerWidget {
@@ -357,16 +361,16 @@ class SabiWalletApp extends ConsumerWidget {
     if (hasWallet) {
       try {
         ref.read(autoClaimManagerProvider);
-        debugPrint('✅ AutoClaimManager instantiated');
+        LoggerService.info('AutoClaimManager instantiated');
       } catch (e) {
-        debugPrint('⚠️ Failed to instantiate AutoClaimManager: $e');
+        LoggerService.warn('Failed to instantiate AutoClaimManager: $e');
       }
     }
 
     // Watch the current locale
     final locale = ref.watch(languageProvider);
-    debugPrint('🔍 App State Check - hasWallet: $hasWallet');
-    debugPrint('🌍 Current locale: ${locale.languageCode}');
+    LoggerService.debug('App State Check - hasWallet: $hasWallet');
+    LoggerService.debug('Current locale: ${locale.languageCode}');
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Receipt data model for generating receipts
 class ReceiptData {
@@ -44,14 +45,14 @@ class ReceiptService {
           receiptKey.currentContext?.findRenderObject()
               as RenderRepaintBoundary?;
       if (boundary == null) {
-        debugPrint('❌ Could not find render boundary');
+        LoggerService.error('Could not find render boundary');
         return;
       }
 
       final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) {
-        debugPrint('❌ Could not convert image to bytes');
+        LoggerService.error('Could not convert image to bytes');
         return;
       }
 
@@ -71,9 +72,9 @@ class ReceiptService {
         ),
       );
 
-      debugPrint('✅ Receipt image shared successfully');
+      LoggerService.info('Receipt image shared successfully');
     } catch (e) {
-      debugPrint('❌ Error sharing receipt as image: $e');
+      LoggerService.error('Error sharing receipt as image: $e');
     }
   }
 
@@ -258,9 +259,9 @@ class ReceiptService {
         ),
       );
 
-      debugPrint('✅ Receipt PDF shared successfully');
+      LoggerService.info('Receipt PDF shared successfully');
     } catch (e) {
-      debugPrint('❌ Error sharing receipt as PDF: $e');
+      LoggerService.error('Error sharing receipt as PDF: $e');
     }
   }
 

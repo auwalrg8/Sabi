@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'nostr_profile_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// NIP-99 Marketplace Service for P2P Offers
 /// Uses kind 30402 (Classified Listing) for interoperability
@@ -33,11 +33,11 @@ class NIP99MarketplaceService {
 
     // Ensure relay pool is initialized
     if (!_relayPool.isInitialized) {
-      debugPrint('📡 Initializing relay pool for publishing offer...');
+      LoggerService.debug('Initializing relay pool for publishing offer...');
       await _relayPool.init();
     }
 
-    debugPrint('📢 Publishing P2P offer: ${offer.title}');
+    LoggerService.debug('Publishing P2P offer: ${offer.title}');
 
     try {
       // Get nsec for signing
@@ -82,7 +82,7 @@ class NIP99MarketplaceService {
       final successCount = await _relayPool.publish(eventJson);
 
       if (successCount > 0) {
-        debugPrint('✅ Offer published to $successCount relays');
+        LoggerService.info('Offer published to $successCount relays');
 
         // Cache the offer
         _offersCache[offer.id] = offer;
@@ -90,10 +90,10 @@ class NIP99MarketplaceService {
         return event.id;
       }
 
-      debugPrint('❌ Failed to publish offer');
+      LoggerService.error('Failed to publish offer');
       return null;
     } catch (e) {
-      debugPrint('❌ Error publishing offer: $e');
+      LoggerService.error('Error publishing offer: $e');
       rethrow;
     }
   }
@@ -111,7 +111,7 @@ class NIP99MarketplaceService {
     final pubkey = _profileService.currentPubkey;
     if (pubkey == null) return false;
 
-    debugPrint('🗑️ Deleting offer: $offerId');
+    LoggerService.debug('Deleting offer: $offerId');
 
     try {
       final nsec = await _profileService.getNsec();
@@ -123,7 +123,7 @@ class NIP99MarketplaceService {
       // Find the original event ID
       final offer = _offersCache[offerId];
       if (offer == null) {
-        debugPrint('⚠️ Offer not in cache, trying to delete anyway');
+        LoggerService.warn('Offer not in cache, trying to delete anyway');
       }
 
       // Create NIP-09 deletion event (kind 5)
@@ -152,21 +152,21 @@ class NIP99MarketplaceService {
         'sig': event.sig,
       };
 
-      debugPrint('📤 Publishing deletion event for offer: $offerId');
+      LoggerService.debug('Publishing deletion event for offer: $offerId');
       final successCount = await _relayPool.publish(eventJson);
 
       if (successCount > 0) {
         _offersCache.remove(offerId);
-        debugPrint('✅ Offer deleted from $successCount relays');
+        LoggerService.info('Offer deleted from $successCount relays');
         return true;
       }
 
-      debugPrint('⚠️ No relays accepted deletion event');
+      LoggerService.warn('No relays accepted deletion event');
       // Still remove from local cache even if relay publish failed
       _offersCache.remove(offerId);
       return true; // Consider it deleted locally
     } catch (e) {
-      debugPrint('❌ Error deleting offer: $e');
+      LoggerService.error('Error deleting offer: $e');
       // Still remove from local cache on error
       _offersCache.remove(offerId);
       return true; // Consider it deleted locally even on error
@@ -184,8 +184,8 @@ class NIP99MarketplaceService {
     int offset = 0, // For pagination
     bool useCache = true,
   }) async {
-    debugPrint(
-      '🔍 Fetching Sabi Wallet P2P offers (limit: $limit, offset: $offset)...',
+    LoggerService.debug(
+      'Fetching Sabi Wallet P2P offers (limit: $limit, offset: $offset)...',
     );
 
     // Return from cache if available and requested
@@ -198,14 +198,14 @@ class NIP99MarketplaceService {
         paymentMethod: paymentMethod,
       );
       if (cachedOffers.isNotEmpty) {
-        debugPrint('📦 Returning ${cachedOffers.length} cached offers');
+        LoggerService.debug('Returning ${cachedOffers.length} cached offers');
         return cachedOffers.take(limit).toList();
       }
     }
 
     // Ensure relay pool is initialized
     if (!_relayPool.isInitialized) {
-      debugPrint('📡 Initializing relay pool for P2P offers...');
+      LoggerService.debug('Initializing relay pool for P2P offers...');
       await _relayPool.init();
     }
 
@@ -221,7 +221,7 @@ class NIP99MarketplaceService {
       maxEvents: (limit + offset) * 2,
     );
 
-    debugPrint('📦 Received ${events.length} events from relays');
+    LoggerService.debug('Received ${events.length} events from relays');
 
     // Parse and filter for Sabi Wallet P2P BTC offers only
     final offers = <NostrP2POffer>[];
@@ -273,7 +273,7 @@ class NIP99MarketplaceService {
         _offersCache[offer.id] = offer;
         offers.add(offer);
       } catch (e) {
-        debugPrint('⚠️ Failed to parse offer: $e');
+        LoggerService.warn('Failed to parse offer: $e');
       }
     }
 
@@ -294,7 +294,7 @@ class NIP99MarketplaceService {
       filteredOffers = filteredOffers.skip(offset).toList();
     }
 
-    debugPrint('✅ Found ${filteredOffers.length} Sabi Wallet P2P offers');
+    LoggerService.info('Found ${filteredOffers.length} Sabi Wallet P2P offers');
     return filteredOffers.take(limit).toList();
   }
 
@@ -345,7 +345,7 @@ class NIP99MarketplaceService {
   /// Clear offers cache
   void clearOffersCache() {
     _offersCache.clear();
-    debugPrint('🗑️ Offers cache cleared');
+    LoggerService.debug('Offers cache cleared');
   }
 
   /// Get offers from cache only (no network)
@@ -386,7 +386,7 @@ class NIP99MarketplaceService {
     P2POfferType? type,
   ) async {
     if (!_relayPool.isInitialized) {
-      debugPrint('📡 Initializing relay pool for P2P subscription...');
+      LoggerService.debug('Initializing relay pool for P2P subscription...');
       await _relayPool.init();
     }
 
@@ -428,7 +428,7 @@ class NIP99MarketplaceService {
         _offersCache[offer.id] = offer;
         controller.add(offer);
       } catch (e) {
-        debugPrint('⚠️ Failed to parse offer event: $e');
+        LoggerService.warn('Failed to parse offer event: $e');
       }
     });
 
@@ -439,17 +439,19 @@ class NIP99MarketplaceService {
 
   /// Fetch offers by a specific user
   Future<List<NostrP2POffer>> fetchUserOffers(String pubkey) async {
-    debugPrint(
-      '🔍 Fetching user offers for pubkey: ${pubkey.substring(0, 8)}...',
+    LoggerService.debug(
+      'Fetching user offers for pubkey: ${LoggerService.mask(pubkey)}',
     );
 
     // Ensure relay pool is initialized
     if (!_relayPool.isInitialized) {
-      debugPrint('📡 Initializing relay pool for user offers...');
+      LoggerService.debug('Initializing relay pool for user offers...');
       await _relayPool.init();
     }
 
-    debugPrint('📡 Connected relays: ${_relayPool.connectedRelays.length}');
+    LoggerService.debug(
+      'Connected relays: ${_relayPool.connectedRelays.length}',
+    );
 
     final events = await _relayPool.fetch(
       filter: {
@@ -462,7 +464,7 @@ class NIP99MarketplaceService {
       earlyComplete: false, // Wait for all relays to respond
     );
 
-    debugPrint('📨 Received ${events.length} events from relays');
+    LoggerService.debug('Received ${events.length} events from relays');
 
     final offers = <NostrP2POffer>[];
     final seenIds = <String>{};
@@ -472,8 +474,8 @@ class NIP99MarketplaceService {
       try {
         // Skip if we've seen this exact event
         if (seenEventIds.contains(event.id)) {
-          debugPrint(
-            '⏭️ Skipping duplicate event: ${event.id.substring(0, 8)}',
+          LoggerService.debug(
+            'Skipping duplicate event: ${event.id.substring(0, 8)}',
           );
           continue;
         }
@@ -487,7 +489,9 @@ class NIP99MarketplaceService {
               tag[1] == 'p2p',
         );
         if (!hasP2pTag) {
-          debugPrint('⏭️ Skipping non-P2P event: ${event.id.substring(0, 8)}');
+          LoggerService.debug(
+            'Skipping non-P2P event: ${event.id.substring(0, 8)}',
+          );
           continue;
         }
 
@@ -499,27 +503,27 @@ class NIP99MarketplaceService {
           createdAt: event.timestamp,
         );
 
-        debugPrint(
-          '📦 Parsed offer: id=${offer.id}, title=${offer.title}, eventId=${event.id.substring(0, 8)}',
+        LoggerService.debug(
+          'Parsed offer: id=${offer.id}, title=${offer.title}, eventId=${event.id.substring(0, 8)}',
         );
 
         // Deduplicate by offer 'd' tag ID
         // For legacy offers with empty 'd' tag, use eventId instead
         final dedupeKey = offer.id.isNotEmpty ? offer.id : event.id;
         if (seenIds.contains(dedupeKey)) {
-          debugPrint('⏭️ Skipping duplicate offer by ID: $dedupeKey');
+          LoggerService.debug('Skipping duplicate offer by ID: $dedupeKey');
           continue;
         }
         seenIds.add(dedupeKey);
 
         offers.add(offer);
-        debugPrint('✅ Added offer: ${offer.title} (${offer.id})');
+        LoggerService.info('Added offer: ${offer.title} (${offer.id})');
       } catch (e) {
-        debugPrint('❌ Error parsing offer event: $e');
+        LoggerService.error('Error parsing offer event: $e');
       }
     }
 
-    debugPrint('📊 Total unique offers found: ${offers.length}');
+    LoggerService.debug('Total unique offers found: ${offers.length}');
     offers.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return offers;
   }
@@ -527,8 +531,8 @@ class NIP99MarketplaceService {
   /// Enrich offers with seller profile data
   Future<void> enrichOffersWithProfiles(List<NostrP2POffer> offers) async {
     final pubkeys = offers.map((o) => o.pubkey).toSet().toList();
-    debugPrint(
-      '🔄 Enriching ${offers.length} offers from ${pubkeys.length} unique sellers',
+    LoggerService.debug(
+      'Enriching ${offers.length} offers from ${pubkeys.length} unique sellers',
     );
 
     for (final pubkey in pubkeys) {
@@ -541,8 +545,8 @@ class NIP99MarketplaceService {
             // Only use profile name if it's not just a truncated npub
             if (!profileName.endsWith('...') && profileName.isNotEmpty) {
               offer.sellerName = profileName;
-              debugPrint(
-                '✅ Enriched offer ${offer.id.substring(0, 8)} with profile: $profileName',
+              LoggerService.info(
+                'Enriched offer ${offer.id.substring(0, 8)} with profile',
               );
             } else if (offer.sellerName == null ||
                 offer.sellerName == 'Anonymous') {
@@ -560,15 +564,15 @@ class NIP99MarketplaceService {
                 offer.npub != null && offer.npub!.length > 12
                     ? '${offer.npub!.substring(0, 12)}...'
                     : 'Anonymous';
-            debugPrint(
-              '⚠️ No profile for ${pubkey.substring(0, 8)}, using npub',
+            LoggerService.warn(
+              'No profile for ${LoggerService.mask(pubkey)}, using npub',
             );
           }
         }
       } catch (e) {
         // On error, set fallback name for all offers from this pubkey
-        debugPrint(
-          '❌ Error fetching profile for ${pubkey.substring(0, 8)}: $e',
+        LoggerService.error(
+          'Error fetching profile for ${LoggerService.mask(pubkey)}: $e',
         );
         for (final offer in offers.where((o) => o.pubkey == pubkey)) {
           if (offer.sellerName == null || offer.sellerName == 'Anonymous') {
@@ -580,7 +584,7 @@ class NIP99MarketplaceService {
         }
       }
     }
-    debugPrint('✅ Profile enrichment complete');
+    LoggerService.info('Profile enrichment complete');
   }
 
   /// Get cached offer by ID
@@ -608,8 +612,8 @@ class NIP99MarketplaceService {
     // For now, we just track locally - enable this for analytics:
     // await _publishViewEvent(offerId);
 
-    debugPrint(
-      '📊 View tracked for offer $offerId (total: ${_viewCounts[offerId]})',
+    LoggerService.debug(
+      'View tracked for offer $offerId (total: ${_viewCounts[offerId]})',
     );
   }
 
@@ -656,9 +660,9 @@ class NIP99MarketplaceService {
         _viewCounts[entry.key] = entry.value.length; // Update cache
       }
 
-      debugPrint('📊 Fetched view counts for ${counts.length} offers');
+      LoggerService.debug('Fetched view counts for ${counts.length} offers');
     } catch (e) {
-      debugPrint('❌ Error fetching view counts: $e');
+      LoggerService.error('Error fetching view counts: $e');
     }
 
     return counts;

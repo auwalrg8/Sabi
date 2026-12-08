@@ -13,6 +13,7 @@ import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 
 import '../widgets/onboarding_widgets.dart';
 import 'seed_recovery_screen.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Welcome screen: create a new wallet or restore one from a recovery phrase.
 class EntryScreen extends ConsumerStatefulWidget {
@@ -38,7 +39,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
         (_) => false,
       );
     } catch (e) {
-      debugPrint('EntryScreen: wallet creation failed: $e');
+      LoggerService.warn('EntryScreen: wallet creation failed: $e');
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(

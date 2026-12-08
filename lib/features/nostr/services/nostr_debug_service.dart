@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
-import 'package:flutter/foundation.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Debug log entry for Nostr operations
 class NostrDebugEntry {
@@ -79,7 +79,7 @@ class NostrDebugService {
     }
 
     // Also print to console
-    debugPrint(entry.toString());
+    LoggerService.debug(entry.toString());
 
     // Notify listeners
     _logController.add(entry);

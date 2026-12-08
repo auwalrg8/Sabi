@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Security helpers used wherever the wallet's recovery phrase is shown or
 /// entered.
@@ -24,7 +25,7 @@ class SeedPhraseSecurity {
     try {
       await _channel.invokeMethod('setSecureScreen', {'secure': secure});
     } catch (e) {
-      debugPrint('SeedPhraseSecurity: could not set secure screen: $e');
+      LoggerService.warn('SeedPhraseSecurity: could not set secure screen: $e');
     }
   }
 
@@ -49,7 +50,7 @@ class SeedPhraseSecurity {
         );
       }
     } on PlatformException catch (e) {
-      debugPrint('SeedPhraseSecurity: device auth unavailable: $e');
+      LoggerService.warn('SeedPhraseSecurity: device auth unavailable: $e');
     }
 
     // No device lock: fall back to the app PIN (true when none is set).

@@ -21,6 +21,7 @@ import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/ln_address_service.dart';
 import 'qr_scanner_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/payment_success_screen.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class SendScreen extends ConsumerStatefulWidget {
   final String? initialAddress;
@@ -98,7 +99,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         }
       });
     } catch (e) {
-      debugPrint('Failed to fetch rate: $e');
+      LoggerService.warn('Failed to fetch rate: $e');
       _fiatPerSat = null;
     }
   }
@@ -511,7 +512,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     } catch (e, st) {
       // Map to a user-friendly message and log details
       final friendly = BreezSparkService.getUserFriendlyErrorMessage(e);
-      debugPrint('Send error: $e\n$st');
+      LoggerService.warn('Send error', error: e, stackTrace: st);
       // Send push notification for failed payment
       BreezWebhookBridgeService().sendPaymentFailedNotification(
         amountSats: sats,
