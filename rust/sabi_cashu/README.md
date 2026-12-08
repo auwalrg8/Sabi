@@ -1,0 +1,194 @@
+# sabi_cashu
+
+Rust crate for Sabi Wallet's Cashu ecash feature (epic #72, plan in
+[`docs/CASHU_PLAN.md`](../../docs/CASHU_PLAN.md), phase 2 item 1). It is a
+thin wrapper over the [Cashu Development Kit](https://github.com/cashubtc/cdk)
+(`cdk`) with SQLite storage (`cdk-sqlite`).
+
+The public API mirrors the Dart `CashuWallet` interface
+(`lib/features/cashu/domain/cashu_wallet.dart`) one-to-one and uses only plain
+Rust types (`String`, `u64`, `bool`, `Option`, and enums/structs of those).
+No CDK type crosses the public boundary, so a later flutter_rust_bridge layer
+can expose it directly.
+
+> **Custody warning.** A Cashu mint is **custodial** for the ecash it issues.
+> The mint holds the bitcoin; ecash is a claim on that mint. If the mint
+> disappears, gets hacked, or refuses to redeem, the ecash is lost. Proofs are
+> bearer instruments: anyone holding a token string can spend it. This is why
+> the plan keeps ecash an opt-in, capped "beta" balance separate from the
+> main (non-custodial) wallet.
+
+## Status
+
+Library only (`crate-type = ["rlib"]`). Standalone Cargo project with its own
+empty `[workspace]` table; `Cargo.lock` is committed. Nothing in the app uses
+it yet.
+
+## Pinned versions
+
+| Crate | Version | Notes |
+|---|---|---|
+| `cdk` | `=0.18.7` | features: `wallet` only (no `mint`, `nostr`, `bip353`) |
+| `cdk-sqlite` | `=0.18.7` | features: `wallet` only |
+| `zeroize` | `1` | seed buffer |
+| dev: `cdk` | `=0.18.7` | adds `mint` for the in-process test mint |
+| dev: `cdk-fake-wallet` | `=0.18.7` | fake Lightning backend |
+| dev: `cdk-axum` | `=0.18.7` | serves the test mint over HTTP |
+| dev: `axum`, `tokio` | `0.8`, `1` | test harness |
+
+MSRV is **Rust 1.85** (`rust-version = "1.85"`). The crate uses edition 2024,
+which turns on Cargo's MSRV-aware resolver, and a few transitive crates are
+held back in `Cargo.lock` because their newest releases need a newer rustc:
+`cbor-diag 0.1.12`, `uuid 1.18.1`, `simple_asn1 0.6.3`, `time 0.3.41`. If
+you run `cargo update`, re-apply those pins (or raise the MSRV). `time` older
+than 0.3.47 may be covered by a RustSec advisory; check with `cargo audit`
+before release. It is a transitive dependency (via `jsonwebtoken`, which CDK
+uses for mint auth).
+
+## API
+
+All methods are `async` (Tokio runtime). Amounts are sats (CDK unit `sat`).
+
+| Rust (`SabiCashu`) | Dart (`CashuWallet`) | CDK call | NUT |
+|---|---|---|---|
+| `new(db_path, mint_url, seed) -> Result<Self>` | (constructor) | `WalletSqliteDatabase::new`, `WalletBuilder` | 13 |
+| `mint_url() -> String` | `mintUrl` | n/a | n/a |
+| `balance() -> u64` | `balance()` | `total_balance` | n/a |
+| `mint_quote(amount_sats) -> MintQuote` | `mintQuote` | `mint_quote(BOLT11, ..)` | 04, 23 |
+| `check_mint_quote(id) -> MintQuote` | `checkMintQuote` | `check_mint_quote_status` | 04 |
+| `mint(quote_id) -> u64` | `mint` | `mint` | 04 |
+| `send_token(amount_sats) -> String` (`cashuB...`) | `sendToken` | `prepare_send` + `confirm` | 00, 03 |
+| `receive_token(token) -> u64` | `receiveToken` | `receive` | 00, 03 |
+| `melt_quote(bolt11) -> MeltQuote` | `meltQuote` | `melt_quote(BOLT11, ..)` | 05, 23 |
+| `melt(quote_id) -> MeltResult` | `melt` | `prepare_melt` + `confirm` | 05, 08 |
+| `restore() -> u64` (unspent sats recovered) | (not in Dart yet) | `restore` | 09, 13 |
+
+Return types:
+
+- `MintQuote { id, request, amount_sats, state: Unpaid | Paid | Issued, expiry_unix }`
+- `MeltQuote { id, request, amount_sats, fee_reserve_sats, expiry_unix }`
+- `MeltResult { paid, amount_sats, fee_paid_sats, preimage: Option<String> }`
+
+`expiry_unix` is Unix seconds (`0` if the mint gave none); Dart's `DateTime`
+conversion belongs in the bridge layer.
+
+### Errors
+
+`CashuError` is one of:
+
+- `Wallet { code: CashuErrorCode, message }`, where `CashuErrorCode` matches
+  Dart's `CashuErrorCode` (`invalidAmount`, `insufficientBalance`,
+  `quoteNotFound`, `quoteNotPaid`, `quoteAlreadyIssued`, `invalidToken`,
+  `tokenAlreadySpent`, `invalidInvoice`; `CashuErrorCode::dart_name()` gives
+  the Dart name);
+- `Network { message }`: no HTTP response, HTTP 5xx, timeouts;
+- `Internal { message }`: storage errors, bad configuration (wrong seed
+  length, unparsable mint URL), unexpected mint responses.
+
+The mapping from `cdk::Error` lives in `src/error.rs`. Points worth knowing:
+
+- A token for another mint, or with a unit other than `sat`, is `invalidToken`.
+- A pending token (`TokenPending`) is reported as `tokenAlreadySpent`.
+- CDK reports "nothing to mint" the same way for an unpaid and an
+  already-issued quote. `mint()` then re-checks the quote and returns
+  `quoteNotPaid` or `quoteAlreadyIssued`.
+- `melt_quote` rejects unparsable and amountless invoices locally, before
+  contacting the mint.
+
+## Seed and secrets
+
+- The caller passes a **64-byte seed**. This crate does **not** decide how it
+  is derived from the wallet mnemonic. The derivation (a separate path from
+  the Breez wallet, so ecash is restorable from the existing backup and no
+  second seed is stored) **needs a dedicated security review** before this
+  ships (plan item 4).
+- Secrets are NUT-13 deterministic, so `restore()` on a fresh database with
+  the same seed recovers unspent ecash (tested, see below).
+- The seed is copied into a `Zeroizing` buffer that is wiped when `new`
+  returns. **CDK keeps its own plain `[u8; 64]` copy inside
+  `cdk::wallet::Wallet` for the wallet's lifetime and does not zeroize it**;
+  that is outside this crate's control.
+- CDK's `Wallet` derives `Debug` **including the seed**. `SabiCashu` has a
+  hand-written `Debug` that prints only the mint URL and never formats the
+  inner wallet. Keep it that way.
+- This crate does not log anything. CDK emits `tracing` events (quote ids,
+  amounts, mint URLs); no subscriber is installed here. Whoever installs one
+  in the app should review CDK's log output before enabling debug level.
+- Token strings returned by `send_token` are bearer instruments. Do not log
+  or persist them in plain text.
+- Library code paths have no `unwrap`/`expect`/`panic!`/indexing
+  (`#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic,
+  clippy::indexing_slicing)]`, `#![forbid(unsafe_code)]`).
+
+## Tests
+
+```sh
+cd rust/sabi_cashu
+cargo test
+```
+
+`protoc` must be installed (`apt-get install protobuf-compiler`), or point
+`PROTOC` at a binary. Only the dev-dependencies need it: CDK's `mint` feature
+pulls in `cdk-signatory`, whose build script compiles gRPC protos. The library
+build (`cargo build`) does not need it.
+
+What is covered:
+
+- **Unit tests** (`src/lib.rs`, `src/error.rs`, 16 tests, no network): the
+  CDK-error-to-`CashuError` mapping, including mint NUT error codes; input
+  validation (seed length, mint URL, zero amounts, empty/garbage tokens,
+  garbage invoices, unknown quote ids); `Debug` not printing the seed;
+  unreachable mint → `Network`.
+- **In-process mint integration tests** (`tests/in_process_mint.rs`,
+  3 tests): a real `cdk::Mint` with the `cdk-fake-wallet` Lightning backend
+  and in-memory SQLite, served over HTTP on `127.0.0.1` by `cdk-axum`. The
+  wallets are ordinary `SabiCashu` instances using only the public API, over
+  real HTTP. They cover:
+  - `mint_quote` → wait for `Paid` → `mint`; re-mint → `quoteAlreadyIssued`;
+  - minting before the invoice is paid → `quoteNotPaid`, then success once paid;
+  - `send_token` (`cashuB` token) → `receive_token` in a second wallet;
+  - double spend: a third wallet receiving the same token → `tokenAlreadySpent`;
+  - `send_token` over the balance → `insufficientBalance`;
+  - `melt_quote` + `melt` of a fake bolt11 invoice (paid, fee ≤ reserve,
+    balance reduced by amount + fee); melt over the balance →
+    `insufficientBalance` with the balance unchanged;
+  - `restore` from the same seed into a fresh database recovers exactly the
+    remaining balance, and the restored ecash is spendable; the receiving
+    wallet restores too;
+  - a token from another mint → `invalidToken`.
+
+What is **not** covered:
+
+- A real Lightning backend or a real/public mint. The fake backend pays
+  everything instantly and charges no actual Lightning fee.
+- Melt payments that stay **pending** or **fail** at the mint (`paid: false`
+  path), and CDK's crash recovery of in-flight sagas.
+- Mints with input fees (NUT-02 `input_fee_ppk`); the test mint charges none.
+- Quote expiry.
+- Persistence across process restarts with an on-disk database (tests use
+  `:memory:`; the file path is just passed through to `cdk-sqlite`).
+- Concurrency (two operations on the same wallet at once).
+- The `Network` mapping is only tested against a closed local port and
+  synthetic errors, not real timeouts.
+
+### Against a standalone `cdk-mintd` (optional, not run by CI)
+
+The in-process tests already use the same `cdk` mint code as `cdk-mintd`. To
+try the crate against the standalone daemon with its fake-wallet backend,
+install `cdk-mintd` at the same version (`cargo install cdk-mintd --version
+=0.18.7 --locked`), configure it with `ln_backend = "fakewallet"` following
+the example config in the CDK repository for that tag, and point
+`SabiCashu::new(db_path, "http://127.0.0.1:<port>", seed)` at it. This path has
+**not** been exercised as part of this change.
+
+## Not done yet
+
+- flutter_rust_bridge bindings and the Dart `CdkCashuWallet implements
+  CashuWallet` (plan items 2–3).
+- Android (`arm64-v8a`, 16 KB page alignment) and iOS cross builds via
+  cargokit, and signed precompiled binaries.
+- APK size measurement of the added native library.
+- Seed derivation from the wallet mnemonic and its security review.
+- Balance cap and mint allow-list (plan item 5); these belong in the app or
+  bridge layer, not here.
+- `cargo audit` / `cargo deny` in CI.
