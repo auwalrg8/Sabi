@@ -116,39 +116,44 @@ notifications would need Breez to send webhooks directly.
 
 ### vercel-api (in use)
 
-Node.js serverless functions on Vercel, depending only on `firebase-admin`.
-The app's default base URL is `https://vercel-api-one-sigma.vercel.app/api`
-(overridable).
+Node.js serverless functions on Vercel, using `firebase-admin` and
+`nostr-tools`. The app's default base URL is
+`https://vercel-api-one-sigma.vercel.app/api` (overridable). Full contract:
+[vercel-api/README.md](../vercel-api/README.md).
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/register-device` | Store an FCM token linked to a Nostr pubkey (Firestore `devices`, `pubkey_devices`) |
-| POST | `/unregister-device` | Remove that link |
-| POST | `/webhook/payment` | Look up the pubkey's tokens and send a push |
+| POST | `/register-device` | Link an FCM token to the caller's Nostr pubkey (Firestore `devices`, `pubkey_devices`) |
+| POST | `/unregister-device` | Remove that link (owner only) |
+| POST | `/webhook/payment` | Self-notification: push to the caller's own devices |
 | POST | `/webhook/payment-failed` | Same, for failed payments |
-| POST | `/webhook/dm` | Same, for direct messages |
-| POST | `/webhook/zap` | Same, for zaps |
-| POST | `/webhook/vtu` | Same, for bill payments |
-| POST | `/webhook/p2p` | Same, for P2P trades |
-| POST | `/test-notification` | Send a test push |
-| GET | `/health` | Health check |
-| GET | `/debug` | Reports whether Firebase env vars are set and writes a Firestore `_health` doc |
+| GET | `/health` | Health check; reports `requireNip98` |
 
-No authentication or shared-secret check was found in these handlers.
+POST requests are authenticated with NIP-98 (`Authorization: Nostr <base64
+kind-27235 event>`, tags `u`, `method`, `payload`); the signer's pubkey is
+the identity. Push text only contains numbers formatted by the server.
+Because app versions up to 1.0.8 do not sign, unsigned calls are accepted in
+a rate-limited **grace mode** (webhooks then send only a fixed generic
+notification) until `REQUIRE_NIP98=true` is set on Vercel.
+
+Removed for security (public, unauthenticated, no callers): `/debug`,
+`/test-notification`, `/webhook/dm`, `/webhook/zap`, `/webhook/vtu`,
+`/webhook/p2p`.
 
 The app's background sync also calls `POST /webhook/wake-device`
 (`lib/services/background_payment_sync_service.dart`). That endpoint does not
-exist in `vercel-api/` or `firebase/functions/`.
+exist in `vercel-api/` or `firebase/functions/` (404, treated by the app as a
+soft failure).
 
-### firebase/functions (earlier or parallel backend)
+### firebase/functions
 
-`firebase/functions/src/index.ts` (Firebase project `sabi-wallet`) defines
-similar functions: `registerDevice`, `unregisterDevice`, `breezPaymentWebhook`,
+`firebase/functions/src/index.ts` (Firebase project `sabi-wallet`) now only
+defines `cleanupStaleTokens` (daily schedule) and `healthCheck`. Its HTTP push
+endpoints (`registerDevice`, `unregisterDevice`, `breezPaymentWebhook`,
 `p2pTradeWebhook`, `zapWebhook`, `dmWebhook`, `vtuWebhook`,
-`cleanupStaleTokens`, `healthCheck` and `sendTestNotification`. The Firestore
-rules (`firebase/firestore.rules`) deny all client access. The app calls the
-vercel-api URLs, not `cloudfunctions.net`, so it does not appear to call these
-functions. Whether they are still deployed is **Unverified**.
+`sendTestNotification`) were removed for security; the app never called
+them. The Firestore rules (`firebase/firestore.rules`) deny all client access.
+Whether old versions are still deployed is **Unverified**.
 
 ## Rust backend status
 
@@ -193,7 +198,8 @@ See [SETUP.md](../SETUP.md) step 3 for the copy commands.
 ## Known gaps and uncertainties
 
 - Two duplicated Nostr layers (issue #70).
-- vercel-api endpoints have no authentication or shared-secret check.
+- vercel-api accepts unsigned calls (grace mode) until `REQUIRE_NIP98=true`
+  is set; the app must ship NIP-98 signing first.
 - The app calls `/webhook/wake-device`, which no backend in this repo defines.
 - Push notifications for payments only work while the app is running
   (foreground bridge).
@@ -205,5 +211,3 @@ See [SETUP.md](../SETUP.md) step 3 for the copy commands.
 - VTU.ng credentials are compiled into the app build.
 - The operator of the LNURL server for `sabiwallet.xyz` and the issuer of USDB
   are Unverified (see [non-custodial.md](non-custodial.md)).
-- `vercel-api/` has no committed `package-lock.json`, so installs resolve
-  fresh dependency versions each time.

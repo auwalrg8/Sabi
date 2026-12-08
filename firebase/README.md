@@ -1,246 +1,51 @@
-# Sabi Wallet - Firebase Cloud Functions
+# Sabi Wallet - Firebase
 
-This directory contains the Firebase Cloud Functions that power push notifications for Sabi Wallet.
+This directory holds the Firebase project config (`firebase.json`,
+`.firebaserc`), Firestore rules and indexes, and a small set of Cloud
+Functions (`functions/`).
 
-## Architecture Overview
+## Push notifications live in `vercel-api/`
 
-```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   Sabi Wallet   │────▶│  Cloud Functions │────▶│      FCM        │
-│   (Flutter)     │     │   (Node.js)      │     │  (Push Service) │
-└─────────────────┘     └─────────────────┘     └─────────────────┘
-        │                       │                        │
-        │                       ▼                        │
-        │               ┌─────────────────┐              │
-        │               │   Firestore     │              │
-        │               │ (Device Tokens) │              │
-        │               └─────────────────┘              │
-        │                                                │
-        └────────────────────────────────────────────────┘
-                         Push Notification
-```
+The app's push API (device registration and payment webhooks) is
+[`vercel-api/`](../vercel-api/README.md). That is the only push backend the app
+calls, and it is the canonical implementation, with NIP-98 signed requests.
 
-## Features
+The Cloud Functions HTTP endpoints that used to duplicate it were removed for
+security. They were unauthenticated, accepted free text that was pushed to
+any pubkey, and had no callers in the app:
 
-### Notification Types Supported
+`registerDevice`, `unregisterDevice`, `breezPaymentWebhook`, `p2pTradeWebhook`,
+`zapWebhook`, `dmWebhook`, `vtuWebhook`, `sendTestNotification`.
 
-| Type | Priority | Description |
-|------|----------|-------------|
-| `payment_received` | MAX | Lightning payment arrived |
-| `p2p_trade_started` | HIGH | New P2P trade initiated |
-| `p2p_payment_marked` | HIGH | Buyer marked fiat payment |
-| `p2p_payment_confirmed` | HIGH | Seller confirmed payment |
-| `p2p_funds_released` | HIGH | Trade completed |
-| `p2p_trade_cancelled` | DEFAULT | Trade was cancelled |
-| `p2p_trade_disputed` | HIGH | Dispute raised |
-| `p2p_new_message` | DEFAULT | New trade chat message |
-| `p2p_new_inquiry` | DEFAULT | New offer inquiry |
-| `zap_received` | DEFAULT | Received a Nostr zap |
-| `dm_received` | DEFAULT | New encrypted DM |
-| `vtu_order_complete` | DEFAULT | VTU purchase succeeded |
-| `vtu_order_failed` | DEFAULT | VTU purchase failed |
+If any of them are still deployed, delete them from the Firebase project
+(`firebase functions:delete <name>`), since deploying this code does not remove
+functions that are already live unless you confirm the deletion prompt.
 
-### Endpoints
+## Remaining functions
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/registerDevice` | POST | Register device FCM token |
-| `/unregisterDevice` | POST | Remove device registration |
-| `/breezPaymentWebhook` | POST | Lightning payment webhook |
-| `/p2pTradeWebhook` | POST | P2P trade event webhook |
-| `/zapWebhook` | POST | Zap notification webhook |
-| `/dmWebhook` | POST | DM notification webhook |
-| `/vtuWebhook` | POST | VTU order status webhook |
-| `/healthCheck` | GET | Health check |
-| `/sendTestNotification` | POST | Test notification (debug) |
+| Function | Type | Description |
+|---|---|---|
+| `cleanupStaleTokens` | Schedule (daily 02:00 Africa/Lagos) | Deletes `devices` docs whose `lastActive` is older than 30 days and removes their tokens from `pubkey_devices` |
+| `healthCheck` | HTTP GET | Liveness probe |
 
-## Setup Instructions
+## Firestore
 
-### Prerequisites
+Collections are written by `vercel-api` through the Admin SDK; the rules in
+`firestore.rules` deny all client access. See the
+[vercel-api README](../vercel-api/README.md#firestore) for the document layout.
 
-1. **Firebase CLI** installed globally:
-   ```bash
-   npm install -g firebase-tools
-   ```
+## Build and deploy
 
-2. **Firebase Project** created at [Firebase Console](https://console.firebase.google.com/)
-
-3. **Blaze Plan** enabled (required for Cloud Functions)
-
-### Installation
-
-1. Navigate to the functions directory:
-   ```bash
-   cd firebase/functions
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Login to Firebase:
-   ```bash
-   firebase login
-   ```
-
-4. Select your project:
-   ```bash
-   firebase use sabi-wallet
-   ```
-
-### Local Development
-
-1. Start the emulators:
-   ```bash
-   npm run serve
-   ```
-
-2. Test endpoints at:
-   - Functions: `http://localhost:5001/sabi-wallet/us-central1/`
-   - Firestore UI: `http://localhost:4000`
-
-### Deployment
-
-1. Build the TypeScript:
-   ```bash
-   npm run build
-   ```
-
-2. Deploy to Firebase:
-   ```bash
-   npm run deploy
-   ```
-
-   Or from project root:
-   ```bash
-   cd firebase
-   firebase deploy --only functions
-   ```
-
-3. Your endpoints will be available at:
-   ```
-   https://us-central1-sabi-wallet.cloudfunctions.net/
-   ```
-
-## Firestore Structure
-
-```
-/devices/{fcmToken}
-  - fcmToken: string
-  - nostrPubkey: string
-  - platform: "ios" | "android"
-  - registeredAt: timestamp
-  - lastActive: timestamp
-
-/pubkey_devices/{nostrPubkey}
-  - tokens: string[]  // Array of FCM tokens
-  - updatedAt: timestamp
+```bash
+cd firebase/functions
+npm ci
+npm run build      # compiles src/ to lib/ (lib/ is committed)
+npm run deploy     # firebase deploy --only functions
 ```
 
-## Webhook Payloads
-
-### Payment Received Webhook
-```json
-{
-  "nostrPubkey": "abc123...",
-  "amountSats": 10000,
-  "amountNaira": 5000,
-  "paymentHash": "hash...",
-  "description": "Coffee payment"
-}
-```
-
-### P2P Trade Webhook
-```json
-{
-  "nostrPubkey": "abc123...",
-  "tradeId": "trade-uuid",
-  "eventType": "trade_started|payment_marked|payment_confirmed|funds_released|trade_cancelled|trade_disputed|new_message|new_inquiry",
-  "amount": "50000",
-  "counterpartyName": "satoshi"
-}
-```
-
-### Zap Webhook
-```json
-{
-  "nostrPubkey": "abc123...",
-  "amountSats": 1000,
-  "senderName": "satoshi",
-  "senderPubkey": "xyz789...",
-  "message": "Nice post!",
-  "eventId": "event-id"
-}
-```
-
-### VTU Webhook
-```json
-{
-  "nostrPubkey": "abc123...",
-  "orderId": "order-uuid",
-  "orderType": "airtime|data|electricity",
-  "status": "complete|failed",
-  "amount": "1000",
-  "phoneNumber": "08012345678"
-}
-```
-
-## Integration with External Services
-
-### Breez SDK Webhook
-
-Configure Breez SDK to send payment notifications to:
-```
-POST https://us-central1-sabi-wallet.cloudfunctions.net/breezPaymentWebhook
-```
-
-### Nostr Relay Bridge
-
-For real-time Nostr event notifications, you can:
-1. Run a relay watcher service that subscribes to user events
-2. Call the appropriate webhook when events arrive
-
-Example (pseudocode):
-```javascript
-// When DM received for user
-await fetch('https://...cloudfunctions.net/dmWebhook', {
-  method: 'POST',
-  body: JSON.stringify({
-    nostrPubkey: recipientPubkey,
-    senderName: 'satoshi',
-    senderPubkey: senderPubkey,
-    preview: 'Hey, saw your offer...'
-  })
-});
-```
-
-## Security Considerations
-
-1. **Firestore Rules**: All collections are locked to Admin SDK only
-2. **CORS**: Configured for your app domain
-3. **Token Cleanup**: Stale tokens auto-cleaned after 30 days
-4. **Rate Limiting**: Consider adding rate limiting for production
+Prerequisites: Firebase CLI (`npm install -g firebase-tools`), `firebase login`,
+`firebase use sabi-wallet`, and the Blaze plan for Cloud Functions.
 
 ## Monitoring
 
-- View logs: `firebase functions:log`
-- Firebase Console: Functions → Logs
-- Set up alerts for error rates
-
-## Troubleshooting
-
-### "Invalid FCM token" errors
-- Token may have expired or app was uninstalled
-- Tokens are auto-cleaned, no action needed
-
-### Notifications not received
-1. Check device has notification permissions
-2. Verify FCM token is registered in Firestore
-3. Check Cloud Functions logs for errors
-4. Ensure app is properly configured (google-services.json / GoogleService-Info.plist)
-
-### iOS notifications not working
-1. Ensure APNs key is uploaded to Firebase
-2. Check Push Notification capability is enabled in Xcode
-3. Verify background modes are set in Info.plist
+- Logs: `firebase functions:log`, or Firebase Console → Functions → Logs.
