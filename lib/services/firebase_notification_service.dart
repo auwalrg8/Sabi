@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_options.dart';
+import 'firebase/fcm_token_registration_service.dart';
 import 'firebase/firebase_notification_providers.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
@@ -503,7 +504,9 @@ class FirebaseNotificationService {
         // Save token locally
         await _saveTokenLocally(_fcmToken!);
 
-        // TODO: Send token to your backend/Nostr profile
+        // Backend registration (POST /register-device) is done by
+        // FCMTokenRegistrationService once the Nostr pubkey is available
+        // (see main.dart and the onboarding flows), not here.
         LoggerService.debug(
           'FCM Token obtained: ${LoggerService.mask(_fcmToken)}',
         );
@@ -523,7 +526,9 @@ class FirebaseNotificationService {
 
     await _saveTokenLocally(newToken);
 
-    // TODO: Update token on backend/Nostr profile
+    // Re-register the new token with the push backend. registerToken() skips
+    // tokens it already registered and no-ops if no Nostr pubkey exists yet.
+    unawaited(FCMTokenRegistrationService().registerToken());
   }
 
   /// Save FCM token locally
@@ -570,11 +575,8 @@ class FirebaseNotificationService {
     LoggerService.debug('[Tap] Notification tapped: ${message.messageId}');
     LoggerService.debug('[Tap] Data keys: ${message.data.keys.toList()}');
 
-    // Emit to stream for navigation
+    // Emit to stream for listeners (see fcmNotificationTapProvider).
     _notificationTapController.add(message.data);
-
-    // Handle navigation based on notification type
-    _navigateToScreen(message.data);
   }
 
   /// Handle local notification tap
@@ -587,61 +589,15 @@ class FirebaseNotificationService {
       try {
         final data = jsonDecode(response.payload!) as Map<String, dynamic>;
         _notificationTapController.add(data);
-        _navigateToScreen(data);
       } catch (e) {
         LoggerService.error('Error parsing notification payload: $e');
       }
     }
   }
 
-  /// Navigate to appropriate screen based on notification data
-  void _navigateToScreen(Map<String, dynamic> data) {
-    final type = _getNotificationType(data['type'] as String?);
-
-    LoggerService.debug('Navigating for notification type: $type');
-
-    // TODO: Implement actual navigation using your router
-    switch (type) {
-      case PushNotificationType.paymentReceived:
-      case PushNotificationType.paymentSent:
-        // Navigate to transaction details or wallet
-        LoggerService.debug('Navigate to wallet/transaction');
-        break;
-
-      case PushNotificationType.zapReceived:
-        // Navigate to zaps or social feed
-        LoggerService.debug('Navigate to social/zaps');
-        break;
-
-      case PushNotificationType.dmReceived:
-        // Navigate to DMs
-        LoggerService.debug('Navigate to DMs');
-        break;
-
-      case PushNotificationType.p2pTradeStarted:
-      case PushNotificationType.p2pPaymentMarked:
-      case PushNotificationType.p2pPaymentConfirmed:
-      case PushNotificationType.p2pFundsReleased:
-      case PushNotificationType.p2pTradeCancelled:
-      case PushNotificationType.p2pTradeDisputed:
-      case PushNotificationType.p2pNewMessage:
-      case PushNotificationType.p2pNewInquiry:
-        // Navigate to P2P trade
-        final tradeId = data['tradeId'] as String?;
-        LoggerService.debug('Navigate to P2P trade: $tradeId');
-        break;
-
-      case PushNotificationType.vtuOrderComplete:
-      case PushNotificationType.vtuOrderFailed:
-        // Navigate to VTU order
-        LoggerService.debug('Navigate to VTU orders');
-        break;
-
-      default:
-        // Navigate to notification center
-        LoggerService.debug('Navigate to notifications');
-    }
-  }
+  // Tapping a notification only opens the app; there is no in-app routing
+  // because the app has no global navigatorKey to route from outside the
+  // widget tree. Tap payloads are published on [notificationTapStream].
 
   /// Show local notification for FCM message
   Future<void> _showLocalNotification(RemoteMessage message) async {

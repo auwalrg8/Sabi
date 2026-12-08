@@ -175,7 +175,7 @@ Look for issues labeled:
 - `good first issue` - Perfect for newcomers
 - `help wanted` - We need help with these
 - `documentation` - Improve docs
-- `ui/ux` - Design improvements
+- `ui-polish` - Design and UI improvements
 
 ---
 

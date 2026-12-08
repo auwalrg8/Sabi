@@ -359,11 +359,6 @@ final breezWebhookBridgeProvider = Provider<BreezWebhookBridgeService>((ref) {
   return service;
 });
 
-/// Provider for P2P Webhook Service
-final p2pWebhookServiceProvider = Provider<P2PWebhookService>((ref) {
-  return P2PWebhookService();
-});
-
 /// Provider for Zap Webhook Service
 final zapWebhookServiceProvider = Provider<ZapWebhookService>((ref) {
   return ZapWebhookService();
