@@ -71,7 +71,7 @@ class NIP99MarketplaceService {
       final eventJson = {
         'id': event.id,
         'pubkey': pubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': classifiedListingKind,
         'tags': tags,
         'content': offer.description,
@@ -145,7 +145,7 @@ class NIP99MarketplaceService {
       final eventJson = {
         'id': event.id,
         'pubkey': pubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 5,
         'tags': tags,
         'content': 'Offer deleted',

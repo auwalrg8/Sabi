@@ -69,7 +69,7 @@ class SocialInteractionService {
       final eventJson = {
         'id': event.id,
         'pubkey': pubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 7,
         'tags': tags,
         'content': reaction,
@@ -120,7 +120,7 @@ class SocialInteractionService {
       final eventJson = {
         'id': event.id,
         'pubkey': pubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 5,
         'tags': tags,
         'content': 'Unliked',
@@ -183,7 +183,7 @@ class SocialInteractionService {
       final eventJson = {
         'id': event.id,
         'pubkey': pubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 6,
         'tags': tags,
         'content': eventContent,
@@ -260,7 +260,7 @@ class SocialInteractionService {
       final eventJson = {
         'id': event.id,
         'pubkey': pubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 1,
         'tags': tags,
         'content': content,

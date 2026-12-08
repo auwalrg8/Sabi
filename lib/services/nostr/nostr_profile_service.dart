@@ -6,10 +6,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
 import 'package:http/http.dart' as http;
-import 'package:crypto/crypto.dart';
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
+import 'nostr_event_signer.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
 /// Includes lud16 Lightning address and nostr.build image upload
@@ -494,41 +494,19 @@ class NostrProfileService {
     if (_hexPrivateKey == null || _hexPublicKey == null) return null;
 
     try {
-      final createdAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
-      // Build event for signing
-      final eventData = [
-        0, // Reserved for signature
-        _hexPublicKey!,
-        createdAt,
-        kind,
-        tags,
-        content,
-      ];
-
-      // Calculate event ID (SHA256 of serialized event)
-      final serialized = jsonEncode(eventData);
-      final hash = sha256.convert(utf8.encode(serialized));
-      debugPrint('📝 Event hash: ${hash.toString().substring(0, 16)}...');
-
-      // Sign with nostr_dart - Event class handles ID and signature
-      // ignore: unused_local_variable
-      final nostrInstance = Nostr(privateKey: _hexPrivateKey!);
-      final event = Event(_hexPublicKey!, kind, tags, content);
+      // Compute id + Schnorr signature (NIP-01) with the user's key.
+      final event = NostrEventSigner.signEventJson(
+        privateKeyHex: _hexPrivateKey!,
+        kind: kind,
+        tags: tags,
+        content: content,
+      );
 
       debugPrint(
         '✅ Event signed with pubkey: ${_hexPublicKey!.substring(0, 8)}...',
       );
 
-      return {
-        'id': event.id,
-        'pubkey': _hexPublicKey!,
-        'created_at': createdAt,
-        'kind': kind,
-        'tags': tags,
-        'content': content,
-        'sig': event.sig,
-      };
+      return event;
     } catch (e) {
       debugPrint('❌ Failed to sign event: $e');
       return null;

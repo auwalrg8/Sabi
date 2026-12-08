@@ -685,7 +685,7 @@ class NostrService {
       final eventJson = {
         'id': event.id,
         'pubkey': myHexPubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 4,
         'tags': [
           ['p', targetHexPubkey],
