@@ -55,7 +55,6 @@ The wallet lives on your phone. Your recovery phrase is the only key to your mon
 | Platform | Link |
 |----------|------|
 | Android APK | [Latest release on GitHub](https://github.com/auwalrg8/Sabi/releases/latest) |
-| Google Play | [Sabi Wallet on Google Play](https://play.google.com/store/apps/details?id=com.sabi.app) |
 | iOS | Not available yet |
 
 ---
