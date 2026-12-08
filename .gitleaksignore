@@ -1,0 +1,13 @@
+# Known gitleaks findings that are accepted. Fingerprints only, no secret values.
+# Format: <commit>:<file>:<rule-id>:<line>
+
+# Historical leak from issue #69 (Firebase service account key). The key must be
+# rotated (the real fix, tracked in #69); history purge was deliberately not done.
+8070f3e8434950147d4fd4363c932414736ace51:vercel-api/.env.firebase:private-key:3
+
+# Historical leak from issue #69 (Firebase/GCP API key in google-services.json).
+# Must be rotated and restricted (#69); history purge was deliberately not done.
+23a8b594ed8db72321ca444968c57dec99691214:google-services.json:gcp-api-key:18
+
+# False positive: CocoaPods checksum in ios/Podfile.lock, not a secret.
+b6795cb636ec211881292b2823743c843ef35b14:ios/Podfile.lock:generic-api-key:155

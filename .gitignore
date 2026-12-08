@@ -75,3 +75,21 @@ flutter_segments.txt
 # Vercel API env files (secrets). Template: vercel-api/.env.example
 vercel-api/.env*
 !vercel-api/.env.example
+
+# ---------------------------------------------------------------------------
+# Secrets (see issue #69). Never commit real keys; copy the *.example
+# templates instead. These rules apply at any path in the repo.
+# ---------------------------------------------------------------------------
+# Environment files (.env, .env.production, vercel-api/.env.firebase, ...)
+.env
+.env.*
+# Firebase client config
+google-services.json
+GoogleService-Info.plist
+# Local config overrides and signing material
+config/*.local.json
+*.jks
+*.keystore
+key.properties
+# Templates stay trackable (must come last so it overrides the rules above)
+!*.example
