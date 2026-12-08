@@ -7,6 +7,10 @@
 //! API only, talking HTTP to that mint exactly as they would in production.
 //!
 //! No external network access is needed.
+//!
+//! The local mint is not allow-listed, so this file needs the
+//! `unlisted-mints` feature (`required-features` in Cargo.toml); run it with
+//! `cargo test --all-features`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -80,10 +84,22 @@ async fn start_mint_with_delay(payment_delay_secs: u64) -> String {
     format!("http://{addr}")
 }
 
+/// The local mint is not in the allow-list, so open the wallet through the
+/// `unlisted-mints` test-only constructor.
 async fn wallet(mint_url: &str, seed: &[u8]) -> SabiCashu {
-    SabiCashu::new(":memory:", mint_url, seed)
+    SabiCashu::new_unlisted(":memory:", mint_url, seed)
         .await
         .expect("open wallet")
+}
+
+#[tokio::test]
+async fn allow_listed_constructor_refuses_the_local_mint() {
+    let url = start_mint().await;
+    let err = SabiCashu::new(":memory:", &url, &ALICE_SEED).await.err();
+    assert!(
+        matches!(err, Some(CashuError::MintNotAllowed { .. })),
+        "{err:?}"
+    );
 }
 
 /// mint_quote -> wait until paid -> mint. Returns the minted amount.

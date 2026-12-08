@@ -66,6 +66,17 @@ pub enum CashuError {
         /// Human-readable detail.
         message: String,
     },
+    /// The mint URL is not in [`crate::ALLOWED_MINT_URLS`], so the wallet
+    /// refused to open (`docs/SAKO_SPEC.md` D6: unknown mints must not be
+    /// used automatically).
+    ///
+    /// Dart's `CashuErrorCode` has no matching value yet: the bridge layer
+    /// must map this variant explicitly (for example to an "unknown mint"
+    /// state), not fold it into a generic failure.
+    MintNotAllowed {
+        /// The rejected mint URL, as given (trimmed). Not a secret.
+        mint_url: String,
+    },
     /// Anything else: storage failures, invalid configuration, unexpected
     /// mint responses, bugs.
     Internal {
@@ -102,6 +113,9 @@ impl fmt::Display for CashuError {
         match self {
             Self::Wallet { code, message } => write!(f, "{}: {}", code.dart_name(), message),
             Self::Network { message } => write!(f, "network: {message}"),
+            Self::MintNotAllowed { mint_url } => {
+                write!(f, "mint not allowed: {mint_url} is not in the allow-list")
+            }
             Self::Internal { message } => write!(f, "internal: {message}"),
         }
     }
@@ -222,6 +236,7 @@ mod tests {
         match err {
             CashuError::Wallet { .. } => "wallet",
             CashuError::Network { .. } => "network",
+            CashuError::MintNotAllowed { .. } => "mint_not_allowed",
             CashuError::Internal { .. } => "internal",
         }
     }
