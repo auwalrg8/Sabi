@@ -167,6 +167,31 @@ refactor: extract widget
 test: add unit tests for recovery
 ```
 
+### Secrets and security hygiene
+
+- Never commit real keys, tokens, passwords or signing material. If one is
+  committed by mistake, treat it as leaked and rotate it; deleting the file is
+  not enough.
+- These are gitignored at any path: `.env` and `.env.*`,
+  `google-services.json`, `GoogleService-Info.plist`, `config/*.local.json`,
+  `*.local.json`, `*.jks`, `*.keystore` and `key.properties`.
+- To configure your local setup, copy the matching `*.example` template (for
+  example `vercel-api/.env.example`, `android/key.properties.example`,
+  `android/app/google-services.json.example`) to the real file name and fill
+  it in locally. Only the `.example` files are tracked.
+- CI runs [gitleaks](https://github.com/gitleaks/gitleaks) on every pull
+  request and push to `main` (`.github/workflows/secret-scan.yml`) and fails if
+  a new secret is found. Run it locally before pushing:
+
+  ```bash
+  gitleaks git --redact --no-banner .   # full git history
+  gitleaks dir --redact --no-banner .   # current working tree
+  ```
+
+- Rules live in `.gitleaks.toml`. Accepted known findings are listed by
+  fingerprint in `.gitleaksignore`; only add to it for confirmed false
+  positives or already-rotated historical leaks.
+
 ---
 
 ## 🏷️ Good First Issues

@@ -1,0 +1,10 @@
+# gitleaks configuration: built-in rule set plus a small allowlist.
+[extend]
+useDefault = true
+
+# CocoaPods lock files only contain dependency checksums, which the generic
+# API key rule mistakes for secrets. Known historical findings are listed by
+# fingerprint in .gitleaksignore.
+[[allowlists]]
+description = "CocoaPods checksums (generated, not secrets)"
+paths = ['''(^|/)Podfile\.lock$''']
