@@ -6,14 +6,10 @@ if (!admin.apps.length) {
   const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.trim()?.replace(/\\n/g, '\n');
-  
+
   if (projectId && clientEmail && privateKey) {
     admin.initializeApp({
-      credential: admin.credential.cert({
-        projectId,
-        clientEmail,
-        privateKey,
-      }),
+      credential: admin.credential.cert({ projectId, clientEmail, privateKey }),
     });
   }
 }
@@ -21,103 +17,116 @@ if (!admin.apps.length) {
 export const db = admin.apps.length ? admin.firestore() : null;
 export const messaging = admin.apps.length ? admin.messaging() : null;
 
+const { FieldValue } = admin.firestore;
+
 /**
- * Get all FCM tokens for a Nostr pubkey
+ * Firestore layout:
+ *   devices/{fcmToken}          {fcmToken, nostrPubkey, platform, appVersion, auth, createdAt, updatedAt}
+ *   pubkey_devices/{nostrPubkey} {tokens: string[], signedAt?, createdAt?, updatedAt}
  */
-export async function getTokensForPubkey(nostrPubkey) {
-  if (!db) return [];
-  
-  try {
-    const docRef = db.collection('pubkey_devices').doc(nostrPubkey);
-    const doc = await docRef.get();
-    
-    if (!doc.exists) {
-      return [];
-    }
-    
-    const data = doc.data();
-    return data?.tokens || [];
-  } catch (error) {
-    console.error('Error getting tokens for pubkey:', error);
-    return [];
+export function createStore(db) {
+  const devices = db.collection('devices');
+  const pubkeys = db.collection('pubkey_devices');
+
+  async function removeTokenFromPubkey(pubkey, token, nowIso) {
+    await pubkeys.doc(pubkey)
+      .update({ tokens: FieldValue.arrayRemove(token), updatedAt: nowIso })
+      .catch(() => {}); // pubkey doc may not exist
   }
+
+  return {
+    async getDevice(token) {
+      const snap = await devices.doc(token).get();
+      return snap.exists ? snap.data() : null;
+    },
+
+    async getPubkeyDoc(pubkey) {
+      const snap = await pubkeys.doc(pubkey).get();
+      return snap.exists ? snap.data() : null;
+    },
+
+    async saveDevice({ fcmToken, pubkey, platform, appVersion, auth, isNew, previousOwner, nowIso }) {
+      const device = { fcmToken, nostrPubkey: pubkey, platform, appVersion, auth, updatedAt: nowIso };
+      if (isNew) device.createdAt = nowIso;
+
+      const owner = { tokens: FieldValue.arrayUnion(fcmToken), updatedAt: nowIso };
+      if (auth === 'nip98') owner.signedAt = nowIso;
+
+      const batch = db.batch();
+      batch.set(devices.doc(fcmToken), device, { merge: true });
+      batch.set(pubkeys.doc(pubkey), owner, { merge: true });
+      await batch.commit();
+
+      // Prevent cross-account leakage: the old owner must no longer receive this device's pushes.
+      if (previousOwner) await removeTokenFromPubkey(previousOwner, fcmToken, nowIso);
+    },
+
+    async removeDevice(fcmToken, pubkey) {
+      await devices.doc(fcmToken).delete();
+      if (pubkey) await removeTokenFromPubkey(pubkey, fcmToken, new Date().toISOString());
+    },
+
+    async getTokens(pubkey) {
+      const data = await this.getPubkeyDoc(pubkey);
+      return Array.isArray(data?.tokens) ? data.tokens : [];
+    },
+  };
 }
 
-/**
- * Send push notification to a user by their Nostr pubkey
- */
-export async function sendPushToUser(nostrPubkey, notification) {
-  if (!messaging || !db) {
-    console.log('Firebase not initialized - missing credentials');
-    return { success: false, sent: 0, failed: 0, error: 'Firebase not configured' };
-  }
+const INVALID_TOKEN_CODES = new Set([
+  'messaging/invalid-registration-token',
+  'messaging/registration-token-not-registered',
+]);
 
-  const tokens = await getTokensForPubkey(nostrPubkey);
-  
-  if (tokens.length === 0) {
-    console.log(`No tokens found for pubkey: ${nostrPubkey.substring(0, 8)}...`);
-    return { success: false, sent: 0, failed: 0 };
-  }
+export function createPush(store, messaging) {
+  return {
+    /** Send a notification to every device of a pubkey; prunes invalid tokens. */
+    async sendToPubkey(pubkey, { title, body, data }) {
+      const tokens = await store.getTokens(pubkey);
+      if (tokens.length === 0) return { success: false, sent: 0, failed: 0 };
 
-  let sent = 0;
-  let failed = 0;
-  const invalidTokens = [];
+      let sent = 0;
+      let failed = 0;
+      const invalidTokens = [];
 
-  for (const token of tokens) {
-    try {
-      await messaging.send({
-        token,
-        notification: {
-          title: notification.title,
-          body: notification.body,
-        },
-        data: notification.data || {},
-        android: {
-          priority: 'high',
-          notification: {
-            channelId: 'sabi_wallet_default',
-            priority: 'high',
-            defaultSound: true,
-            defaultVibrateTimings: true,
-          },
-        },
-        apns: {
-          payload: {
-            aps: {
-              alert: {
-                title: notification.title,
-                body: notification.body,
+      for (const token of tokens) {
+        try {
+          await messaging.send({
+            token,
+            notification: { title, body },
+            data: data || {},
+            android: {
+              priority: 'high',
+              notification: {
+                channelId: 'sabi_wallet_default',
+                priority: 'high',
+                defaultSound: true,
+                defaultVibrateTimings: true,
               },
-              sound: 'default',
-              badge: 1,
             },
-          },
-        },
-      });
-      sent++;
-    } catch (error) {
-      failed++;
-      if (
-        error.code === 'messaging/invalid-registration-token' ||
-        error.code === 'messaging/registration-token-not-registered'
-      ) {
-        invalidTokens.push(token);
+            apns: {
+              payload: {
+                aps: { alert: { title, body }, sound: 'default', badge: 1 },
+              },
+            },
+          });
+          sent++;
+        } catch (error) {
+          failed++;
+          if (INVALID_TOKEN_CODES.has(error.code)) invalidTokens.push(token);
+          console.error(JSON.stringify({ event: 'fcm_send_failed', code: error.code ?? null }));
+        }
       }
-      console.error(`Failed to send to token: ${error.message}`);
-    }
-  }
 
-  // Clean up invalid tokens
-  if (invalidTokens.length > 0 && db) {
-    try {
-      const docRef = db.collection('pubkey_devices').doc(nostrPubkey);
-      const validTokens = tokens.filter(t => !invalidTokens.includes(t));
-      await docRef.update({ tokens: validTokens });
-      console.log(`Cleaned up ${invalidTokens.length} invalid tokens`);
-    } catch (e) {
-      console.error('Error cleaning up tokens:', e);
-    }
-  }
+      // Clean up invalid tokens
+      for (const token of invalidTokens) {
+        await store.removeDevice(token, pubkey).catch(() => {});
+      }
 
-  return { success: sent > 0, sent, failed };
+      return { success: sent > 0, sent, failed };
+    },
+  };
 }
+
+export const store = db ? createStore(db) : null;
+export const push = store && messaging ? createPush(store, messaging) : null;
