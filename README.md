@@ -9,6 +9,7 @@
   <a href="#download">Download</a> •
   <a href="#getting-started">Getting started</a> •
   <a href="#project-structure">Project structure</a> •
+  <a href="#documentation">Documentation</a> •
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -25,7 +26,7 @@
 
 Sabi Wallet lets you hold, send and spend Bitcoin with balances shown in naira. Payments go over the Lightning Network, so they settle in seconds for a tiny fee. You can also pay for airtime, data, electricity and cable TV straight from your balance.
 
-The wallet lives on your phone. Your recovery phrase is the only key to your money: Sabi never holds your funds and can't freeze or block them.
+The wallet lives on your phone. Your recovery phrase is the only key to your money: Sabi never holds your funds and can't freeze or block them. [How Sabi is non-custodial](docs/non-custodial.md) explains the details and the limits.
 
 **Open source under the MIT License.**
 
@@ -139,6 +140,16 @@ lib/
 | [Nostr](https://nostr.com) | Social identity, zaps and messages |
 | [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) | Push notifications |
 | Hive and flutter_secure_storage | Local data and secrets |
+
+---
+
+## Documentation
+
+- [SETUP.md](SETUP.md): build and run from a fresh clone
+- [docs/architecture.md](docs/architecture.md): how the app, Breez SDK, Nostr, bill payments and backends fit together
+- [docs/non-custodial.md](docs/non-custodial.md): where your keys live and which parties are involved
+- [SECURITY.md](SECURITY.md): how to report a vulnerability, and tips for keeping your wallet safe
+- [CONTRIBUTING.md](CONTRIBUTING.md): code style, tests and pull requests
 
 ---
 
