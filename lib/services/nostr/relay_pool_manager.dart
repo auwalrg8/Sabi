@@ -28,6 +28,11 @@ class RelayConnection {
 
   RelayConnection(this.url);
 
+  /// Exponential reconnect backoff for the given 1-based [attempt]:
+  /// 2s, 4s, 8s, 16s, then capped at 30s.
+  static Duration reconnectDelay(int attempt) =>
+      Duration(seconds: (1 << attempt.clamp(0, 5)).clamp(1, 30));
+
   RelayStatus get status => _status;
   bool get isConnected => _status == RelayStatus.connected && _socket != null;
   Stream<NostrEvent> get eventStream => _eventController.stream;
@@ -221,10 +226,7 @@ class RelayConnection {
     if (_reconnectTimer?.isActive ?? false) return;
 
     _reconnectAttempts++;
-    // Exponential backoff: 1s, 2s, 4s, 8s, 16s, max 30s
-    final delay = Duration(
-      seconds: (1 << _reconnectAttempts.clamp(0, 5)).clamp(1, 30),
-    );
+    final delay = reconnectDelay(_reconnectAttempts);
 
     debugPrint(
       '⏰ Scheduling reconnect to $url in ${delay.inSeconds}s (attempt $_reconnectAttempts)',
