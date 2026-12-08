@@ -238,7 +238,10 @@ impl SabiCashu {
     pub async fn melt_quote(&self, bolt11_invoice: &str) -> Result<MeltQuote, CashuError> {
         let invoice = bolt11_invoice.trim();
         let parsed = cdk::Bolt11Invoice::from_str(invoice).map_err(|e| {
-            CashuError::wallet(CashuErrorCode::InvalidInvoice, format!("invalid bolt11: {e}"))
+            CashuError::wallet(
+                CashuErrorCode::InvalidInvoice,
+                format!("invalid bolt11: {e}"),
+            )
         })?;
         if parsed.amount_milli_satoshis().is_none() {
             return Err(CashuError::wallet(
