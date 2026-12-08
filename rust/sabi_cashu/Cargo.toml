@@ -1,0 +1,30 @@
+[package]
+name = "sabi_cashu"
+version = "0.1.0"
+# Edition 2024 implies the MSRV-aware resolver (v3), so Cargo.lock only picks
+# dependency versions that build on rust-version.
+edition = "2024"
+rust-version = "1.85"
+publish = false
+license = "MIT"
+description = "Thin Cashu ecash wallet wrapper over the Cashu Development Kit (CDK) for Sabi Wallet"
+
+[lib]
+crate-type = ["rlib"]
+
+# Standalone crate: an empty workspace table keeps it out of any parent
+# Cargo workspace.
+[workspace]
+
+[dependencies]
+cdk = { version = "=0.18.7", default-features = false, features = ["wallet"] }
+cdk-sqlite = { version = "=0.18.7", default-features = false, features = ["wallet"] }
+zeroize = "1"
+
+[dev-dependencies]
+cdk = { version = "=0.18.7", default-features = false, features = ["wallet", "mint"] }
+cdk-sqlite = { version = "=0.18.7", default-features = false, features = ["wallet", "mint"] }
+cdk-fake-wallet = "=0.18.7"
+cdk-axum = { version = "=0.18.7", default-features = false }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
