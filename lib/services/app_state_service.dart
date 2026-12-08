@@ -1,6 +1,6 @@
 // lib/services/app_state_service.dart
-import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Manages app-wide state persistence for user session and wallet status
 class AppStateService {
@@ -15,7 +15,7 @@ class AppStateService {
     // Hive.initFlutter() is now called globally in main() to avoid race conditions
     _box = await Hive.openBox(_boxName);
     _isInitialized = true;
-    debugPrint('✅ AppStateService initialized');
+    LoggerService.info('AppStateService initialized');
   }
 
   /// Check if this is a first-time user (never created/restored a wallet)
@@ -27,7 +27,7 @@ class AppStateService {
   static Future<void> markWalletCreated() async {
     await _box.put('has_wallet', true);
     await _box.put('wallet_created_at', DateTime.now().toIso8601String());
-    debugPrint('✅ Wallet creation state saved');
+    LoggerService.info('Wallet creation state saved');
   }
 
   /// Check if user has a wallet (created or restored)
@@ -48,7 +48,7 @@ class AppStateService {
   /// Clear all app state (for logout/wallet switch)
   static Future<void> clearState() async {
     await _box.clear();
-    debugPrint('🗑️ App state cleared');
+    LoggerService.debug('App state cleared');
   }
 
   /// Get wallet creation timestamp

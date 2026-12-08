@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/onchain_deposits_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/payment_notification_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Auto-claim manager: listens to incoming unclaimed deposits and attempts
 /// to claim them automatically once they reach the standard claim depth
@@ -45,7 +45,7 @@ class AutoClaimManager {
       await Hive.initFlutter();
       _claimsBox = await Hive.openBox('onchain_claims');
     } catch (e) {
-      debugPrint('AutoClaim: Hive init/open failed: $e');
+      LoggerService.warn('AutoClaim: Hive init/open failed: $e');
     }
 
     // Listen to deposits provider changes
@@ -93,7 +93,7 @@ class AutoClaimManager {
               );
               final fee = quote.mature.feeSats.toInt();
               if (fee > cap) {
-                debugPrint('AutoClaim: fee $fee > cap $cap for $key, needs approval');
+                LoggerService.debug('AutoClaim: fee $fee > cap $cap for $key, needs approval');
                 await _claimsBox?.put(key, {
                   'state': 'needs_approval',
                   'requiredFeeSats': fee,
@@ -104,7 +104,7 @@ class AutoClaimManager {
               }
               maxFeeSats = fee;
             } catch (e) {
-              debugPrint('AutoClaim: claim quote failed for $key, retry later: $e');
+              LoggerService.warn('AutoClaim: claim quote failed for $key, retry later: $e');
               _inProgress.remove(key);
               continue;
             }
@@ -129,7 +129,7 @@ class AutoClaimManager {
                       payload: null,
                     );
                   } catch (e) {
-                    debugPrint('AutoClaim: failed to show local notification: $e');
+                    LoggerService.warn('AutoClaim: failed to show local notification: $e');
                   }
                   final event = AutoClaimEvent(
                     id: key,
@@ -140,17 +140,17 @@ class AutoClaimManager {
                   );
                   ref.read(autoClaimEventProvider.notifier).state = event;
                 } catch (e) {
-                  debugPrint('AutoClaim: post-claim handling failed: $e');
+                  LoggerService.warn('AutoClaim: post-claim handling failed: $e');
                 }
               },
             ));
           } catch (e) {
-            debugPrint('AutoClaim: notifier not ready: $e');
+            LoggerService.warn('AutoClaim: notifier not ready: $e');
             _inProgress.remove(key);
           }
         }
       } catch (e) {
-        debugPrint('AutoClaim: listener error: $e');
+        LoggerService.warn('AutoClaim: listener error: $e');
       }
     });
   }
@@ -177,10 +177,10 @@ class AutoClaimManager {
         meta['lastAttemptMs'] = DateTime.now().millisecondsSinceEpoch;
         await claimsBox?.put(key, meta);
       } catch (e) {
-        debugPrint('AutoClaim: failed to persist attempt meta: $e');
+        LoggerService.warn('AutoClaim: failed to persist attempt meta: $e');
       }
       try {
-        debugPrint('AutoClaim: attempting claim $key attempt $attempt/$maxAttempts (maxFee=$maxFeeSats)');
+        LoggerService.debug('AutoClaim: attempting claim $key attempt $attempt/$maxAttempts (maxFee=$maxFeeSats)');
         await notifier.claim(deposit, maxFeeSats: maxFeeSats);
         // mark persisted
         try {
@@ -191,12 +191,12 @@ class AutoClaimManager {
             'feeSats': maxFeeSats,
           });
         } catch (e) {
-          debugPrint('AutoClaim: failed to write claim marker: $e');
+          LoggerService.warn('AutoClaim: failed to write claim marker: $e');
         }
         await onSuccess(maxFeeSats);
         return;
       } catch (e) {
-        debugPrint('AutoClaim: claim attempt $attempt failed for $key: $e');
+        LoggerService.warn('AutoClaim: claim attempt $attempt failed for $key: $e');
         // persist last error for UI visibility
         try {
           final existing = (claimsBox?.get(key) is Map) ? Map<String, dynamic>.from(claimsBox!.get(key)) : <String, dynamic>{};
@@ -208,7 +208,7 @@ class AutoClaimManager {
         // If not retryable, break
         try {
           if (!BreezSparkService.isRetryableError(e)) {
-            debugPrint('AutoClaim: error not retryable, aborting claims for $key');
+            LoggerService.warn('AutoClaim: error not retryable, aborting claims for $key');
             // mark failed
             try {
               await claimsBox?.put(key, {
@@ -242,7 +242,7 @@ class AutoClaimManager {
       existing['lastAttemptMs'] = DateTime.now().millisecondsSinceEpoch;
       await claimsBox?.put(key, existing);
     } catch (_) {}
-    debugPrint('AutoClaim: all attempts failed for $key');
+    LoggerService.warn('AutoClaim: all attempts failed for $key');
   }
 
   void dispose() {

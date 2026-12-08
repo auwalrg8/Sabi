@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'breez_api_key.local.dart' as breez_local; // Local, gitignored
 
 class BreezConfig {
@@ -37,19 +37,19 @@ class BreezConfig {
   static Future<String> get apiKey async {
     // If local override is set, use it immediately (local file or dart-define)
     if (localOverrideApiKey.isNotEmpty) {
-      debugPrint('🔑 Using local override Breez API key');
+      LoggerService.debug('Using local override Breez API key');
       return localOverrideApiKey;
     }
 
     // If provided via dart-define, prefer it
     if (_dartDefineApiKey.isNotEmpty) {
-      debugPrint('🔑 Using dart-define Breez API key');
+      LoggerService.debug('Using dart-define Breez API key');
       return _dartDefineApiKey;
     }
 
     // Regtest doesn't require API key
     if (useRegtest) {
-      debugPrint('🧪 Using Regtest network - no API key required');
+      LoggerService.debug('Using Regtest network - no API key required');
       return '';
     }
     try {
@@ -64,19 +64,23 @@ class BreezConfig {
 
         // Cache successfully fetched key
         await _secureStorage.write(key: _cacheKey, value: key);
-        debugPrint('✅ Breez API key fetched from Cloudflare');
+        LoggerService.info('Breez API key fetched from Cloudflare');
         return key;
       } else {
-        debugPrint('⚠️ Cloudflare returned ${res.statusCode}, using cache');
+        LoggerService.warn(
+          'Cloudflare returned ${res.statusCode}, using cache',
+        );
       }
     } catch (e) {
-      debugPrint('⚠️ Network error fetching API key: $e - using cached key');
+      LoggerService.warn(
+        'Network error fetching API key: $e - using cached key',
+      );
     }
 
     // Fallback to cached key
     final cachedKey = await _secureStorage.read(key: _cacheKey);
     if (cachedKey != null && cachedKey.isNotEmpty) {
-      debugPrint('📦 Using cached Breez API key (offline mode)');
+      LoggerService.debug('Using cached Breez API key (offline mode)');
       return cachedKey;
     }
 

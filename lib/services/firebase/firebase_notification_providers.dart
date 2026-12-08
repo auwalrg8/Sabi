@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_notification_service.dart';
 import 'webhook_bridge_services.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Provider for the Firebase Notification Service instance
 final firebaseNotificationServiceProvider =
@@ -97,7 +97,7 @@ class NotificationPreferences {
         badgeEnabled: prefs.getBool('notif_badge') ?? true,
       );
     } catch (e) {
-      debugPrint('Notification preferences unavailable: $e');
+      LoggerService.warn('Notification preferences unavailable: $e');
       return const NotificationPreferences();
     }
   }
@@ -157,9 +157,9 @@ class NotificationPreferencesNotifier
       await prefs.setBool('notif_sound', state.soundEnabled);
       await prefs.setBool('notif_vibration', state.vibrationEnabled);
       await prefs.setBool('notif_badge', state.badgeEnabled);
-      debugPrint('✅ Notification preferences saved');
+      LoggerService.info('Notification preferences saved');
     } catch (e) {
-      debugPrint('❌ Error saving notification preferences: $e');
+      LoggerService.error('Error saving notification preferences: $e');
     }
   }
 
@@ -357,11 +357,6 @@ final breezWebhookBridgeProvider = Provider<BreezWebhookBridgeService>((ref) {
   });
 
   return service;
-});
-
-/// Provider for P2P Webhook Service
-final p2pWebhookServiceProvider = Provider<P2PWebhookService>((ref) {
-  return P2PWebhookService();
 });
 
 /// Provider for Zap Webhook Service

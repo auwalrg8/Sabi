@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,6 +10,7 @@ import '../features/vtu/data/models/vtu_order.dart';
 import '../features/vtu/services/vtu_service.dart';
 import 'ln_address_service.dart';
 import 'firebase/webhook_bridge_services.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Persistent retry queue for outgoing payments that failed after delivery.
 class PaymentRetryService {
@@ -48,7 +48,7 @@ class PaymentRetryService {
       'lastError': null,
     };
     await _box!.put(id, jsonEncode(entry));
-    debugPrint('🔁 Enqueued payment retry: $id for order $orderId');
+    LoggerService.debug('Enqueued payment retry: $id for order $orderId');
     // Ensure processing is running
     start();
   }
@@ -62,14 +62,14 @@ class PaymentRetryService {
     _timer = Timer.periodic(_pollInterval, (_) => _processDue());
     // Kick off immediate run
     _processDue();
-    debugPrint('🔁 PaymentRetryService started');
+    LoggerService.debug('PaymentRetryService started');
   }
 
   /// Stop processing
   static Future<void> stop() async {
     _timer?.cancel();
     _running = false;
-    debugPrint('🔁 PaymentRetryService stopped');
+    LoggerService.debug('PaymentRetryService stopped');
   }
 
   static Future<void> _processDue() async {
@@ -87,7 +87,7 @@ class PaymentRetryService {
         await _attempt(entry);
       }
     } catch (e) {
-      debugPrint('🔁 Retry processing error: $e');
+      LoggerService.warn('Retry processing error: $e');
     }
   }
 
@@ -100,7 +100,9 @@ class PaymentRetryService {
     var attempts = (entry['attempts'] as num).toInt();
 
     try {
-      debugPrint('🔁 Attempting payment retry $id (attempt ${attempts + 1})');
+      LoggerService.debug(
+        'Attempting payment retry $id (attempt ${attempts + 1})',
+      );
 
       // Resolve invoice for lnAddress each attempt
       final invoice = await LnAddressService.fetchInvoice(
@@ -119,7 +121,7 @@ class PaymentRetryService {
 
       // On success, remove entry and update order (clear error)
       await _box!.delete(id);
-      debugPrint('✅ Retry $id succeeded for order $orderId');
+      LoggerService.info('Retry $id succeeded for order $orderId');
 
       // Mark order as completed/paid (clear errorMessage if present)
       final order = await VtuService.getOrder(orderId);
@@ -140,7 +142,7 @@ class PaymentRetryService {
       );
     } catch (e) {
       attempts++;
-      debugPrint('❌ Retry $id failed (attempt $attempts): $e');
+      LoggerService.error('Retry $id failed (attempt $attempts): $e');
 
       if (attempts >= _maxAttempts) {
         // Give up - mark order with error and remove
@@ -156,7 +158,9 @@ class PaymentRetryService {
           errorMessage: e.toString(),
           recipientName: 'VTU Agent',
         );
-        debugPrint('⚠️ Retry $id exhausted - marked order failed: $orderId');
+        LoggerService.warn(
+          'Retry $id exhausted - marked order failed: $orderId',
+        );
         return;
       }
 
@@ -167,7 +171,7 @@ class PaymentRetryService {
       entry['lastError'] = e.toString();
       entry['nextAttemptAt'] = next.toIso8601String();
       await _box!.put(id, jsonEncode(entry));
-      debugPrint('🔁 Retry $id rescheduled for $next');
+      LoggerService.debug('Retry $id rescheduled for $next');
     }
   }
 }

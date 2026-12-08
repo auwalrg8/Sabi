@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sabi_wallet/config/vtu_config.dart';
 import '../data/models/models.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// VTU.ng API v2 Service with JWT Authentication
 ///
@@ -69,14 +69,14 @@ class VtuApiService {
         _tokenExpiry = DateTime.fromMillisecondsSinceEpoch(expiryMs);
       }
     } catch (e) {
-      debugPrint('⚠️ Failed to load stored token: $e');
+      LoggerService.warn('Failed to load stored token: $e');
     }
   }
 
   /// Refresh JWT token from VTU.ng
   static Future<void> _refreshToken() async {
     try {
-      debugPrint('🔐 Refreshing VTU.ng JWT token...');
+      LoggerService.debug('Refreshing VTU.ng JWT token...');
 
       final response = await _client.post(
         Uri.parse(VtuConfig.authUrl),
@@ -101,13 +101,12 @@ class VtuApiService {
           _tokenExpiry!.millisecondsSinceEpoch,
         );
 
-        debugPrint('✅ Token refreshed successfully');
-        debugPrint('📧 User: ${data['user_email']}');
+        LoggerService.info('Token refreshed successfully');
       } else {
         final errorCode = data['code'] ?? 'unknown';
         final errorMessage = data['message'] ?? 'Authentication failed';
 
-        debugPrint('❌ Token refresh failed: $errorCode - $errorMessage');
+        LoggerService.error('Token refresh failed: $errorCode - $errorMessage');
 
         throw VtuApiException(
           code: errorCode,
@@ -117,7 +116,7 @@ class VtuApiService {
       }
     } catch (e) {
       if (e is VtuApiException) rethrow;
-      debugPrint('❌ Token refresh error: $e');
+      LoggerService.error('Token refresh error: $e');
       throw VtuApiException(
         code: 'network_error',
         message: 'Failed to connect to VTU.ng: ${e.toString()}',
@@ -184,8 +183,8 @@ class VtuApiService {
     required int amount,
   }) async {
     try {
-      debugPrint(
-        '📱 [API v2] Buying airtime: ₦$amount for $phone on $networkCode',
+      LoggerService.debug(
+        '[API v2] Buying airtime: ₦$amount for ${LoggerService.mask(phone, keep: 4)} on $networkCode',
       );
 
       final requestId = _generateRequestId('airtime');
@@ -227,7 +226,7 @@ class VtuApiService {
       final data = jsonDecode(response.body);
 
       if (data['code'] != 'success') {
-        debugPrint('⚠️ Data plans error: ${data['message']}');
+        LoggerService.warn('Data plans error: ${data['message']}');
         throw Exception(data['message'] ?? 'Could not load data plans');
       }
 
@@ -261,11 +260,11 @@ class VtuApiService {
       // Sort by reseller price ascending
       plans.sort((a, b) => a.resellerPrice.compareTo(b.resellerPrice));
 
-      debugPrint('📊 Loaded ${plans.length} data plans for $networkCode');
+      LoggerService.debug('Loaded ${plans.length} data plans for $networkCode');
       return plans;
     } catch (e) {
       // Rethrow so the caller can tell "couldn't load" from "no plans".
-      debugPrint('❌ VTU Data plans error: $e');
+      LoggerService.error('VTU Data plans error: $e');
       rethrow;
     }
   }
@@ -277,7 +276,9 @@ class VtuApiService {
     required String variationId,
   }) async {
     try {
-      debugPrint('📊 [API v2] Buying data: $variationId for $phone');
+      LoggerService.debug(
+        '[API v2] Buying data: $variationId for ${LoggerService.mask(phone, keep: 4)}',
+      );
 
       final requestId = _generateRequestId('data');
       final headers = await _getAuthHeaders();
@@ -389,10 +390,10 @@ class VtuApiService {
         );
       }
 
-      debugPrint('⚠️ Meter verification failed: ${data['message']}');
+      LoggerService.warn('Meter verification failed: ${data['message']}');
       return null;
     } catch (e) {
-      debugPrint('❌ Meter verify error: $e');
+      LoggerService.error('Meter verify error: $e');
       return null;
     }
   }
@@ -407,7 +408,9 @@ class VtuApiService {
     // The v2 electricity endpoint takes no phone number: the token is
     // returned in the response and shown in the app.
     try {
-      debugPrint('⚡ [API v2] Buying electricity: ₦$amount for $meterNumber');
+      LoggerService.debug(
+        '[API v2] Buying electricity: ₦$amount for ${LoggerService.mask(meterNumber, keep: 4)}',
+      );
 
       final requestId = _generateRequestId('electricity');
       final headers = await _getAuthHeaders();
@@ -482,13 +485,15 @@ class VtuApiService {
       final serviceId = _getCableTvServiceId(providerCode);
       final url = '${VtuConfig.apiV2Url}/variations/tv?service_id=$serviceId';
 
-      debugPrint('📺 Fetching Cable TV plans for $providerCode from: $url');
+      LoggerService.debug(
+        'Fetching Cable TV plans for $providerCode from: $url',
+      );
 
       final response = await _client.get(Uri.parse(url));
       final data = jsonDecode(response.body);
 
       if (data['code'] != 'success') {
-        debugPrint('⚠️ Cable TV plans error: ${data['message']}');
+        LoggerService.warn('Cable TV plans error: ${data['message']}');
         return [];
       }
 
@@ -525,10 +530,12 @@ class VtuApiService {
       // Sort by reseller price ascending
       plans.sort((a, b) => a.resellerPrice.compareTo(b.resellerPrice));
 
-      debugPrint('📺 Loaded ${plans.length} cable TV plans for $providerCode');
+      LoggerService.debug(
+        'Loaded ${plans.length} cable TV plans for $providerCode',
+      );
       return plans;
     } catch (e) {
-      debugPrint('❌ VTU Cable TV plans error: $e');
+      LoggerService.error('VTU Cable TV plans error: $e');
       return [];
     }
   }
@@ -539,8 +546,8 @@ class VtuApiService {
     required String providerCode,
   }) async {
     try {
-      debugPrint(
-        '📺 Verifying Cable TV customer: $smartcardNumber for $providerCode',
+      LoggerService.debug(
+        'Verifying Cable TV customer: ${LoggerService.mask(smartcardNumber, keep: 4)} for $providerCode',
       );
 
       final headers = await _getAuthHeaders();
@@ -568,10 +575,10 @@ class VtuApiService {
         );
       }
 
-      debugPrint('⚠️ Cable TV verification failed: ${data['message']}');
+      LoggerService.warn('Cable TV verification failed: ${data['message']}');
       return null;
     } catch (e) {
-      debugPrint('❌ Cable TV verify error: $e');
+      LoggerService.error('Cable TV verify error: $e');
       return null;
     }
   }
@@ -584,8 +591,8 @@ class VtuApiService {
     required String phone,
   }) async {
     try {
-      debugPrint(
-        '📺 [API v2] Buying Cable TV: $variationId for $smartcardNumber',
+      LoggerService.debug(
+        '[API v2] Buying Cable TV: $variationId for ${LoggerService.mask(smartcardNumber, keep: 4)}',
       );
 
       final requestId = _generateRequestId('cabletv');
@@ -625,7 +632,9 @@ class VtuApiService {
   }) {
     final data = jsonDecode(response.body);
 
-    debugPrint('📥 VTU $productType response: $data');
+    LoggerService.debug(
+      'VTU $productType response: code=${data is Map ? data['code'] : '?'}, keys=${data is Map ? data.keys.toList() : data.runtimeType}',
+    );
 
     final code = data['code']?.toString() ?? '';
     final message = data['message']?.toString() ?? '';
@@ -780,7 +789,7 @@ class VtuApiService {
       await prefs.remove(_tokenKey);
       await prefs.remove(_tokenExpiryKey);
     } catch (e) {
-      debugPrint('⚠️ Failed to clear token: $e');
+      LoggerService.warn('Failed to clear token: $e');
     }
   }
 }

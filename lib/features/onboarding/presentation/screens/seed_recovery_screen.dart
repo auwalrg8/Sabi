@@ -19,6 +19,7 @@ import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dar
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 
 import '../widgets/onboarding_widgets.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 final Set<String> _wordSet = bip39_english.WORDLIST.toSet();
 
@@ -232,7 +233,7 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
       // Clear the whole onboarding stack so Back can't return to it.
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
     } catch (e) {
-      debugPrint('SeedRecoveryScreen: restore failed: $e');
+      LoggerService.warn('SeedRecoveryScreen: restore failed: $e');
       if (!mounted) return;
       setState(() {
         _isRestoring = false;

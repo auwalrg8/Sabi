@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// StateNotifier for recent transactions that can be manually refreshed
 class RecentTransactionsNotifier
@@ -34,10 +34,12 @@ class RecentTransactionsNotifier
       final payments = await BreezSparkService.listPayments(limit: 10);
       if (mounted) {
         state = AsyncValue.data(payments);
-        debugPrint('📋 Recent transactions updated: ${payments.length} items');
+        LoggerService.debug(
+          'Recent transactions updated: ${payments.length} items',
+        );
       }
     } catch (e) {
-      debugPrint('⚠️ Recent transactions error: $e');
+      LoggerService.warn('Recent transactions error: $e');
       // Don't update state on error - keep last known value
     }
   }
@@ -91,10 +93,12 @@ class AllTransactionsNotifier
       final payments = await BreezSparkService.listPayments();
       if (mounted) {
         state = AsyncValue.data(payments);
-        debugPrint('📋 All transactions updated: ${payments.length} items');
+        LoggerService.debug(
+          'All transactions updated: ${payments.length} items',
+        );
       }
     } catch (e) {
-      debugPrint('⚠️ All transactions error: $e');
+      LoggerService.warn('All transactions error: $e');
       // Don't update state on error - keep last known value
     }
   }

@@ -22,6 +22,7 @@ import '../core/constants/lightning_address.dart';
 import 'app_state_service.dart';
 import 'lightning_address_manager.dart';
 import 'profile_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Local wrapper class for payment history display
 class PaymentRecord {
@@ -296,12 +297,12 @@ class BreezSparkService {
         // An exception escaping the listener can break the SDK, so every
         // handler error is caught here.
         _handleSdkEvent(event).catchError((Object e) {
-          debugPrint('⚠️ SDK event handler error ($event): $e');
+          LoggerService.warn('SDK event handler error ($event): $e');
         });
       },
-      onError: (Object e) => debugPrint('⚠️ SDK event stream error: $e'),
+      onError: (Object e) => LoggerService.warn('SDK event stream error: $e'),
     );
-    debugPrint('🎧 SDK event listener started');
+    LoggerService.debug('SDK event listener started');
   }
 
   static Future<void> _handleSdkEvent(SdkEvent event) async {
@@ -342,7 +343,7 @@ class BreezSparkService {
         :final error,
         :final retryInSecs,
       ):
-        debugPrint('⚠️ Stable balance conversion failed ($conversion): $error');
+        LoggerService.warn('Stable balance conversion failed ($conversion): $error');
         if (!_stableBalanceFailures.isClosed) {
           _stableBalanceFailures.add(
             StableBalanceFailure(
@@ -379,8 +380,8 @@ class BreezSparkService {
       _emittedPaymentIds.remove(_emittedPaymentIds.first);
     }
     _lastPaymentId = record.id;
-    debugPrint(
-      '🔔 Payment ${record.isIncoming ? "received" : "sent"}: '
+    LoggerService.debug(
+      'Payment ${record.isIncoming ? "received" : "sent"}: '
       '${record.amountSats} sats (${record.id})',
     );
     _paymentStream.add(record);
@@ -408,7 +409,7 @@ class BreezSparkService {
       try {
         await _refreshBalanceAndStatus();
       } catch (e) {
-        debugPrint('⚠️ Balance polling error: $e');
+        LoggerService.warn('Balance polling error: $e');
       }
     });
   }
@@ -418,13 +419,13 @@ class BreezSparkService {
     _paymentPollingTimer?.cancel();
     // Remember the current newest payment so existing ones never notify.
     _checkLatestPayment().catchError((Object e) {
-      debugPrint('⚠️ Initial payment check error: $e');
+      LoggerService.warn('Initial payment check error: $e');
     });
     _paymentPollingTimer = Timer.periodic(_fallbackPollInterval, (_) async {
       try {
         await _checkLatestPayment();
       } catch (e) {
-        debugPrint('⚠️ Payment polling error: $e');
+        LoggerService.warn('Payment polling error: $e');
       }
     });
   }
@@ -458,7 +459,7 @@ class BreezSparkService {
     final key = await _getEncryptionKey();
     _box = await Hive.openBox(_boxName, encryptionCipher: HiveAesCipher(key));
     _persistenceInitialized = true;
-    debugPrint('✅ Breez Spark persistence initialized');
+    LoggerService.info('Breez Spark persistence initialized');
   }
 
   /// Get the Hive encryption key, generating and persisting it if needed.
@@ -474,25 +475,25 @@ class BreezSparkService {
         // Decode the stored key (stored as base64)
         final bytes = base64Decode(existingKey);
         if (bytes.length == 32) {
-          debugPrint(
-            '🔑 Using existing Hive encryption key from secure storage',
+          LoggerService.debug(
+            'Using existing Hive encryption key from secure storage',
           );
           return bytes;
         }
       }
 
       // No existing key found - generate a new one
-      debugPrint('🔑 Generating new Hive encryption key...');
+      LoggerService.debug('Generating new Hive encryption key...');
       final newKey = encrypt_pkg.Key.fromLength(32).bytes;
 
       // Store the key in secure storage for future use
       final keyBase64 = base64Encode(newKey);
       await _secureStorage.write(key: _hiveEncryptionKeyName, value: keyBase64);
-      debugPrint('✅ Hive encryption key saved to secure storage');
+      LoggerService.info('Hive encryption key saved to secure storage');
 
       return newKey;
     } catch (e) {
-      debugPrint('❌ Error getting encryption key: $e');
+      LoggerService.error('Error getting encryption key: $e');
       // Fallback to generating a new key (will cause data loss if previous data exists)
       return encrypt_pkg.Key.fromLength(32).bytes;
     }
@@ -504,7 +505,7 @@ class BreezSparkService {
     await _secureStorage.write(key: _stableBalanceStorageKey, value: active.toString());
 
     if (_sdk == null || _useMockSDK) {
-      debugPrint('ℹ️ SDK not initialized; stable balance pref saved for later: $active');
+      LoggerService.debug('SDK not initialized; stable balance pref saved for later: $active');
       return;
     }
     // Apply now, both ways. Previously this was deferred to the next start,
@@ -522,7 +523,7 @@ class BreezSparkService {
                 : const StableBalanceActiveLabel.unset(),
       ),
     );
-    debugPrint('✅ Stable balance ${active ? "enabled (USDB)" : "disabled"} in SDK');
+    LoggerService.info('Stable balance ${active ? "enabled (USDB)" : "disabled"} in SDK');
   }
 
   // ============================================================================
@@ -546,12 +547,12 @@ class BreezSparkService {
       }
 
       if (isInitialized && !isRestore) {
-        debugPrint('✅ Spark SDK already initialized');
+        LoggerService.info('Spark SDK already initialized');
         return;
       }
 
       if (_isInitializing && !isRestore) {
-        debugPrint('⚠️ SDK initialization already in progress');
+        LoggerService.warn('SDK initialization already in progress');
         return;
       }
 
@@ -569,24 +570,24 @@ class BreezSparkService {
               ? storedMnemonic
               : bip39.generateMnemonic(strength: 128));
       if (mnemonic == null && seedMnemonic == storedMnemonic) {
-        debugPrint('🔐 No seed passed; reusing the stored wallet seed');
+        LoggerService.debug('No seed passed; reusing the stored wallet seed');
       }
       await _box.put('mnemonic', seedMnemonic);
-      debugPrint('💾 Mnemonic stored to Hive');
+      LoggerService.debug('Mnemonic stored to Hive');
 
       // Get storage directory (use getApplicationDocumentsDirectory)
       final appDir = await getApplicationDocumentsDirectory();
       final storageDir = '${appDir.path}/breez_spark';
       await Directory(storageDir).create(recursive: true);
-      debugPrint('📁 Storage directory: $storageDir');
+      LoggerService.debug('Storage directory: $storageDir');
 
       // Fetch API key (local override preferred)
       final apiKey = await BreezConfig.apiKey;
-      debugPrint('🔑 Breez API key loaded');
+      LoggerService.debug('Breez API key loaded');
 
       // Connect to SDK (Bitcoin mainnet) - WRAPPED IN TRY/CATCH
       try {
-        debugPrint('🔗 Attempting to connect to Breez Spark SDK...');
+        LoggerService.debug('Attempting to connect to Breez Spark SDK...');
         // Start from the SDK's own defaults so fields added in future SDK
         // releases get sane values. Fields below are pinned to keep the
         // behaviour this app had on SDK 0.13.4.
@@ -637,19 +638,19 @@ class BreezSparkService {
             storageDir: storageDir,
           ),
         );
-        debugPrint('✅ Connected to Breez Spark SDK successfully');
+        LoggerService.info('Connected to Breez Spark SDK successfully');
       } catch (e) {
         if (e.toString().contains('libbreez_sdk_spark_flutter.so') ||
             e.toString().contains('dynamic library') ||
             e.toString().contains('Failed to load')) {
           // Native library missing - use mock SDK for development/testing
-          debugPrint('⚠️ Native library not found, using mock SDK: $e');
+          LoggerService.warn('Native library not found, using mock SDK: $e');
           _useMockSDK = true;
           _sdk = null; // Don't set SDK, but mark as using mock
           // Continue with mock SDK initialization
         } else {
           _sdk = null;
-          debugPrint('❌ SDK connect() failed: $e');
+          LoggerService.error('SDK connect() failed: $e');
           rethrow;
         }
       }
@@ -657,25 +658,25 @@ class BreezSparkService {
       // VALIDATE API KEY: Call getInfo() immediately to ensure SDK is working (if not using mock)
       if (!_useMockSDK) {
         try {
-          debugPrint('🔍 Validating SDK connection with getInfo()...');
+          LoggerService.debug('Validating SDK connection with getInfo()...');
           final info = await _sdk!.getInfo(request: GetInfoRequest());
-          debugPrint(
-            '✅ API validation SUCCESS - Balance: ${info.balanceSats} sats',
+          LoggerService.info(
+            'API validation SUCCESS - Balance: ${info.balanceSats} sats',
           );
         } catch (e) {
           _sdk = null;
-          debugPrint('❌ API validation FAILED: $e');
+          LoggerService.error('API validation FAILED: $e');
           rethrow;
         }
       } else {
-        debugPrint('✅ Using mock SDK - skipping API validation');
+        LoggerService.info('Using mock SDK - skipping API validation');
       }
 
       // Bootstrap liquidity
       try {
         await bootstrap();
       } catch (e) {
-        debugPrint('⚠️ Bootstrap failed (non-critical): $e');
+        LoggerService.warn('Bootstrap failed (non-critical): $e');
       }
 
       // Mark onboarding as complete and save wallet initialization timestamp
@@ -688,8 +689,8 @@ class BreezSparkService {
       // Mark wallet as created in app state
       await AppStateService.markWalletCreated();
 
-      debugPrint('🔒 ONBOARDING FLAG SAVED — WILL NEVER SHOW AGAIN');
-      debugPrint('✅ Wallet state saved to AppStateService');
+      LoggerService.debug('ONBOARDING FLAG SAVED — WILL NEVER SHOW AGAIN');
+      LoggerService.info('Wallet state saved to AppStateService');
 
       // SDK events drive balance/payment updates; the polls are a slow
       // safety net only.
@@ -700,17 +701,17 @@ class BreezSparkService {
       // Publish the first balance + sync health right away.
       unawaited(
         _refreshBalanceAndStatus().catchError((Object e) {
-          debugPrint('⚠️ Initial balance refresh error: $e');
+          LoggerService.warn('Initial balance refresh error: $e');
         }),
       );
 
       await _syncLightningAddress();
 
-      debugPrint('✅✅✅ SPARK SDK INITIALIZED ✅✅✅');
+      LoggerService.info('SPARK SDK INITIALIZED ✅✅✅');
     } catch (e) {
       _isInitializing = false;
       _sdk = null;
-      debugPrint('❌ SDK init failed: $e');
+      LoggerService.error('SDK init failed: $e');
       rethrow;
     }
       // Re-apply the saved Stable Balance preference, both ways. Re-applying
@@ -721,7 +722,7 @@ class BreezSparkService {
           await _applyStableBalancePreference(saved == 'true');
         }
       } catch (e) {
-        debugPrint('⚠️ Failed to apply stable-balance pref to SDK: $e');
+        LoggerService.warn('Failed to apply stable-balance pref to SDK: $e');
       }
   }
 
@@ -731,7 +732,7 @@ class BreezSparkService {
   static Future<void> bootstrap() async {
     if (_sdk == null) throw Exception('SDK not initialized');
     try {
-      debugPrint('🚀 Bootstrapping liquidity...');
+      LoggerService.debug('Bootstrapping liquidity...');
       final response = await _sdk!.receivePayment(
         request: ReceivePaymentRequest(
           paymentMethod: ReceivePaymentMethod.bolt11Invoice(
@@ -740,9 +741,9 @@ class BreezSparkService {
           ),
         ),
       );
-      debugPrint('✅ Bootstrap: ${response.paymentRequest}');
+      LoggerService.info('Bootstrap: ${LoggerService.mask(response.paymentRequest)}');
     } catch (e) {
-      debugPrint('⚠️ Bootstrap error: $e');
+      LoggerService.warn('Bootstrap error: $e');
     }
   }
 
@@ -752,13 +753,13 @@ class BreezSparkService {
   static Future<int> getBalance() async {
     // Guard: ensure SDK is initialized or using mock
     if (_sdk == null && !_useMockSDK) {
-      debugPrint('⏳ SDK not initialized yet - returning 0 balance');
+      LoggerService.debug('SDK not initialized yet - returning 0 balance');
       return 0; // Return safe default instead of throwing
     }
 
     // Return mock balance if using mock SDK
     if (_useMockSDK) {
-      debugPrint('💰 Balance: 100000 sats (mock)');
+      LoggerService.debug('Balance: 100000 sats (mock)');
       return 100000;
     }
 
@@ -776,7 +777,7 @@ class BreezSparkService {
       _lastKnownBalance = balanceSats;
       return balanceSats;
     } catch (e) {
-      debugPrint('❌ Get balance error: $e');
+      LoggerService.error('Get balance error: $e');
       // Keep the last known balance instead of flashing 0 sats.
       return _lastKnownBalance;
     }
@@ -796,22 +797,22 @@ class BreezSparkService {
       final existingAddress = await fetchLightningAddress();
 
       if (existingAddress != null) {
-        debugPrint(
-          '✅ Lightning address already registered: ${existingAddress.address}',
+        LoggerService.info(
+          'Lightning address already registered: ${LoggerService.mask(existingAddress.address)}',
         );
         return;
       }
 
       // No address registered - auto-register a new one
-      debugPrint('🔄 No lightning address found, auto-registering...');
+      LoggerService.debug('No lightning address found, auto-registering...');
       await _autoRegisterLightningAddress();
     } catch (e) {
-      debugPrint('⚠️ Lightning address sync failed: $e');
+      LoggerService.warn('Lightning address sync failed: $e');
       // Try auto-registration as fallback
       try {
         await _autoRegisterLightningAddress();
       } catch (regError) {
-        debugPrint('⚠️ Auto-registration also failed: $regError');
+        LoggerService.warn('Auto-registration also failed: $regError');
       }
     }
   }
@@ -820,13 +821,13 @@ class BreezSparkService {
   /// Retries with alternative usernames if the first one is taken.
   static Future<StoredLightningAddress?> _autoRegisterLightningAddress() async {
     if (_sdk == null) {
-      debugPrint('⚠️ Cannot auto-register: SDK not initialized');
+      LoggerService.warn('Cannot auto-register: SDK not initialized');
       return null;
     }
 
     // Generate initial random username
     String username = LightningAddressManager.generateRandomUsername();
-    debugPrint('🎲 Generated username: $username');
+    LoggerService.debug('Generated username: ${LoggerService.mask(username)}');
 
     // Try to register with retries for taken usernames
     const maxAttempts = 5;
@@ -836,8 +837,8 @@ class BreezSparkService {
         final isAvailable = await checkLightningAddressAvailability(username);
 
         if (!isAvailable) {
-          debugPrint(
-            '⚠️ Username "$username" is taken, generating alternative...',
+          LoggerService.warn(
+            'Username ${LoggerService.mask(username)} is taken, generating alternative...',
           );
           username = LightningAddressManager.generateRandomUsername();
           continue;
@@ -855,25 +856,25 @@ class BreezSparkService {
           fullAddress: address.address,
         );
 
-        debugPrint('✅ Auto-registered lightning address: ${address.address}');
+        LoggerService.info('Auto-registered lightning address: ${LoggerService.mask(address.address)}');
         return address;
       } catch (e) {
-        debugPrint('⚠️ Registration attempt $attempt failed: $e');
+        LoggerService.warn('Registration attempt $attempt failed: $e');
         if (attempt < maxAttempts) {
           username = LightningAddressManager.generateRandomUsername();
         }
       }
     }
 
-    debugPrint(
-      '❌ Failed to auto-register lightning address after $maxAttempts attempts',
+    LoggerService.error(
+      'Failed to auto-register lightning address after $maxAttempts attempts',
     );
     return null;
   }
 
   static Future<StoredLightningAddress?> fetchLightningAddress() async {
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot fetch Lightning address');
+      LoggerService.error('SDK not initialized - cannot fetch Lightning address');
       throw Exception('SDK not initialized');
     }
     try {
@@ -882,21 +883,21 @@ class BreezSparkService {
       await _cacheLightningAddress(details);
       return details;
     } catch (e) {
-      debugPrint('❌ Fetch Lightning address failed: $e');
+      LoggerService.error('Fetch Lightning address failed: $e');
       rethrow;
     }
   }
 
   static Future<bool> checkLightningAddressAvailability(String username) async {
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot check Lightning address');
+      LoggerService.error('SDK not initialized - cannot check Lightning address');
       throw Exception('SDK not initialized');
     }
     final request = CheckLightningAddressRequest(username: username);
     final available = await _sdk!.checkLightningAddressAvailable(
       request: request,
     );
-    debugPrint('ℹ️ Lightning username "$username" available: $available');
+    LoggerService.debug('Lightning username ${LoggerService.mask(username)} available: $available');
     return available;
   }
 
@@ -905,7 +906,7 @@ class BreezSparkService {
     String? description,
   }) async {
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot register Lightning address');
+      LoggerService.error('SDK not initialized - cannot register Lightning address');
       throw Exception('SDK not initialized');
     }
     final desc =
@@ -917,25 +918,25 @@ class BreezSparkService {
     final info = await _sdk!.registerLightningAddress(request: request);
     final details = _buildLightningAddressDetails(info);
     await _cacheLightningAddress(details);
-    debugPrint('✅ Lightning address registered: ${details.address}');
+    LoggerService.info('Lightning address registered: ${LoggerService.mask(details.address)}');
     return details;
   }
 
   static Future<void> deleteLightningAddress() async {
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot delete Lightning address');
+      LoggerService.error('SDK not initialized - cannot delete Lightning address');
       throw Exception('SDK not initialized');
     }
     await _sdk!.deleteLightningAddress();
     await _cacheLightningAddress(null);
-    debugPrint('🗑️ Lightning address deleted');
+    LoggerService.debug('Lightning address deleted');
   }
 
   static Future<LnurlReceiveMetadata?> fetchLnurlReceiveMetadata(
     String paymentId,
   ) async {
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot fetch LNURL metadata');
+      LoggerService.error('SDK not initialized - cannot fetch LNURL metadata');
       throw Exception('SDK not initialized');
     }
     final response = await _sdk!.getPayment(
@@ -976,11 +977,11 @@ class BreezSparkService {
   }) async {
     // Guard: ensure SDK is initialized
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot create invoice');
+      LoggerService.error('SDK not initialized - cannot create invoice');
       throw Exception('SDK not initialized');
     }
     try {
-      debugPrint('📥 Creating invoice: $sats sats');
+      LoggerService.debug('Creating invoice: $sats sats');
 
       // EXACT format from docs
       final method = ReceivePaymentMethod.bolt11Invoice(
@@ -990,12 +991,12 @@ class BreezSparkService {
       final req = ReceivePaymentRequest(paymentMethod: method);
       final response = await _sdk!.receivePayment(request: req);
 
-      debugPrint('✅ Invoice: ${response.paymentRequest}');
+      LoggerService.info('Invoice: ${LoggerService.mask(response.paymentRequest)}');
       // No balance polling needed: SdkEvent.paymentSucceeded updates the
       // balance and paymentStream when this invoice is paid.
       return response.paymentRequest; // Returns bolt11 string
     } catch (e) {
-      debugPrint('❌ Invoice creation failed: $e');
+      LoggerService.error('Invoice creation failed: $e');
       rethrow;
     }
   }
@@ -1008,7 +1009,7 @@ class BreezSparkService {
     String memo = '',
   }) async {
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot create token invoice');
+      LoggerService.error('SDK not initialized - cannot create token invoice');
       throw Exception('SDK not initialized');
     }
 
@@ -1035,10 +1036,10 @@ class BreezSparkService {
       final req = ReceivePaymentRequest(paymentMethod: method);
       final response = await _sdk!.receivePayment(request: req);
 
-      debugPrint('✅ Token invoice created: ${response.paymentRequest}');
+      LoggerService.info('Token invoice created: ${LoggerService.mask(response.paymentRequest)}');
       return response.paymentRequest;
     } catch (e) {
-      debugPrint('❌ Token invoice creation failed: $e');
+      LoggerService.error('Token invoice creation failed: $e');
       rethrow;
     }
   }
@@ -1051,11 +1052,11 @@ class BreezSparkService {
   ) async {
     // Guard: ensure SDK is initialized
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot prepare payment');
+      LoggerService.error('SDK not initialized - cannot prepare payment');
       throw Exception('SDK not initialized');
     }
     try {
-      debugPrint('🔍 Preparing payment for: $identifier');
+      LoggerService.debug('Preparing payment for: ${LoggerService.mask(identifier)}');
 
       final prepReq = PrepareSendPaymentRequest(
         paymentRequest: PaymentRequest.input(input: identifier),
@@ -1063,10 +1064,10 @@ class BreezSparkService {
       );
       final prepResponse = await _sdk!.prepareSendPayment(request: prepReq);
 
-      debugPrint('✅ Payment prepared successfully');
+      LoggerService.info('Payment prepared successfully');
       return prepResponse;
     } catch (e) {
-      debugPrint('❌ Prepare payment failed: $e');
+      LoggerService.error('Prepare payment failed: $e');
       rethrow;
     }
   }
@@ -1082,7 +1083,7 @@ class BreezSparkService {
   }) async {
     // Guard: ensure SDK is initialized
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot send payment');
+      LoggerService.error('SDK not initialized - cannot send payment');
       throw Exception('SDK not initialized');
     }
     final pendingId = const Uuid().v4();
@@ -1100,7 +1101,7 @@ class BreezSparkService {
     // Known once prepared: lets a send whose outcome is unknown be looked up.
     String? invoice;
     try {
-      debugPrint('💸 Sending to: $identifier');
+      LoggerService.debug('Sending to: ${LoggerService.mask(identifier)}');
 
       // Step 1: Prepare (with timeout guard)
       final prepReq = PrepareSendPaymentRequest(
@@ -1134,7 +1135,7 @@ class BreezSparkService {
       // callers (VTU, P2P, ...) deliver for a payment that may yet fail.
       var payment = sendResponse.payment;
       if (payment.status == PaymentStatus.pending) {
-        debugPrint('⏳ Payment ${payment.id} still pending, following it...');
+        LoggerService.debug('Payment ${payment.id} still pending, following it...');
         final status = await checkSendOutcome(
           paymentId: payment.id,
           invoice: invoice,
@@ -1153,7 +1154,7 @@ class BreezSparkService {
         throw Exception('Payment failed');
       }
 
-      debugPrint('✅ Payment sent: ${payment.id}');
+      LoggerService.info('Payment sent: ${payment.id}');
 
       // Update balance immediately after send
       await _refreshBalanceAndStatus();
@@ -1164,7 +1165,7 @@ class BreezSparkService {
         'fees': payment.fees,
       };
     } on TimeoutException catch (e) {
-      debugPrint('❌ Send timed out: $e');
+      LoggerService.error('Send timed out: $e');
       // The SDK call is not cancelled by .timeout(); the payment may still
       // complete. Never invite a blind retry (new idempotency key = double pay).
       // For an invoice, ask the SDK once before giving up (SDK 0.28.4+).
@@ -1178,7 +1179,7 @@ class BreezSparkService {
       }
       throw PaymentPendingException(invoice: invoice);
     } catch (e) {
-      debugPrint('❌ Send failed: $e');
+      LoggerService.error('Send failed: $e');
       rethrow;
     } finally {
       _removePendingPayment(pendingId);
@@ -1208,7 +1209,7 @@ class BreezSparkService {
           )).payment.status;
           if (status != PaymentStatus.pending) return status;
         } catch (e) {
-          debugPrint('⚠️ getPayment($paymentId) failed: $e');
+          LoggerService.warn('getPayment($paymentId) failed: $e');
         }
       }
       if (invoice != null) {
@@ -1218,7 +1219,7 @@ class BreezSparkService {
           );
           if (response.status != null) return response.status;
         } catch (e) {
-          debugPrint('⚠️ fetchLightningSendStatus failed: $e');
+          LoggerService.warn('fetchLightningSendStatus failed: $e');
         }
       }
       return paymentId != null ? PaymentStatus.pending : null;
@@ -1260,13 +1261,13 @@ class BreezSparkService {
   static Future<List<PaymentRecord>> listPayments({int limit = 50}) async {
     // Guard: ensure SDK is initialized or using mock
     if (_sdk == null && !_useMockSDK) {
-      debugPrint('⏳ SDK not initialized yet - returning empty payments list');
+      LoggerService.debug('SDK not initialized yet - returning empty payments list');
       return []; // Return safe default instead of throwing
     }
 
     // Return empty list if using mock SDK
     if (_useMockSDK) {
-      debugPrint('📋 Total payments: 0 (mock)');
+      LoggerService.debug('Total payments: 0 (mock)');
       return [];
     }
 
@@ -1279,7 +1280,7 @@ class BreezSparkService {
       // events and the fallback poll.
       return response.payments.map(_toPaymentRecord).toList();
     } catch (e) {
-      debugPrint('❌ List payments error: $e');
+      LoggerService.error('List payments error: $e');
       return [];
     }
   }
@@ -1404,7 +1405,7 @@ class BreezSparkService {
       'wallet_initialized_at',
       DateTime.now().millisecondsSinceEpoch,
     );
-    debugPrint('🔒 Onboarding marked complete');
+    LoggerService.debug('Onboarding marked complete');
   }
 
   @Deprecated('Use getMnemonic() instead')
@@ -1439,12 +1440,12 @@ class BreezSparkService {
     }
     
     if (_sdk == null) {
-      debugPrint('❌ SDK not initialized - cannot get Bitcoin address');
+      LoggerService.error('SDK not initialized - cannot get Bitcoin address');
       throw Exception('SDK not initialized');
     }
     
     try {
-      debugPrint('🔗 Requesting static Bitcoin address...');
+      LoggerService.debug('Requesting static Bitcoin address...');
       final response = await _sdk!.receivePayment(
         request: ReceivePaymentRequest(
           paymentMethod: ReceivePaymentMethod.bitcoinAddress(),
@@ -1452,12 +1453,12 @@ class BreezSparkService {
       );
       
       _cachedBitcoinAddress = response.paymentRequest;
-      debugPrint('✅ Bitcoin address: ${response.paymentRequest}');
-      debugPrint('   Claim fee: ${response.fee} sats');
+      LoggerService.info('Bitcoin address: ${LoggerService.mask(response.paymentRequest)}');
+      LoggerService.debug('   Claim fee: ${response.fee} sats');
       
       return response.paymentRequest;
     } catch (e) {
-      debugPrint('❌ Failed to get Bitcoin address: $e');
+      LoggerService.error('Failed to get Bitcoin address: $e');
       rethrow;
     }
   }
@@ -1470,15 +1471,15 @@ class BreezSparkService {
     
     try {
       final fees = await _sdk!.recommendedFees();
-      debugPrint('💰 Recommended fees:');
-      debugPrint('   Fastest: ${fees.fastestFee} sat/vB');
-      debugPrint('   Half-hour: ${fees.halfHourFee} sat/vB');
-      debugPrint('   Hour: ${fees.hourFee} sat/vB');
-      debugPrint('   Economy: ${fees.economyFee} sat/vB');
-      debugPrint('   Minimum: ${fees.minimumFee} sat/vB');
+      LoggerService.debug('Recommended fees:');
+      LoggerService.debug('   Fastest: ${fees.fastestFee} sat/vB');
+      LoggerService.debug('   Half-hour: ${fees.halfHourFee} sat/vB');
+      LoggerService.debug('   Hour: ${fees.hourFee} sat/vB');
+      LoggerService.debug('   Economy: ${fees.economyFee} sat/vB');
+      LoggerService.debug('   Minimum: ${fees.minimumFee} sat/vB');
       return fees;
     } catch (e) {
-      debugPrint('❌ Failed to get recommended fees: $e');
+      LoggerService.error('Failed to get recommended fees: $e');
       rethrow;
     }
   }
@@ -1525,10 +1526,10 @@ class BreezSparkService {
         });
         await _box.put('payments', list);
       } catch (e) {
-        debugPrint('Failed to persist claim payment record: $e');
+        LoggerService.warn('Failed to persist claim payment record: $e');
       }
     } catch (e) {
-      debugPrint('recordOnchainClaim error: $e');
+      LoggerService.warn('recordOnchainClaim error: $e');
     }
   }
 
@@ -1546,10 +1547,10 @@ class BreezSparkService {
       final response = await _sdk!.listUnclaimedDeposits(
         request: ListUnclaimedDepositsRequest(),
       );
-      debugPrint('📋 Unclaimed deposits: ${response.deposits.length}');
+      LoggerService.debug('Unclaimed deposits: ${response.deposits.length}');
       return response.deposits;
     } catch (e) {
-      debugPrint('❌ Failed to list unclaimed deposits: $e');
+      LoggerService.error('Failed to list unclaimed deposits: $e');
       rethrow;
     }
   }
@@ -1581,7 +1582,7 @@ class BreezSparkService {
     }
     
     try {
-      debugPrint('📥 Claiming deposit $txid:$vout with max fee $maxFeeSats sats');
+      LoggerService.debug('Claiming deposit $txid:$vout with max fee $maxFeeSats sats');
       final response = await _sdk!.claimDeposit(
         request: ClaimDepositRequest(
           txid: txid,
@@ -1598,16 +1599,16 @@ class BreezSparkService {
       // deferral must surface as an error.
       switch (response.outcome) {
         case ClaimDepositOutcome_Settled():
-          debugPrint('✅ Deposit claimed (settled)');
+          LoggerService.info('Deposit claimed (settled)');
         case ClaimDepositOutcome_Submitted():
-          debugPrint('✅ Deposit claim submitted (instant/expedited)');
+          LoggerService.info('Deposit claim submitted (instant/expedited)');
         case ClaimDepositOutcome_Deferred(:final reason):
-          debugPrint('⏳ Deposit claim deferred: $reason');
+          LoggerService.debug('Deposit claim deferred: $reason');
           throw ClaimDeferredException(reason);
       }
       return response.outcome;
     } catch (e) {
-      debugPrint('❌ Failed to claim deposit: $e');
+      LoggerService.error('Failed to claim deposit: $e');
       rethrow;
     }
   }
@@ -1624,7 +1625,7 @@ class BreezSparkService {
     }
     
     try {
-      debugPrint('💸 Refunding deposit $txid:$vout to $destinationAddress');
+      LoggerService.debug('Refunding deposit $txid:$vout to ${LoggerService.mask(destinationAddress)}');
       final response = await _sdk!.refundDeposit(
         request: RefundDepositRequest(
           txid: txid,
@@ -1633,10 +1634,10 @@ class BreezSparkService {
           fee: Fee.rate(satPerVbyte: BigInt.from(feeSatPerVbyte)),
         ),
       );
-      debugPrint('✅ Refund tx: ${response.txId}');
+      LoggerService.info('Refund tx: ${response.txId}');
       return response;
     } catch (e) {
-      debugPrint('❌ Failed to refund deposit: $e');
+      LoggerService.error('Failed to refund deposit: $e');
       rethrow;
     }
   }
@@ -1710,7 +1711,7 @@ class BreezSparkService {
       request: RecoverFundsRequest(prepared: quote, fundingInputs: const []),
     );
     for (final failure in response.failed) {
-      debugPrint('⚠️ Leaf ${failure.leafId} not recovered: ${failure.error}');
+      LoggerService.warn('Leaf ${failure.leafId} not recovered: ${failure.error}');
     }
     final txids = <String>[];
     for (final tx in response.transactions) {
@@ -1730,7 +1731,7 @@ class BreezSparkService {
       _sdk!
           .checkRecoverFunds(request: CheckRecoverFundsRequest(recovery: response))
           .then((_) => _refreshBalanceAndStatus())
-          .catchError((Object e) => debugPrint('⚠️ checkRecoverFunds: $e')),
+          .catchError((Object e) => LoggerService.warn('checkRecoverFunds: $e')),
     );
     return txids;
   }
@@ -1759,7 +1760,7 @@ class BreezSparkService {
     }
     
     try {
-      debugPrint('🔍 Preparing Bitcoin payment: $amountSats sats to $bitcoinAddress');
+      LoggerService.debug('Preparing Bitcoin payment: $amountSats sats to ${LoggerService.mask(bitcoinAddress)}');
       final response = await _sdk!.prepareSendPayment(
         request: PrepareSendPaymentRequest(
           paymentRequest: PaymentRequest.input(input: bitcoinAddress),
@@ -1770,15 +1771,15 @@ class BreezSparkService {
       // Extract fee quotes if it's a Bitcoin address payment
       if (response.paymentMethod case SendPaymentMethod_BitcoinAddress btcMethod) {
         final quote = btcMethod.feeQuote;
-        debugPrint('💰 Fee quotes:');
-        debugPrint('   Slow: ${quote.speedSlow.userFeeSat} sats');
-        debugPrint('   Medium: ${quote.speedMedium.userFeeSat} sats');
-        debugPrint('   Fast: ${quote.speedFast.userFeeSat} sats');
+        LoggerService.debug('Fee quotes:');
+        LoggerService.debug('   Slow: ${quote.speedSlow.userFeeSat} sats');
+        LoggerService.debug('   Medium: ${quote.speedMedium.userFeeSat} sats');
+        LoggerService.debug('   Fast: ${quote.speedFast.userFeeSat} sats');
       }
       
       return response;
     } catch (e) {
-      debugPrint('❌ Failed to prepare Bitcoin payment: $e');
+      LoggerService.error('Failed to prepare Bitcoin payment: $e');
       rethrow;
     }
   }
@@ -1793,7 +1794,7 @@ class BreezSparkService {
       // Simulated sends are debug-only: in release a missing native library
       // must surface as an error, never as a fake successful payment.
       if (_useMockSDK && kDebugMode) {
-        debugPrint('ℹ️ Mock SDK active - simulating sendBitcoinPayment');
+        LoggerService.debug('Mock SDK active - simulating sendBitcoinPayment');
         await Future.delayed(const Duration(seconds: 1));
         final mockAmount = prepareResponse.amount;
         return {
@@ -1822,7 +1823,7 @@ class BreezSparkService {
     );
     
     try {
-      debugPrint('💸 Sending Bitcoin payment with speed: $speed');
+      LoggerService.debug('Sending Bitcoin payment with speed: $speed');
 
       final response = await _sdk!
           .sendPayment(
@@ -1836,7 +1837,7 @@ class BreezSparkService {
           )
           .timeout(const Duration(seconds: 60));
 
-      debugPrint('✅ Bitcoin payment sent: ${response.payment.id}');
+      LoggerService.info('Bitcoin payment sent: ${response.payment.id}');
 
       // Update balance
       final balance = await getBalance();
@@ -1849,10 +1850,10 @@ class BreezSparkService {
         'txid': _extractOnchainTxId(response.payment.details),
       };
     } on TimeoutException catch (e) {
-      debugPrint('❌ Bitcoin payment timed out: $e');
+      LoggerService.error('Bitcoin payment timed out: $e');
       throw Exception(paymentMayStillBeProcessingMessage);
     } catch (e) {
-      debugPrint('❌ Bitcoin payment failed: $e');
+      LoggerService.error('Bitcoin payment failed: $e');
       rethrow;
     } finally {
       _removePendingPayment(pendingId);
@@ -1867,10 +1868,10 @@ class BreezSparkService {
     
     try {
       final result = await _sdk!.parse(input: input);
-      debugPrint('🔍 Parsed input type: ${result.runtimeType}');
+      LoggerService.debug('Parsed input type: ${result.runtimeType}');
       return result;
     } catch (e) {
-      debugPrint('❌ Failed to parse input: $e');
+      LoggerService.error('Failed to parse input: $e');
       rethrow;
     }
   }

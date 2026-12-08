@@ -8,6 +8,7 @@ import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class UnclaimedDepositsScreen extends ConsumerStatefulWidget {
   const UnclaimedDepositsScreen({super.key});
@@ -62,7 +63,7 @@ class _UnclaimedDepositsScreenState
           if (v is Map) _claimsMeta[k.toString()] = Map<String, dynamic>.from(v);
         }
       } catch (e) {
-        debugPrint('Failed to open onchain_claims box: $e');
+        LoggerService.warn('Failed to open onchain_claims box: $e');
       }
       if (mounted) {
         setState(() {

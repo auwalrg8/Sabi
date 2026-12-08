@@ -18,6 +18,7 @@ import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 import '../widgets/onboarding_widgets.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Number of words the user must re-enter to prove they wrote the phrase down.
 const int _kVerifyWordCount = 4;
@@ -62,7 +63,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
     try {
       mnemonic = await BreezSparkService.getMnemonic();
     } catch (e) {
-      debugPrint('SeedPhraseScreen: wallet store unavailable: $e');
+      LoggerService.warn('SeedPhraseScreen: wallet store unavailable: $e');
     }
     // Fall back to the copy in secure storage, also when the wallet store
     // could not be read at all.
@@ -70,7 +71,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
       try {
         mnemonic = await ref.read(secureStorageServiceProvider).getMnemonic();
       } catch (e) {
-        debugPrint('SeedPhraseScreen: failed to load mnemonic: $e');
+        LoggerService.warn('SeedPhraseScreen: failed to load mnemonic: $e');
       }
     }
 

@@ -4,11 +4,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Push notification API base URL
 const String _pushApiBaseUrl = String.fromEnvironment(
@@ -32,7 +32,7 @@ const String _lastSyncTimeKey = 'background_last_sync_time';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
-    debugPrint('🔄 [Background] WorkManager task started: $task');
+    LoggerService.debug('[Background] WorkManager task started: $task');
 
     try {
       switch (task) {
@@ -45,10 +45,10 @@ void callbackDispatcher() {
           break;
       }
 
-      debugPrint('✅ [Background] Task completed successfully');
+      LoggerService.info('[Background] Task completed successfully');
       return Future.value(true);
     } catch (e) {
-      debugPrint('❌ [Background] Task failed: $e');
+      LoggerService.error('[Background] Task failed: $e');
       return Future.value(false);
     }
   });
@@ -65,7 +65,7 @@ void callbackDispatcher() {
 /// 2. The server then sends FCM data message to wake the app
 /// 3. When app wakes, it can do a proper sync
 Future<void> _performBackgroundSync() async {
-  debugPrint('🔍 [Background] Starting payment sync...');
+  LoggerService.debug('[Background] Starting payment sync...');
   // Show a persistent foreground notification while the sync runs
   await showForegroundNotification(
     title: 'Sabi Wallet — Syncing wallet data',
@@ -79,8 +79,8 @@ Future<void> _performBackgroundSync() async {
     final lastSyncTime = prefs.getInt(_lastSyncTimeKey) ?? 0;
 
     if (nostrPubkey == null || fcmToken == null) {
-      debugPrint(
-        '⚠️ [Background] Missing nostr pubkey or FCM token, skipping sync',
+      LoggerService.warn(
+        '[Background] Missing nostr pubkey or FCM token, skipping sync',
       );
       return;
     }
@@ -104,7 +104,7 @@ Future<void> _performBackgroundSync() async {
         .timeout(const Duration(seconds: 30));
 
     if (response.statusCode == 200) {
-      debugPrint('✅ [Background] Wake-up request sent successfully');
+      LoggerService.info('[Background] Wake-up request sent successfully');
 
       // Also show a reminder notification if it's been a while since last app use
       final lastAppUse = prefs.getInt('last_app_use_time') ?? 0;
@@ -119,17 +119,17 @@ Future<void> _performBackgroundSync() async {
           body: 'Open the app to check for new payments',
           payload: '{"action": "sync"}',
         );
-        debugPrint(
-          '📭 [Background] User inactive for ${hoursSinceUse.toStringAsFixed(1)} hours - showing reminder',
+        LoggerService.debug(
+          '[Background] User inactive for ${hoursSinceUse.toStringAsFixed(1)} hours - showing reminder',
         );
       }
     } else {
-      debugPrint(
-        '⚠️ [Background] Server response: ${response.statusCode} - ${response.body}',
+      LoggerService.warn(
+        '[Background] Server response: ${response.statusCode} - ${response.body}',
       );
     }
   } catch (e) {
-    debugPrint('❌ [Background] Sync error: $e');
+    LoggerService.error('[Background] Sync error: $e');
   } finally {
     // Remove the foreground notification when finished
     await hideForegroundNotification();
@@ -182,7 +182,7 @@ Future<void> _showLocalNotification({
     payload: payload,
   );
 
-  debugPrint('🔔 [Background] Local notification shown');
+  LoggerService.debug('[Background] Local notification shown');
 }
 
 /// Show a persistent foreground notification while background sync runs.
@@ -241,7 +241,7 @@ class BackgroundPaymentSyncService {
   /// Initialize WorkManager
   Future<void> initialize() async {
     if (_isInitialized) {
-      debugPrint('ℹ️ BackgroundPaymentSyncService already initialized');
+      LoggerService.debug('BackgroundPaymentSyncService already initialized');
       return;
     }
 
@@ -249,9 +249,9 @@ class BackgroundPaymentSyncService {
       await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
 
       _isInitialized = true;
-      debugPrint('✅ BackgroundPaymentSyncService initialized');
+      LoggerService.info('BackgroundPaymentSyncService initialized');
     } catch (e) {
-      debugPrint('❌ Failed to initialize WorkManager: $e');
+      LoggerService.error('Failed to initialize WorkManager: $e');
     }
   }
 
@@ -283,9 +283,9 @@ class BackgroundPaymentSyncService {
         backoffPolicyDelay: const Duration(minutes: 1),
       );
 
-      debugPrint('✅ Periodic background sync registered (every 15 min)');
+      LoggerService.info('Periodic background sync registered (every 15 min)');
     } catch (e) {
-      debugPrint('❌ Failed to register periodic sync: $e');
+      LoggerService.error('Failed to register periodic sync: $e');
     }
   }
 
@@ -302,9 +302,9 @@ class BackgroundPaymentSyncService {
         constraints: Constraints(networkType: NetworkType.connected),
       );
 
-      debugPrint('✅ Immediate sync task registered');
+      LoggerService.info('Immediate sync task registered');
     } catch (e) {
-      debugPrint('❌ Failed to register immediate sync: $e');
+      LoggerService.error('Failed to register immediate sync: $e');
     }
   }
 
@@ -312,9 +312,9 @@ class BackgroundPaymentSyncService {
   Future<void> stopAllSync() async {
     try {
       await Workmanager().cancelAll();
-      debugPrint('🛑 All background sync tasks cancelled');
+      LoggerService.debug('All background sync tasks cancelled');
     } catch (e) {
-      debugPrint('❌ Failed to cancel sync tasks: $e');
+      LoggerService.error('Failed to cancel sync tasks: $e');
     }
   }
 
@@ -322,21 +322,21 @@ class BackgroundPaymentSyncService {
   Future<void> saveNostrPubkey(String pubkey) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_nostrPubkeyKey, pubkey);
-    debugPrint('💾 Nostr pubkey saved for background sync');
+    LoggerService.debug('Nostr pubkey saved for background sync');
   }
 
   /// Save FCM token for background wake-up calls
   Future<void> saveFcmToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_fcmTokenKey, token);
-    debugPrint('💾 FCM token saved for background sync');
+    LoggerService.debug('FCM token saved for background sync');
   }
 
   /// Save last payment ID for change detection
   Future<void> saveLastPaymentId(String paymentId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_lastPaymentIdKey, paymentId);
-    debugPrint('💾 Last payment ID saved: $paymentId');
+    LoggerService.debug('Last payment ID saved: $paymentId');
   }
 
   /// Update last app use time (call when app comes to foreground)
@@ -355,6 +355,6 @@ class BackgroundPaymentSyncService {
     await prefs.remove(_lastPaymentIdKey);
     await prefs.remove(_fcmTokenKey);
     await prefs.remove(_lastSyncTimeKey);
-    debugPrint('🗑️ Background sync data cleared');
+    LoggerService.debug('Background sync data cleared');
   }
 }

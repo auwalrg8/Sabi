@@ -20,6 +20,7 @@ import 'package:sabi_wallet/features/profile/presentation/screens/settings_scree
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Shortens a long key for display: first 12 and last 8 characters.
 String shortKey(String key) =>
@@ -86,7 +87,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       // Fetch a fresh profile in the background.
       _refreshProfileFromNetwork(npub, profileService, relayPool);
     } catch (e) {
-      debugPrint('Error loading profile: $e');
+      LoggerService.warn('Error loading profile: $e');
     } finally {
       // Always end the loading state: a new identity with no published
       // profile used to leave the screen loading forever.
@@ -111,7 +112,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         _relaysConnected = relayPool.connectedCount;
       });
     } catch (e) {
-      debugPrint('Background profile refresh failed: $e');
+      LoggerService.warn('Background profile refresh failed: $e');
     }
   }
 
@@ -749,7 +750,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       }
       setState(() => _error = 'We couldn\'t publish your profile. Try again.');
     } catch (e) {
-      debugPrint('Profile update failed: $e');
+      LoggerService.warn('Profile update failed: $e');
       if (mounted) {
         setState(
           () =>

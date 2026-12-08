@@ -6,7 +6,7 @@ Below are 5 beginner-friendly issues that new contributors can work on. Create t
 
 ## Issue #1: Improve Button Spacing on Send Screen
 
-**Labels**: `good first issue`, `ui/ux`, `help wanted`
+**Labels**: `good first issue`, `ui-polish`, `help wanted`
 
 ### Description
 The Send screen buttons need better spacing for improved user experience on different screen sizes.
@@ -31,7 +31,7 @@ Easy (< 1 hour)
 
 ## Issue #2: Add Loading Skeleton to Transaction List
 
-**Labels**: `good first issue`, `ui/ux`, `help wanted`
+**Labels**: `good first issue`, `ui-polish`, `help wanted`
 
 ### Description
 When transactions are loading, show skeleton placeholders instead of a spinner for better UX.
@@ -80,7 +80,7 @@ Easy (< 1 hour)
 
 ## Issue #4: Add Hausa Translation for VTU Screen
 
-**Labels**: `good first issue`, `localization`, `help wanted`
+**Labels**: `good first issue`, `help wanted`
 
 ### Description
 The VTU (airtime/data) screen needs Hausa translations for better accessibility.
@@ -105,7 +105,7 @@ Medium (1-3 hours)
 
 ## Issue #5: Add Unit Tests for Date Utilities
 
-**Labels**: `good first issue`, `testing`, `help wanted`
+**Labels**: `good first issue`, `help wanted`
 
 ### Description
 The date utility functions need comprehensive unit tests for reliability.

@@ -9,6 +9,7 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 
 import 'what_is_nostr_modal.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 enum _Step { intro, import, created }
 
@@ -69,7 +70,7 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen> {
         _step = _Step.created;
       });
     } catch (e) {
-      debugPrint('Nostr key creation failed: $e');
+      LoggerService.warn('Nostr key creation failed: $e');
       if (mounted) {
         setState(
           () => _error = 'We couldn\'t create your identity. Try again.',
@@ -114,7 +115,7 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen> {
       if (!mounted) return;
       _finish('Nostr identity imported');
     } catch (e) {
-      debugPrint('Nostr key import failed: $e');
+      LoggerService.warn('Nostr key import failed: $e');
       if (mounted) {
         setState(() => _error = 'We couldn\'t import your key. Try again.');
       }

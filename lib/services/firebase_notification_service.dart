@@ -5,12 +5,13 @@ import 'dart:ui' show Color;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_options.dart';
+import 'firebase/fcm_token_registration_service.dart';
 import 'firebase/firebase_notification_providers.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Global instance for background isolate use
 /// This ensures the same instance is used after initialization
@@ -28,8 +29,10 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Initialize local notifications for the background isolate
   await _initBackgroundNotifications();
 
-  debugPrint('🔔 [Background] FCM message received: ${message.messageId}');
-  debugPrint('🔔 [Background] Data: ${message.data}');
+  LoggerService.debug(
+    '[Background] FCM message received: ${message.messageId}',
+  );
+  LoggerService.debug('[Background] Data keys: ${message.data.keys.toList()}');
 
   // Handle the background message directly here to ensure proper initialization
   await _handleBackgroundMessageInternal(message);
@@ -58,14 +61,14 @@ Future<void> _initBackgroundNotifications() async {
 /// Handle background message - top level function for isolate
 @pragma('vm:entry-point')
 Future<void> _handleBackgroundMessageInternal(RemoteMessage message) async {
-  debugPrint(
-    '🔔 [Background Handler] Processing message: ${message.messageId}',
+  LoggerService.debug(
+    '[Background Handler] Processing message: ${message.messageId}',
   );
 
   // Check if this is a "sync" message to trigger wallet sync
   final messageType = message.data['type'] as String?;
   if (messageType == 'sync' || messageType == 'wake_device') {
-    debugPrint('🔄 [Background] Received sync trigger message');
+    LoggerService.debug('[Background] Received sync trigger message');
     return;
   }
 
@@ -295,7 +298,7 @@ class FirebaseNotificationService {
   /// Initialize Firebase and FCM
   Future<void> init() async {
     if (_isInitialized) {
-      debugPrint('⚠️ FirebaseNotificationService already initialized');
+      LoggerService.warn('FirebaseNotificationService already initialized');
       return;
     }
 
@@ -305,7 +308,7 @@ class FirebaseNotificationService {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
         );
-        debugPrint('✅ Firebase initialized');
+        LoggerService.info('Firebase initialized');
       }
 
       _messaging = FirebaseMessaging.instance;
@@ -339,16 +342,21 @@ class FirebaseNotificationService {
       // Check if app was opened from a notification (terminated state)
       final initialMessage = await _messaging!.getInitialMessage();
       if (initialMessage != null) {
-        debugPrint('🔔 App opened from terminated state via notification');
+        LoggerService.debug(
+          'App opened from terminated state via notification',
+        );
         _handleNotificationTap(initialMessage);
       }
 
       _isInitialized = true;
-      debugPrint('✅ FirebaseNotificationService initialized');
-      debugPrint('🔑 FCM Token: $_fcmToken');
+      LoggerService.info('FirebaseNotificationService initialized');
+      LoggerService.debug('FCM Token: ${LoggerService.mask(_fcmToken)}');
     } catch (e, stack) {
-      debugPrint('❌ Error initializing FirebaseNotificationService: $e');
-      debugPrint('$stack');
+      LoggerService.error(
+        'Error initializing FirebaseNotificationService',
+        error: e,
+        stackTrace: stack,
+      );
     }
   }
 
@@ -365,17 +373,17 @@ class FirebaseNotificationService {
         sound: true,
       );
 
-      debugPrint(
-        '🔔 Notification permission status: ${settings.authorizationStatus}',
+      LoggerService.debug(
+        'Notification permission status: ${settings.authorizationStatus}',
       );
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        debugPrint('✅ User granted notification permission');
+        LoggerService.info('User granted notification permission');
       } else if (settings.authorizationStatus ==
           AuthorizationStatus.provisional) {
-        debugPrint('⚠️ User granted provisional notification permission');
+        LoggerService.warn('User granted provisional notification permission');
       } else {
-        debugPrint('❌ User denied notification permission');
+        LoggerService.error('User denied notification permission');
       }
 
       // For iOS, also request critical alerts if needed for payments
@@ -387,7 +395,7 @@ class FirebaseNotificationService {
         );
       }
     } catch (e) {
-      debugPrint('❌ Error requesting permissions: $e');
+      LoggerService.error('Error requesting permissions: $e');
     }
   }
 
@@ -411,7 +419,7 @@ class FirebaseNotificationService {
       onDidReceiveNotificationResponse: _onLocalNotificationTap,
     );
 
-    debugPrint('✅ Local notifications initialized');
+    LoggerService.info('Local notifications initialized');
   }
 
   /// Create Android notification channels
@@ -484,7 +492,7 @@ class FirebaseNotificationService {
       ),
     );
 
-    debugPrint('✅ Android notification channels created');
+    LoggerService.info('Android notification channels created');
   }
 
   /// Get FCM token
@@ -496,25 +504,31 @@ class FirebaseNotificationService {
         // Save token locally
         await _saveTokenLocally(_fcmToken!);
 
-        // TODO: Send token to your backend/Nostr profile
-        debugPrint('🔑 FCM Token obtained: ${_fcmToken!.substring(0, 20)}...');
+        // Backend registration (POST /register-device) is done by
+        // FCMTokenRegistrationService once the Nostr pubkey is available
+        // (see main.dart and the onboarding flows), not here.
+        LoggerService.debug(
+          'FCM Token obtained: ${LoggerService.mask(_fcmToken)}',
+        );
       }
 
       return _fcmToken;
     } catch (e) {
-      debugPrint('❌ Error getting FCM token: $e');
+      LoggerService.error('Error getting FCM token: $e');
       return null;
     }
   }
 
   /// Handle token refresh
   void _onTokenRefresh(String newToken) async {
-    debugPrint('🔄 FCM Token refreshed');
+    LoggerService.debug('FCM Token refreshed');
     _fcmToken = newToken;
 
     await _saveTokenLocally(newToken);
 
-    // TODO: Update token on backend/Nostr profile
+    // Re-register the new token with the push backend. registerToken() skips
+    // tokens it already registered and no-ops if no Nostr pubkey exists yet.
+    unawaited(FCMTokenRegistrationService().registerToken());
   }
 
   /// Save FCM token locally
@@ -523,7 +537,7 @@ class FirebaseNotificationService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fcm_token', token);
     } catch (e) {
-      debugPrint('❌ Error saving FCM token: $e');
+      LoggerService.error('Error saving FCM token: $e');
     }
   }
 
@@ -533,17 +547,21 @@ class FirebaseNotificationService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getString('fcm_token');
     } catch (e) {
-      debugPrint('❌ Error getting saved FCM token: $e');
+      LoggerService.error('Error getting saved FCM token: $e');
       return null;
     }
   }
 
   /// Handle foreground message (app is open)
   void _handleForegroundMessage(RemoteMessage message) async {
-    debugPrint('🔔 [Foreground] FCM message received: ${message.messageId}');
-    debugPrint('🔔 [Foreground] Title: ${message.notification?.title}');
-    debugPrint('🔔 [Foreground] Body: ${message.notification?.body}');
-    debugPrint('🔔 [Foreground] Data: ${message.data}');
+    LoggerService.debug(
+      '[Foreground] FCM message received: ${message.messageId}',
+    );
+    LoggerService.debug('[Foreground] Title: ${message.notification?.title}');
+    LoggerService.debug('[Foreground] Body: ${message.notification?.body}');
+    LoggerService.debug(
+      '[Foreground] Data keys: ${message.data.keys.toList()}',
+    );
 
     // Emit to stream for UI updates
     _messageStreamController.add(message);
@@ -554,79 +572,32 @@ class FirebaseNotificationService {
 
   /// Handle notification tap (app in background)
   void _handleNotificationTap(RemoteMessage message) {
-    debugPrint('🔔 [Tap] Notification tapped: ${message.messageId}');
-    debugPrint('🔔 [Tap] Data: ${message.data}');
+    LoggerService.debug('[Tap] Notification tapped: ${message.messageId}');
+    LoggerService.debug('[Tap] Data keys: ${message.data.keys.toList()}');
 
-    // Emit to stream for navigation
+    // Emit to stream for listeners (see fcmNotificationTapProvider).
     _notificationTapController.add(message.data);
-
-    // Handle navigation based on notification type
-    _navigateToScreen(message.data);
   }
 
   /// Handle local notification tap
   void _onLocalNotificationTap(NotificationResponse response) {
-    debugPrint('🔔 [Local Tap] Notification tapped: ${response.payload}');
+    LoggerService.debug(
+      '[Local Tap] Notification tapped (payload: ${response.payload?.length ?? 0} chars)',
+    );
 
     if (response.payload != null) {
       try {
         final data = jsonDecode(response.payload!) as Map<String, dynamic>;
         _notificationTapController.add(data);
-        _navigateToScreen(data);
       } catch (e) {
-        debugPrint('❌ Error parsing notification payload: $e');
+        LoggerService.error('Error parsing notification payload: $e');
       }
     }
   }
 
-  /// Navigate to appropriate screen based on notification data
-  void _navigateToScreen(Map<String, dynamic> data) {
-    final type = _getNotificationType(data['type'] as String?);
-
-    debugPrint('🧭 Navigating for notification type: $type');
-
-    // TODO: Implement actual navigation using your router
-    switch (type) {
-      case PushNotificationType.paymentReceived:
-      case PushNotificationType.paymentSent:
-        // Navigate to transaction details or wallet
-        debugPrint('→ Navigate to wallet/transaction');
-        break;
-
-      case PushNotificationType.zapReceived:
-        // Navigate to zaps or social feed
-        debugPrint('→ Navigate to social/zaps');
-        break;
-
-      case PushNotificationType.dmReceived:
-        // Navigate to DMs
-        debugPrint('→ Navigate to DMs');
-        break;
-
-      case PushNotificationType.p2pTradeStarted:
-      case PushNotificationType.p2pPaymentMarked:
-      case PushNotificationType.p2pPaymentConfirmed:
-      case PushNotificationType.p2pFundsReleased:
-      case PushNotificationType.p2pTradeCancelled:
-      case PushNotificationType.p2pTradeDisputed:
-      case PushNotificationType.p2pNewMessage:
-      case PushNotificationType.p2pNewInquiry:
-        // Navigate to P2P trade
-        final tradeId = data['tradeId'] as String?;
-        debugPrint('→ Navigate to P2P trade: $tradeId');
-        break;
-
-      case PushNotificationType.vtuOrderComplete:
-      case PushNotificationType.vtuOrderFailed:
-        // Navigate to VTU order
-        debugPrint('→ Navigate to VTU orders');
-        break;
-
-      default:
-        // Navigate to notification center
-        debugPrint('→ Navigate to notifications');
-    }
-  }
+  // Tapping a notification only opens the app; there is no in-app routing
+  // because the app has no global navigatorKey to route from outside the
+  // widget tree. Tap payloads are published on [notificationTapStream].
 
   /// Show local notification for FCM message
   Future<void> _showLocalNotification(RemoteMessage message) async {
@@ -809,9 +780,9 @@ class FirebaseNotificationService {
   Future<void> subscribeToTopic(String topic) async {
     try {
       await _messaging?.subscribeToTopic(topic);
-      debugPrint('✅ Subscribed to topic: $topic');
+      LoggerService.info('Subscribed to topic: $topic');
     } catch (e) {
-      debugPrint('❌ Error subscribing to topic: $e');
+      LoggerService.error('Error subscribing to topic: $e');
     }
   }
 
@@ -819,9 +790,9 @@ class FirebaseNotificationService {
   Future<void> unsubscribeFromTopic(String topic) async {
     try {
       await _messaging?.unsubscribeFromTopic(topic);
-      debugPrint('✅ Unsubscribed from topic: $topic');
+      LoggerService.info('Unsubscribed from topic: $topic');
     } catch (e) {
-      debugPrint('❌ Error unsubscribing from topic: $e');
+      LoggerService.error('Error unsubscribing from topic: $e');
     }
   }
 
@@ -834,9 +805,9 @@ class FirebaseNotificationService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('fcm_token');
 
-      debugPrint('✅ FCM token deleted');
+      LoggerService.info('FCM token deleted');
     } catch (e) {
-      debugPrint('❌ Error deleting FCM token: $e');
+      LoggerService.error('Error deleting FCM token: $e');
     }
   }
 

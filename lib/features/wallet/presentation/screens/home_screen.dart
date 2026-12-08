@@ -43,6 +43,7 @@ import 'payment_detail_screen.dart';
 import 'payment_received_screen.dart';
 import '../widgets/wallet_health_banner.dart';
 import 'package:sabi_wallet/features/onboarding/data/models/wallet_model.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -82,20 +83,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
         // Check if SDK initialized successfully
         if (!BreezSparkService.isInitialized) {
-          debugPrint(
-            '⚠️ SDK not initialized after _initializeBreezSDK() - will retry later',
+          LoggerService.warn(
+            'SDK not initialized after _initializeBreezSDK() - will retry later',
           );
           // Don't throw - just continue with empty data, auto-refresh will pick it up
         } else {
-          debugPrint(
-            '✅ SDK confirmed initialized - proceeding with data refresh',
+          LoggerService.info(
+            'SDK confirmed initialized - proceeding with data refresh',
           );
 
           // Sync and get balance immediately after init
           try {
             await BreezSparkService.syncAndGetBalance();
           } catch (e) {
-            debugPrint('⚠️ syncAndGetBalance failed: $e');
+            LoggerService.warn('syncAndGetBalance failed: $e');
           }
         }
 
@@ -109,7 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         _listenForStableBalanceFailures();
         _startAutoRefresh();
       } catch (e) {
-        debugPrint('❌ Failed to initialize wallet services: $e');
+        LoggerService.error('Failed to initialize wallet services: $e');
         // Continue without crashing - start auto-refresh anyway
         _startAutoRefresh();
       }
@@ -144,7 +145,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ref.read(recentTransactionsProvider.notifier).refresh();
       ref.read(allTransactionsNotifierProvider.notifier).refresh();
     } catch (e) {
-      debugPrint('⚠️ Auto-refresh error: $e');
+      LoggerService.warn('Auto-refresh error: $e');
     }
   }
 
@@ -181,35 +182,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     try {
       // Check if already initialized
       if (BreezSparkService.isInitialized) {
-        debugPrint('✅ SDK already initialized');
+        LoggerService.info('SDK already initialized');
         return;
       }
 
       final storage = ref.read(secureStorageServiceProvider);
       String? mnemonic = await storage.getWalletSeed();
-      debugPrint('🔍 Looking for wallet seed in secure storage...');
+      LoggerService.debug('Looking for wallet seed in secure storage...');
 
       // If not in secure storage, try to get from Hive (migration case)
       if (mnemonic == null || mnemonic.isEmpty) {
-        debugPrint('⚠️ No seed in secure storage, checking Hive...');
+        LoggerService.warn('No seed in secure storage, checking Hive...');
         mnemonic = await BreezSparkService.getMnemonic();
         // If found in Hive, save to secure storage for future use
         if (mnemonic != null && mnemonic.isNotEmpty) {
           await storage.saveWalletSeed(mnemonic);
-          debugPrint('✅ Migrated mnemonic from Hive to secure storage');
+          LoggerService.info('Migrated mnemonic from Hive to secure storage');
         }
       }
 
       if (mnemonic != null && mnemonic.isNotEmpty) {
-        debugPrint('🔐 Found mnemonic, initializing SDK with seed...');
+        LoggerService.debug('Found mnemonic, initializing SDK with seed...');
         await BreezSparkService.initializeSparkSDK(mnemonic: mnemonic);
 
         if (BreezSparkService.isInitialized) {
-          debugPrint('✅ Spark SDK initialized successfully');
+          LoggerService.info('Spark SDK initialized successfully');
 
           // Start webhook bridge for push notifications
           BreezWebhookBridgeService().startListening();
-          debugPrint('✅ BreezWebhookBridgeService started from home screen');
+          LoggerService.info('BreezWebhookBridgeService started from home screen');
 
           // Register FCM token for push notifications
           FCMTokenRegistrationService().registerToken();
@@ -220,7 +221,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         throw Exception('No wallet seed found - cannot initialize SDK');
       }
     } catch (e) {
-      debugPrint('❌ Failed to initialize Spark SDK: $e');
+      LoggerService.error('Failed to initialize Spark SDK: $e');
       rethrow; // Re-throw so caller knows initialization failed
     }
   }
@@ -238,8 +239,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     // Listen to Breez SDK payment stream directly for more reliable detection
     BreezSparkService.paymentStream.listen((payment) async {
-      debugPrint(
-        '🔔 Payment stream event: ${payment.isIncoming ? "incoming" : "outgoing"} ${payment.amountSats} sats',
+      LoggerService.debug(
+        'Payment stream event: ${payment.isIncoming ? "incoming" : "outgoing"} ${payment.amountSats} sats',
       );
 
       // Refresh transaction providers
@@ -266,8 +267,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
         // Show payment received screen with animation
         if (mounted) {
-          debugPrint(
-            '🎉 Showing payment received screen: ${payment.amountSats} sats',
+          LoggerService.debug(
+            'Showing payment received screen: ${payment.amountSats} sats',
           );
           Navigator.of(context).push(
             PageRouteBuilder(
@@ -298,8 +299,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     // Also listen to payment notifications from event service as backup
     eventService.paymentNotifications.listen((payment) async {
-      debugPrint(
-        '🔔 Event service notification: ${payment.inbound ? "incoming" : "outgoing"} ${payment.amountSats} sats',
+      LoggerService.debug(
+        'Event service notification: ${payment.inbound ? "incoming" : "outgoing"} ${payment.amountSats} sats',
       );
 
       // Refresh recent transactions when new payment arrives
@@ -328,8 +329,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
         // Show payment received screen with animation
         if (mounted) {
-          debugPrint(
-            '🎉 Showing payment received screen (from event service): ${payment.amountSats} sats',
+          LoggerService.debug(
+            'Showing payment received screen (from event service): ${payment.amountSats} sats',
           );
           Navigator.of(context).push(
             PageRouteBuilder(
@@ -376,7 +377,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      debugPrint('🔄 App resumed - refreshing services...');
+      LoggerService.debug('App resumed - refreshing services...');
       // Refresh suggestions to reflect completed tasks
       ref.read(suggestionsProvider.notifier).refresh();
 
@@ -394,13 +395,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ref.read(balanceNotifierProvider.notifier).refresh();
         ref.read(walletInfoProvider.notifier).refresh();
         ref.read(recentTransactionsProvider.notifier).refresh();
-        debugPrint('✅ App resume refresh complete');
+        LoggerService.info('App resume refresh complete');
       } else {
-        debugPrint('⚠️ SDK not initialized on resume, attempting re-init...');
+        LoggerService.warn('SDK not initialized on resume, attempting re-init...');
         await _initializeBreezSDK();
       }
     } catch (e) {
-      debugPrint('⚠️ Error refreshing on resume: $e');
+      LoggerService.warn('Error refreshing on resume: $e');
     }
   }
 

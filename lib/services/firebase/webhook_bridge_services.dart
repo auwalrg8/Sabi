@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../breez_spark_service.dart';
 import '../nostr/nostr_profile_service.dart';
 import '../rate_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Push notification API base URL
 /// Change this to your deployed Vercel URL after deployment
@@ -38,17 +38,17 @@ class BreezWebhookBridgeService {
   /// Start listening to payment events and forwarding to webhook
   void startListening() {
     if (_isListening) {
-      debugPrint('ℹ️ BreezWebhookBridge already listening');
+      LoggerService.debug('BreezWebhookBridge already listening');
       return;
     }
 
     _paymentSubscription = BreezSparkService.paymentStream.listen(
       _onPaymentReceived,
-      onError: (e) => debugPrint('❌ Payment stream error: $e'),
+      onError: (e) => LoggerService.error('Payment stream error: $e'),
     );
 
     _isListening = true;
-    debugPrint('✅ BreezWebhookBridge started listening to payments');
+    LoggerService.info('BreezWebhookBridge started listening to payments');
   }
 
   /// Stop listening to payment events
@@ -56,25 +56,25 @@ class BreezWebhookBridgeService {
     _paymentSubscription?.cancel();
     _paymentSubscription = null;
     _isListening = false;
-    debugPrint('🛑 BreezWebhookBridge stopped listening');
+    LoggerService.debug('BreezWebhookBridge stopped listening');
   }
 
   /// Handle incoming payment and forward to webhook
   Future<void> _onPaymentReceived(PaymentRecord payment) async {
-    debugPrint('🎯 _onPaymentReceived CALLED!');
-    debugPrint('   Payment ID: ${payment.id}');
-    debugPrint('   Amount: ${payment.amountSats} sats');
-    debugPrint('   IsIncoming: ${payment.isIncoming}');
+    LoggerService.debug('_onPaymentReceived CALLED!');
+    LoggerService.debug('   Payment ID: ${payment.id}');
+    LoggerService.debug('   Amount: ${payment.amountSats} sats');
+    LoggerService.debug('   IsIncoming: ${payment.isIncoming}');
 
-    debugPrint(
-      '⚡ Processing payment: ${payment.amountSats} sats (${payment.isIncoming ? "incoming" : "outgoing"})',
+    LoggerService.debug(
+      'Processing payment: ${payment.amountSats} sats (${payment.isIncoming ? "incoming" : "outgoing"})',
     );
 
     try {
       final pubkey = _nostrProfile.currentPubkey;
-      debugPrint('   Pubkey: ${pubkey ?? "NULL"}');
+      LoggerService.debug('   Pubkey: ${LoggerService.mask(pubkey)}');
       if (pubkey == null) {
-        debugPrint('⚠️ No pubkey, cannot send webhook');
+        LoggerService.warn('No pubkey, cannot send webhook');
         return;
       }
 
@@ -87,7 +87,7 @@ class BreezWebhookBridgeService {
           amountNaira = (payment.amountSats * rate) / 100000000;
         }
       } catch (e) {
-        debugPrint('⚠️ Could not get rate for Naira conversion');
+        LoggerService.warn('Could not get rate for Naira conversion');
       }
 
       // Send webhook to Cloud Functions
@@ -109,14 +109,14 @@ class BreezWebhookBridgeService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint('✅ Payment webhook sent successfully');
+        LoggerService.info('Payment webhook sent successfully');
       } else {
-        debugPrint(
-          '⚠️ Webhook failed: ${response.statusCode} - ${response.body}',
+        LoggerService.warn(
+          'Webhook failed: ${response.statusCode} - ${response.body}',
         );
       }
     } catch (e) {
-      debugPrint('❌ Error sending payment webhook: $e');
+      LoggerService.error('Error sending payment webhook: $e');
     }
   }
 
@@ -130,7 +130,7 @@ class BreezWebhookBridgeService {
     try {
       final pubkey = _nostrProfile.currentPubkey;
       if (pubkey == null) {
-        debugPrint('⚠️ No pubkey for outgoing payment notification');
+        LoggerService.warn('No pubkey for outgoing payment notification');
         return false;
       }
 
@@ -142,7 +142,7 @@ class BreezWebhookBridgeService {
           amountNaira = (amountSats * rate) / 100000000;
         }
       } catch (e) {
-        debugPrint('⚠️ Could not get rate for Naira conversion');
+        LoggerService.warn('Could not get rate for Naira conversion');
       }
 
       final response = await http.post(
@@ -164,10 +164,12 @@ class BreezWebhookBridgeService {
         }),
       );
 
-      debugPrint('📤 Outgoing payment notification: ${response.statusCode}');
+      LoggerService.debug(
+        'Outgoing payment notification: ${response.statusCode}',
+      );
       return response.statusCode == 200;
     } catch (e) {
-      debugPrint('❌ Error sending outgoing payment notification: $e');
+      LoggerService.error('Error sending outgoing payment notification: $e');
       return false;
     }
   }
@@ -181,7 +183,7 @@ class BreezWebhookBridgeService {
     try {
       final pubkey = _nostrProfile.currentPubkey;
       if (pubkey == null) {
-        debugPrint('⚠️ No pubkey for payment failure notification');
+        LoggerService.warn('No pubkey for payment failure notification');
         return false;
       }
 
@@ -193,7 +195,7 @@ class BreezWebhookBridgeService {
           amountNaira = (amountSats * rate) / 100000000;
         }
       } catch (e) {
-        debugPrint('⚠️ Could not get rate for Naira conversion');
+        LoggerService.warn('Could not get rate for Naira conversion');
       }
 
       final response = await http.post(
@@ -209,10 +211,12 @@ class BreezWebhookBridgeService {
         }),
       );
 
-      debugPrint('❌ Payment failed notification: ${response.statusCode}');
+      LoggerService.error(
+        'Payment failed notification: ${response.statusCode}',
+      );
       return response.statusCode == 200;
     } catch (e) {
-      debugPrint('❌ Error sending payment failed notification: $e');
+      LoggerService.error('Error sending payment failed notification: $e');
       return false;
     }
   }
@@ -225,7 +229,7 @@ class BreezWebhookBridgeService {
     try {
       final pubkey = _nostrProfile.currentPubkey;
       if (pubkey == null) {
-        debugPrint('⚠️ No pubkey for test notification');
+        LoggerService.warn('No pubkey for test notification');
         return false;
       }
 
@@ -242,7 +246,7 @@ class BreezWebhookBridgeService {
 
       return response.statusCode == 200;
     } catch (e) {
-      debugPrint('❌ Error sending test notification: $e');
+      LoggerService.error('Error sending test notification: $e');
       return false;
     }
   }
@@ -256,7 +260,7 @@ class BreezWebhookBridgeService {
     try {
       final pubkey = _nostrProfile.currentPubkey;
       if (pubkey == null) {
-        debugPrint('⚠️ No pubkey for test notification');
+        LoggerService.warn('No pubkey for test notification');
         return false;
       }
 
@@ -272,14 +276,14 @@ class BreezWebhookBridgeService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint('✅ Test notification sent');
+        LoggerService.info('Test notification sent');
         return true;
       } else {
-        debugPrint('⚠️ Test notification failed: ${response.body}');
+        LoggerService.warn('Test notification failed: ${response.body}');
         return false;
       }
     } catch (e) {
-      debugPrint('❌ Error sending test notification: $e');
+      LoggerService.error('Error sending test notification: $e');
       return false;
     }
   }
@@ -293,12 +297,12 @@ class BreezWebhookBridgeService {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        debugPrint('✅ Cloud Functions healthy: ${data['version']}');
+        LoggerService.info('Cloud Functions healthy: ${data['version']}');
         return true;
       }
       return false;
     } catch (e) {
-      debugPrint('❌ Cloud Functions health check failed: $e');
+      LoggerService.error('Cloud Functions health check failed: $e');
       return false;
     }
   }
@@ -307,140 +311,6 @@ class BreezWebhookBridgeService {
   void dispose() {
     stopListening();
   }
-}
-
-/// P2P Trade Webhook Service
-/// Sends P2P trade events to Cloud Functions for push notifications
-class P2PWebhookService {
-  static final P2PWebhookService _instance = P2PWebhookService._internal();
-  factory P2PWebhookService() => _instance;
-  P2PWebhookService._internal();
-
-  /// Send P2P trade event notification
-  Future<bool> sendTradeEvent({
-    required String recipientPubkey,
-    required String tradeId,
-    required String eventType,
-    String? amount,
-    String? counterpartyName,
-  }) async {
-    try {
-      final response = await http.post(
-        Uri.parse('$_pushApiBaseUrl/webhook/p2p'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'nostrPubkey': recipientPubkey,
-          'tradeId': tradeId,
-          'eventType': eventType,
-          'amount': amount,
-          'counterpartyName': counterpartyName,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        debugPrint('✅ P2P webhook sent: $eventType');
-        return true;
-      } else {
-        debugPrint('⚠️ P2P webhook failed: ${response.body}');
-        return false;
-      }
-    } catch (e) {
-      debugPrint('❌ Error sending P2P webhook: $e');
-      return false;
-    }
-  }
-
-  /// Notify when trade is started
-  Future<bool> notifyTradeStarted({
-    required String recipientPubkey,
-    required String tradeId,
-    required String counterpartyName,
-    String? amount,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'trade_started',
-    amount: amount,
-    counterpartyName: counterpartyName,
-  );
-
-  /// Notify when payment is marked as sent
-  Future<bool> notifyPaymentMarked({
-    required String recipientPubkey,
-    required String tradeId,
-    String? amount,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'payment_marked',
-    amount: amount,
-  );
-
-  /// Notify when payment is confirmed
-  Future<bool> notifyPaymentConfirmed({
-    required String recipientPubkey,
-    required String tradeId,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'payment_confirmed',
-  );
-
-  /// Notify when funds are released
-  Future<bool> notifyFundsReleased({
-    required String recipientPubkey,
-    required String tradeId,
-    String? amount,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'funds_released',
-    amount: amount,
-  );
-
-  /// Notify when trade is cancelled
-  Future<bool> notifyTradeCancelled({
-    required String recipientPubkey,
-    required String tradeId,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'trade_cancelled',
-  );
-
-  /// Notify when trade is disputed
-  Future<bool> notifyTradeDisputed({
-    required String recipientPubkey,
-    required String tradeId,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'trade_disputed',
-  );
-
-  /// Notify of new trade message
-  Future<bool> notifyNewMessage({
-    required String recipientPubkey,
-    required String tradeId,
-    required String senderName,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'new_message',
-    counterpartyName: senderName,
-  );
-
-  /// Notify of new inquiry on offer
-  Future<bool> notifyNewInquiry({
-    required String recipientPubkey,
-    required String tradeId,
-    required String inquirerName,
-  }) => sendTradeEvent(
-    recipientPubkey: recipientPubkey,
-    tradeId: tradeId,
-    eventType: 'new_inquiry',
-    counterpartyName: inquirerName,
-  );
 }
 
 /// Zap Webhook Service
@@ -474,14 +344,14 @@ class ZapWebhookService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint('✅ Zap webhook sent');
+        LoggerService.info('Zap webhook sent');
         return true;
       } else {
-        debugPrint('⚠️ Zap webhook failed: ${response.body}');
+        LoggerService.warn('Zap webhook failed: ${response.body}');
         return false;
       }
     } catch (e) {
-      debugPrint('❌ Error sending zap webhook: $e');
+      LoggerService.error('Error sending zap webhook: $e');
       return false;
     }
   }
@@ -514,14 +384,14 @@ class DMWebhookService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint('✅ DM webhook sent');
+        LoggerService.info('DM webhook sent');
         return true;
       } else {
-        debugPrint('⚠️ DM webhook failed: ${response.body}');
+        LoggerService.warn('DM webhook failed: ${response.body}');
         return false;
       }
     } catch (e) {
-      debugPrint('❌ Error sending DM webhook: $e');
+      LoggerService.error('Error sending DM webhook: $e');
       return false;
     }
   }
@@ -558,14 +428,14 @@ class VTUWebhookService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint('✅ VTU webhook sent');
+        LoggerService.info('VTU webhook sent');
         return true;
       } else {
-        debugPrint('⚠️ VTU webhook failed: ${response.body}');
+        LoggerService.warn('VTU webhook failed: ${response.body}');
         return false;
       }
     } catch (e) {
-      debugPrint('❌ Error sending VTU webhook: $e');
+      LoggerService.error('Error sending VTU webhook: $e');
       return false;
     }
   }

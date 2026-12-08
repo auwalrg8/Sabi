@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/notification_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Service for managing local push notifications (OS-level)
 class LocalNotificationService {
@@ -36,9 +37,9 @@ class LocalNotificationService {
       await _notificationsPlugin.initialize(initSettings);
       _isInitialized = true;
 
-      debugPrint('✅ Local notifications initialized');
+      LoggerService.info('Local notifications initialized');
     } catch (e) {
-      debugPrint('❌ Local notifications init error: $e');
+      LoggerService.error('Local notifications init error: $e');
     }
   }
 
@@ -82,9 +83,9 @@ class LocalNotificationService {
         payload: payload,
       );
 
-      debugPrint('✅ Push notification shown: $title');
+      LoggerService.info('Push notification shown: $title');
     } catch (e) {
-      debugPrint('❌ Show notification error: $e');
+      LoggerService.error('Show notification error: $e');
     }
   }
 
@@ -104,7 +105,7 @@ class LocalNotificationService {
 
       return result ?? false;
     } catch (e) {
-      debugPrint('❌ Request permissions error: $e');
+      LoggerService.error('Request permissions error: $e');
       return false;
     }
   }
@@ -121,7 +122,7 @@ class PaymentNotificationSync {
       // Unsubscribe from any previous subscription
       await stopListeningToPayments();
 
-      debugPrint('🔔 Starting to listen to Breez SDK payment stream...');
+      LoggerService.debug('Starting to listen to Breez SDK payment stream...');
 
       // Subscribe to payment stream
       _paymentStreamSubscription = BreezSparkService.paymentStream.listen(
@@ -129,30 +130,30 @@ class PaymentNotificationSync {
           await _handlePaymentReceived(payment);
         },
         onError: (error) {
-          debugPrint('❌ Payment stream error: $error');
+          LoggerService.error('Payment stream error: $error');
         },
       );
 
       // Subscribe to balance stream for real-time updates
       _balanceStreamSubscription = BreezSparkService.balanceStream.listen(
         (balance) async {
-          debugPrint('💰 Balance updated: $balance sats');
+          LoggerService.debug('Balance updated: $balance sats');
         },
         onError: (error) {
-          debugPrint('❌ Balance stream error: $error');
+          LoggerService.error('Balance stream error: $error');
         },
       );
 
-      debugPrint('✅ Listening to Breez SDK streams');
+      LoggerService.info('Listening to Breez SDK streams');
     } catch (e) {
-      debugPrint('❌ Error starting payment listener: $e');
+      LoggerService.error('Error starting payment listener: $e');
     }
   }
 
   /// Handle incoming payment
   static Future<void> _handlePaymentReceived(dynamic payment) async {
     try {
-      debugPrint('\ud83c\udf89 Payment received');
+      LoggerService.debug('\ud83c\udf89 Payment received');
 
       // 1. Add to notification center
       await NotificationService.addPaymentNotification(
@@ -171,9 +172,9 @@ class PaymentNotificationSync {
         );
       }
 
-      debugPrint('✅ Payment notification processed');
+      LoggerService.info('Payment notification processed');
     } catch (e) {
-      debugPrint('❌ Error handling payment notification: $e');
+      LoggerService.error('Error handling payment notification: $e');
     }
   }
 
@@ -184,9 +185,9 @@ class PaymentNotificationSync {
       await _balanceStreamSubscription?.cancel();
       _paymentStreamSubscription = null;
       _balanceStreamSubscription = null;
-      debugPrint('✅ Stopped listening to payment streams');
+      LoggerService.info('Stopped listening to payment streams');
     } catch (e) {
-      debugPrint('❌ Error stopping payment listener: $e');
+      LoggerService.error('Error stopping payment listener: $e');
     }
   }
 }

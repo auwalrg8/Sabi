@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../nostr/nostr_profile_service.dart';
 import '../firebase_notification_service.dart';
 import '../background_payment_sync_service.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Push notification API base URL
 /// Change this to your deployed Vercel URL after deployment
@@ -33,13 +33,13 @@ class FCMTokenRegistrationService {
   /// Register the FCM token with your backend
   /// Call this after user logs in or creates wallet
   Future<void> registerToken() async {
-    debugPrint('🔔 FCMTokenRegistrationService.registerToken() called');
+    LoggerService.debug('FCMTokenRegistrationService.registerToken() called');
 
     try {
       // Wait for FCM token if not immediately available
       String? token = _fcmService.fcmToken;
       if (token == null) {
-        debugPrint('🔔 FCM token not ready, waiting up to 5s...');
+        LoggerService.warn('FCM token not ready, waiting up to 5s...');
         for (int i = 0; i < 10; i++) {
           await Future.delayed(const Duration(milliseconds: 500));
           token = _fcmService.fcmToken;
@@ -47,12 +47,10 @@ class FCMTokenRegistrationService {
         }
       }
 
-      debugPrint(
-        '🔔 FCM token: ${token != null ? "${token.substring(0, 20)}..." : "NULL"}',
-      );
+      LoggerService.debug('FCM token: ${LoggerService.mask(token)}');
 
       if (token == null) {
-        debugPrint('⚠️ No FCM token available after waiting');
+        LoggerService.warn('No FCM token available after waiting');
         return;
       }
 
@@ -61,7 +59,7 @@ class FCMTokenRegistrationService {
       final lastToken = prefs.getString(_lastTokenKey);
 
       if (lastToken == token) {
-        debugPrint('ℹ️ FCM token already registered');
+        LoggerService.debug('FCM token already registered');
         return;
       }
 
@@ -70,18 +68,16 @@ class FCMTokenRegistrationService {
 
       // If no pubkey, try initializing NostrProfileService
       if (pubkey == null) {
-        debugPrint('🔔 Nostr pubkey not ready, re-initializing...');
+        LoggerService.warn('Nostr pubkey not ready, re-initializing...');
         await _nostrProfile.init(force: true);
         pubkey = _nostrProfile.currentPubkey;
       }
 
-      debugPrint(
-        '🔔 Nostr pubkey: ${pubkey != null ? "${pubkey.substring(0, 16)}..." : "NULL"}',
-      );
+      LoggerService.debug('Nostr pubkey: ${LoggerService.mask(pubkey)}');
 
       if (pubkey == null) {
-        debugPrint(
-          '⚠️ No Nostr pubkey available - user may need to create/import keys',
+        LoggerService.warn(
+          'No Nostr pubkey available - user may need to create/import keys',
         );
         return;
       }
@@ -98,7 +94,7 @@ class FCMTokenRegistrationService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint('✅ FCM token registered with backend');
+        LoggerService.info('FCM token registered with backend');
 
         // Mark as sent
         await prefs.setString(_lastTokenKey, token);
@@ -110,18 +106,18 @@ class FCMTokenRegistrationService {
         // Also store locally for backup
         await _storeTokenLocally(token, pubkey);
 
-        debugPrint(
-          '✅ FCM token registered for pubkey: ${pubkey.substring(0, 8)}...',
+        LoggerService.info(
+          'FCM token registered for pubkey: ${LoggerService.mask(pubkey)}',
         );
       } else {
-        debugPrint(
-          '❌ Backend registration failed: ${response.statusCode} - ${response.body}',
+        LoggerService.error(
+          'Backend registration failed: ${response.statusCode} - ${response.body}',
         );
         // Still store locally as fallback
         await _storeTokenLocally(token, pubkey);
       }
     } catch (e) {
-      debugPrint('❌ Error registering FCM token: $e');
+      LoggerService.error('Error registering FCM token: $e');
       // Try to store locally as fallback
       try {
         final token = _fcmService.fcmToken;
@@ -144,9 +140,9 @@ class FCMTokenRegistrationService {
         'platform': Platform.isIOS ? 'ios' : 'android',
       };
       await prefs.setString('device_registration', jsonEncode(deviceInfo));
-      debugPrint('📝 Token stored locally');
+      LoggerService.debug('Token stored locally');
     } catch (e) {
-      debugPrint('❌ Error storing token locally: $e');
+      LoggerService.error('Error storing token locally: $e');
     }
   }
 
@@ -164,9 +160,9 @@ class FCMTokenRegistrationService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'fcmToken': token, 'nostrPubkey': pubkey}),
           );
-          debugPrint('✅ Token unregistered from backend');
+          LoggerService.info('Token unregistered from backend');
         } catch (e) {
-          debugPrint('⚠️ Could not unregister from backend: $e');
+          LoggerService.warn('Could not unregister from backend: $e');
         }
       }
 
@@ -178,9 +174,9 @@ class FCMTokenRegistrationService {
       // Delete the FCM token itself
       await _fcmService.deleteToken();
 
-      debugPrint('✅ FCM token unregistered');
+      LoggerService.info('FCM token unregistered');
     } catch (e) {
-      debugPrint('❌ Error unregistering FCM token: $e');
+      LoggerService.error('Error unregistering FCM token: $e');
     }
   }
 
@@ -204,21 +200,21 @@ class FCMTokenRegistrationService {
       }
       return null;
     } catch (e) {
-      debugPrint('❌ Error getting device registration: $e');
+      LoggerService.error('Error getting device registration: $e');
       return null;
     }
   }
 
   /// Force re-register the token (clears cached state)
   Future<void> forceRegisterToken() async {
-    debugPrint('🔔 Forcing FCM token re-registration...');
+    LoggerService.debug('Forcing FCM token re-registration...');
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_lastTokenKey);
       await prefs.remove(_tokenSentKey);
       await registerToken();
     } catch (e) {
-      debugPrint('❌ Error forcing token registration: $e');
+      LoggerService.error('Error forcing token registration: $e');
     }
   }
 

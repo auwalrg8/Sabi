@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class ConnectivityService {
   ConnectivityService();
@@ -33,7 +33,7 @@ class ConnectivityService {
 
     _subscription = _connectivity.onConnectivityChanged.listen(
       (_) => _updateConnection(),
-      onError: (e) => debugPrint('Connectivity error: $e'),
+      onError: (e) => LoggerService.warn('Connectivity error: $e'),
     );
 
     _startBackendChecks();
