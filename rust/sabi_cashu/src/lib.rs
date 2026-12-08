@@ -16,16 +16,33 @@
 //! A Cashu mint is **custodial** for the ecash it issues: the mint holds the
 //! bitcoin. If the mint disappears or refuses to redeem, the ecash is lost.
 //!
+//! ## Mint allow-list
+//!
+//! Following `docs/SAKO_SPEC.md` (D6, D7, A3), the wallet only opens against
+//! a mint in [`ALLOWED_MINT_URLS`]. For now that list holds only the test mint
+//! [`DEFAULT_MINT_URL`] (testnut sats are not real). Any other URL is
+//! rejected with [`CashuError::MintNotAllowed`]. The `unlisted-mints` Cargo
+//! feature (off by default, for tests only) adds
+//! `SabiCashu::new_unlisted`, which skips the check.
+//!
+//! ## Balance cap
+//!
+//! There is intentionally **no** balance cap here. The spec (D7) leaves the
+//! per-user cap undefined until Auwal decides it; the app layer enforces it
+//! once set. Do not add a guessed value to this crate.
+//!
 //! ## Secrets
 //!
-//! The caller supplies a 64-byte seed. This crate does **not** decide how
-//! that seed is derived from the wallet mnemonic; the derivation path needs a
-//! separate security review (see `docs/CASHU_PLAN.md`). Proof secrets are
-//! derived deterministically from the seed (NUT-13), so [`SabiCashu::restore`]
+//! The ecash seed comes from a **separate** BIP-39 mnemonic generated for the
+//! beta ([`generate_beta_mnemonic`]) and kept in secure storage, never from
+//! the main Breez wallet mnemonic (spec section 12 point 12, A4). This crate
+//! has, by design, no way to derive a seed from the main wallet seed; that
+//! would need a written security review first. Proof secrets are derived
+//! deterministically from the seed (NUT-13), so [`SabiCashu::restore`]
 //! (NUT-09) can recover ecash into a fresh database.
 //!
-//! Nothing in this crate logs. No type here prints the seed, proofs, secrets
-//! or tokens through `Debug` or `Display`.
+//! Nothing in this crate logs. No type here prints the seed, mnemonic,
+//! proofs, secrets or tokens through `Debug` or `Display`.
 
 #![forbid(unsafe_code)]
 #![deny(
@@ -37,6 +54,7 @@
 )]
 
 mod error;
+mod mnemonic;
 mod types;
 
 use std::collections::HashMap;
@@ -52,12 +70,37 @@ use cdk_sqlite::WalletSqliteDatabase;
 use zeroize::Zeroizing;
 
 pub use error::{CashuError, CashuErrorCode};
+pub use mnemonic::{BETA_MNEMONIC_WORDS, BetaMnemonic, generate_beta_mnemonic};
 pub use types::{MeltQuote, MeltResult, MintQuote, MintQuoteState};
 
 use error::{Op, map_cdk_error};
 
 /// Required seed length in bytes (BIP-39 seed size; what CDK expects).
 pub const SEED_LEN: usize = 64;
+
+/// Default mint: the CDK **test** mint. Its sats are not real.
+///
+/// Week 1 of `docs/SAKO_SPEC.md` uses only this mint. Third-party mints for a
+/// real beta are not chosen yet (spec open question 5).
+pub const DEFAULT_MINT_URL: &str = "https://testnut.cashudevkit.org";
+
+/// Mints the wallet may open against. Contains only the test mint for now
+/// (spec A3, D6). URLs are compared after trimming whitespace and trailing
+/// `/` and ignoring ASCII case.
+pub const ALLOWED_MINT_URLS: &[&str] = &[DEFAULT_MINT_URL];
+
+/// Normalise a mint URL for allow-list comparison.
+fn normalise_mint_url(url: &str) -> String {
+    url.trim().trim_end_matches('/').to_ascii_lowercase()
+}
+
+/// Whether `mint_url` is in [`ALLOWED_MINT_URLS`] (after normalisation).
+pub fn is_mint_allowed(mint_url: &str) -> bool {
+    let wanted = normalise_mint_url(mint_url);
+    ALLOWED_MINT_URLS
+        .iter()
+        .any(|allowed| normalise_mint_url(allowed) == wanted)
+}
 
 /// A Cashu wallet bound to a single mint, unit `sat`.
 ///
@@ -80,14 +123,67 @@ impl fmt::Debug for SabiCashu {
 
 impl SabiCashu {
     /// Open (or create) a wallet stored in the SQLite file at `db_path` for
-    /// the mint at `mint_url`.
+    /// the mint at `mint_url`, with the seed of the separate beta mnemonic.
     ///
-    /// `seed` must be exactly [`SEED_LEN`] (64) bytes. It is copied into a
-    /// buffer that is zeroized when this call returns; CDK keeps its own copy
-    /// inside the wallet for the wallet's lifetime (CDK does not zeroize it).
+    /// This is the constructor the app should use: `mnemonic` is the phrase
+    /// from [`generate_beta_mnemonic`], kept in secure storage. It must
+    /// **not** be the main Breez wallet mnemonic. It must be a valid English
+    /// BIP-39 phrase of 12 or 24 words; the seed is the standard BIP-39 seed
+    /// with an empty passphrase, as CDK derives it.
     ///
-    /// This does not contact the mint.
+    /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
+    /// [`ALLOWED_MINT_URLS`]. This does not contact the mint.
+    pub async fn from_mnemonic(
+        db_path: &str,
+        mint_url: &str,
+        mnemonic: &str,
+    ) -> Result<Self, CashuError> {
+        require_allowed_mint(mint_url)?;
+        let seed = mnemonic::seed_from_mnemonic(mnemonic)?;
+        Self::open(db_path, mint_url, seed.as_slice()).await
+    }
+
+    /// [`SabiCashu::from_mnemonic`] against [`DEFAULT_MINT_URL`] (the test
+    /// mint).
+    pub async fn from_mnemonic_default_mint(
+        db_path: &str,
+        mnemonic: &str,
+    ) -> Result<Self, CashuError> {
+        Self::from_mnemonic(db_path, DEFAULT_MINT_URL, mnemonic).await
+    }
+
+    /// Open (or create) a wallet from a raw 64-byte seed.
+    ///
+    /// The seed must be the BIP-39 seed of the **separate beta mnemonic**
+    /// (prefer [`SabiCashu::from_mnemonic`]); never pass the main Breez
+    /// wallet seed or anything derived from it. `seed` must be exactly
+    /// [`SEED_LEN`] (64) bytes. It is copied into a buffer that is zeroized
+    /// when this call returns; CDK keeps its own copy inside the wallet for
+    /// the wallet's lifetime (CDK does not zeroize it).
+    ///
+    /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
+    /// [`ALLOWED_MINT_URLS`]. This does not contact the mint.
     pub async fn new(db_path: &str, mint_url: &str, seed: &[u8]) -> Result<Self, CashuError> {
+        require_allowed_mint(mint_url)?;
+        Self::open(db_path, mint_url, seed).await
+    }
+
+    /// Like [`SabiCashu::new`] but **skips the mint allow-list**.
+    ///
+    /// Only compiled with the `unlisted-mints` feature (off by default), which
+    /// exists so the integration tests can use a local in-process mint. The
+    /// app must never enable it.
+    #[cfg(feature = "unlisted-mints")]
+    pub async fn new_unlisted(
+        db_path: &str,
+        mint_url: &str,
+        seed: &[u8],
+    ) -> Result<Self, CashuError> {
+        Self::open(db_path, mint_url, seed).await
+    }
+
+    /// Open the wallet without the allow-list check.
+    async fn open(db_path: &str, mint_url: &str, seed: &[u8]) -> Result<Self, CashuError> {
         if seed.len() != SEED_LEN {
             return Err(CashuError::internal(format!(
                 "seed must be {SEED_LEN} bytes, got {}",
@@ -304,6 +400,15 @@ impl SabiCashu {
     }
 }
 
+fn require_allowed_mint(mint_url: &str) -> Result<(), CashuError> {
+    if is_mint_allowed(mint_url) {
+        return Ok(());
+    }
+    Err(CashuError::MintNotAllowed {
+        mint_url: mint_url.trim().to_owned(),
+    })
+}
+
 fn require_positive(amount_sats: u64) -> Result<(), CashuError> {
     if amount_sats == 0 {
         return Err(CashuError::wallet(
@@ -355,10 +460,94 @@ mod tests {
     // or fail with a network error.
     const DEAD_MINT: &str = "http://127.0.0.1:9";
 
+    const ABANDON_12: &str = "abandon abandon abandon abandon abandon abandon \
+                              abandon abandon abandon abandon abandon about";
+
+    // The dead local mint is not allow-listed, so these unit tests go
+    // through the private `open` (no allow-list check).
     async fn wallet() -> SabiCashu {
-        match SabiCashu::new(":memory:", DEAD_MINT, &SEED).await {
+        match SabiCashu::open(":memory:", DEAD_MINT, &SEED).await {
             Ok(w) => w,
             Err(e) => unreachable!("opening in-memory wallet failed: {e}"),
+        }
+    }
+
+    fn rejected_url(err: Option<CashuError>) -> Option<String> {
+        match err {
+            Some(CashuError::MintNotAllowed { mint_url }) => Some(mint_url),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn allow_list_is_only_the_test_mint() {
+        assert_eq!(ALLOWED_MINT_URLS, &["https://testnut.cashudevkit.org"]);
+        assert_eq!(DEFAULT_MINT_URL, "https://testnut.cashudevkit.org");
+    }
+
+    #[test]
+    fn allow_list_normalises_slash_case_and_whitespace() {
+        for url in [
+            "https://testnut.cashudevkit.org",
+            "https://testnut.cashudevkit.org/",
+            "https://testnut.cashudevkit.org//",
+            "HTTPS://TestNut.CashuDevKit.org/",
+            "  https://testnut.cashudevkit.org \n",
+        ] {
+            assert!(is_mint_allowed(url), "{url:?}");
+        }
+        for url in [
+            "",
+            "http://testnut.cashudevkit.org",
+            "https://testnut.cashudevkit.org.evil.com",
+            "https://testnut.cashudevkit.org/extra",
+            "https://evil.com/https://testnut.cashudevkit.org",
+            "https://mint.minibits.cash/Bitcoin",
+            DEAD_MINT,
+        ] {
+            assert!(!is_mint_allowed(url), "{url:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn constructors_reject_unlisted_mints() {
+        let url = " https://mint.example.com/ ";
+        let err = SabiCashu::new(":memory:", url, &SEED).await.err();
+        assert_eq!(
+            rejected_url(err).as_deref(),
+            Some("https://mint.example.com/")
+        );
+        let err = SabiCashu::new(":memory:", DEAD_MINT, &SEED).await.err();
+        assert_eq!(rejected_url(err).as_deref(), Some(DEAD_MINT));
+        let err = SabiCashu::from_mnemonic(":memory:", url, ABANDON_12)
+            .await
+            .err();
+        assert!(rejected_url(err).is_some());
+        let err = SabiCashu::new(":memory:", "not a url", &SEED).await.err();
+        assert!(rejected_url(err).is_some());
+    }
+
+    #[tokio::test]
+    async fn constructors_accept_the_test_mint_without_network() {
+        let w = SabiCashu::new(":memory:", "https://TESTNUT.cashudevkit.org/", &SEED).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+        let w = SabiCashu::from_mnemonic_default_mint(":memory:", ABANDON_12).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+        let w = SabiCashu::from_mnemonic(":memory:", DEFAULT_MINT_URL, ABANDON_12).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+    }
+
+    #[tokio::test]
+    async fn from_mnemonic_rejects_invalid_phrases() {
+        let bad_checksum = ABANDON_12.replace("about", "abandon");
+        for phrase in ["", "abandon", bad_checksum.as_str()] {
+            let err = SabiCashu::from_mnemonic_default_mint(":memory:", phrase)
+                .await
+                .err();
+            assert!(
+                matches!(err, Some(CashuError::Internal { .. })),
+                "{phrase:?}"
+            );
         }
     }
 
@@ -366,7 +555,9 @@ mod tests {
     async fn rejects_wrong_seed_length() {
         for len in [0usize, 32, 63, 65] {
             let seed = vec![1u8; len];
-            let err = SabiCashu::new(":memory:", DEAD_MINT, &seed).await.err();
+            let err = SabiCashu::new(":memory:", DEFAULT_MINT_URL, &seed)
+                .await
+                .err();
             let is_internal = matches!(err, Some(CashuError::Internal { .. }));
             assert!(is_internal, "len {len}");
         }
@@ -374,7 +565,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_invalid_mint_url() {
-        let err = SabiCashu::new(":memory:", "not a url", &SEED).await.err();
+        let err = SabiCashu::open(":memory:", "not a url", &SEED).await.err();
         assert!(matches!(err, Some(CashuError::Internal { .. })));
     }
 
