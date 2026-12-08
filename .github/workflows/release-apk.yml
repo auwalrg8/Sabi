@@ -1,0 +1,222 @@
+# Attach a signed APK and its SHA-256 checksum to a GitHub release.
+#
+# - If the release already has an .apk (scripts/release.sh uploads one built
+#   locally), that APK is left untouched and only <apk name>.sha256 is added,
+#   so the checksum in the release notes stays valid.
+# - Otherwise a signed release APK is built here from the tagged commit and
+#   uploaded as sabi-wallet-<x.y.z>+<n>.apk plus its .sha256 file.
+#
+# Repository secrets used by the build path (all required there):
+#   ANDROID_KEYSTORE_BASE64           base64 of the upload keystore (.jks)
+#   ANDROID_KEYSTORE_PASSWORD         storePassword
+#   ANDROID_KEY_PASSWORD              keyPassword
+#   ANDROID_KEY_ALIAS                 keyAlias
+#   GOOGLE_SERVICES_JSON_BASE64       android/app/google-services.json
+#   FIREBASE_OPTIONS_DART_BASE64      lib/firebase_options.dart
+#   BREEZ_API_KEY_LOCAL_DART_BASE64   lib/config/breez_api_key.local.dart
+#   VTU_CONFIG_LOCAL_DART_BASE64      lib/config/vtu_config.local.dart
+name: Release APK
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the APK to (e.g. v1.0.8)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  release-apk:
+    name: Attach signed APK and checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check existing assets
+        id: assets
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::tag must look like v1.2.3"; exit 1; }
+          APK_NAME="$(gh release view "$TAG" --json assets \
+            -q '[.assets[].name | select(endswith(".apk"))][0] // ""')"
+          if [ -n "$APK_NAME" ]; then
+            echo "Release $TAG already has $APK_NAME; not rebuilding."
+            echo "has_apk=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release $TAG has no APK; building one."
+            echo "has_apk=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+
+      # --- Existing APK: checksum only ---------------------------------------
+      - name: Add checksum for existing APK
+        if: steps.assets.outputs.has_apk == 'true'
+        env:
+          APK_NAME: ${{ steps.assets.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/existing"
+          mkdir -p "$DIR"
+          gh release download "$TAG" --pattern "$APK_NAME" --dir "$DIR" --clobber
+          cd "$DIR"
+          sha256sum -- "$APK_NAME" > "$APK_NAME.sha256"
+          sha256sum -c "$APK_NAME.sha256"
+          gh release upload "$TAG" "$APK_NAME.sha256" --clobber
+          {
+            echo "### $APK_NAME (existing asset, not rebuilt)"
+            echo "- SHA-256: \`$(cut -d' ' -f1 "$APK_NAME.sha256")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # --- No APK: build, verify, upload -------------------------------------
+      - uses: actions/setup-java@v4
+        if: steps.assets.outputs.has_apk == 'false'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        if: steps.assets.outputs.has_apk == 'false'
+        with:
+          channel: stable
+          flutter-version: 3.38.3
+          cache: true
+
+      # Fallback for cargokit if a precompiled Breez binary is unavailable.
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.assets.outputs.has_apk == 'false'
+        with:
+          targets: aarch64-linux-android
+
+      - name: Check required secrets
+        if: steps.assets.outputs.has_apk == 'false'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          FIREBASE_OPTIONS_DART_BASE64: ${{ secrets.FIREBASE_OPTIONS_DART_BASE64 }}
+          BREEZ_API_KEY_LOCAL_DART_BASE64: ${{ secrets.BREEZ_API_KEY_LOCAL_DART_BASE64 }}
+          VTU_CONFIG_LOCAL_DART_BASE64: ${{ secrets.VTU_CONFIG_LOCAL_DART_BASE64 }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD \
+                      ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS \
+                      GOOGLE_SERVICES_JSON_BASE64 FIREBASE_OPTIONS_DART_BASE64 \
+                      BREEZ_API_KEY_LOCAL_DART_BASE64 VTU_CONFIG_LOCAL_DART_BASE64; do
+            [ -n "${!name:-}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing repository secrets: ${missing[*]} (see CONTRIBUTING.md, Releasing)"
+            exit 1
+          fi
+
+      - name: Materialise config files and signing key
+        if: steps.assets.outputs.has_apk == 'false'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          FIREBASE_OPTIONS_DART_BASE64: ${{ secrets.FIREBASE_OPTIONS_DART_BASE64 }}
+          BREEZ_API_KEY_LOCAL_DART_BASE64: ${{ secrets.BREEZ_API_KEY_LOCAL_DART_BASE64 }}
+          VTU_CONFIG_LOCAL_DART_BASE64: ${{ secrets.VTU_CONFIG_LOCAL_DART_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          decode() { printf '%s' "$1" | base64 -d > "$2"; chmod 600 "$2"; }
+          decode "$GOOGLE_SERVICES_JSON_BASE64"     android/app/google-services.json
+          decode "$FIREBASE_OPTIONS_DART_BASE64"    lib/firebase_options.dart
+          decode "$BREEZ_API_KEY_LOCAL_DART_BASE64" lib/config/breez_api_key.local.dart
+          decode "$VTU_CONFIG_LOCAL_DART_BASE64"    lib/config/vtu_config.local.dart
+          if grep -q "YOUR_" android/app/google-services.json lib/firebase_options.dart; then
+            echo "::error::Firebase config secrets still contain placeholder values (YOUR_...)"
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/upload-keystore.jks"
+          decode "$ANDROID_KEYSTORE_BASE64" "$KEYSTORE"
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=%s\n' \
+            "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" \
+            "$ANDROID_KEY_ALIAS" "$KEYSTORE" > android/key.properties
+          chmod 600 android/key.properties
+
+      - name: Install dependencies
+        if: steps.assets.outputs.has_apk == 'false'
+        run: flutter pub get
+
+      - name: Build release APK
+        if: steps.assets.outputs.has_apk == 'false'
+        run: flutter build apk --release
+
+      - name: Verify, checksum and upload APK
+        if: steps.assets.outputs.has_apk == 'false'
+        run: |
+          set -euo pipefail
+          die() { echo "::error::$*"; exit 1; }
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          [ -f "$APK" ] || die "build produced no APK"
+
+          # Same naming as scripts/release.sh: sabi-wallet-<x.y.z>+<n>.apk
+          PUB_VERSION="$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')"
+          VERSION_NAME="${PUB_VERSION%%+*}"
+          BUILD="${PUB_VERSION#*+}"
+          [ "$VERSION_NAME" = "${TAG#v}" ] \
+            || die "pubspec version $PUB_VERSION does not match tag $TAG"
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT="$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          [ -x "$BT/aapt2" ] && [ -x "$BT/apksigner" ] || die "build-tools not found under $SDK"
+
+          BADGING="$("$BT/aapt2" dump badging "$APK")"
+          grep -q "name='com.sabi.app'" <<<"$BADGING" || die "APK package is not com.sabi.app"
+          grep -q "versionName='$VERSION_NAME'" <<<"$BADGING" || die "APK versionName is not $VERSION_NAME"
+          grep -q "versionCode='$BUILD'" <<<"$BADGING" || die "APK versionCode is not $BUILD"
+          CERTS="$("$BT/apksigner" verify --print-certs "$APK")" || die "APK signature does not verify"
+          CERT="$(awk '/certificate SHA-256/ {print $NF; exit}' <<<"$CERTS")"
+          [ -n "$CERT" ] || die "could not read signing certificate"
+
+          NAME="sabi-wallet-$PUB_VERSION.apk"
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          cp "$APK" "$OUT/$NAME"
+          cd "$OUT"
+          sha256sum -- "$NAME" > "$NAME.sha256"
+          sha256sum -c "$NAME.sha256"
+          gh release upload "$TAG" "$NAME" "$NAME.sha256" --clobber
+          {
+            echo "### $NAME (built in CI)"
+            echo "- Package: \`com.sabi.app\`, version $VERSION_NAME (build $BUILD)"
+            echo "- SHA-256: \`$(cut -d' ' -f1 "$NAME.sha256")\`"
+            echo "- Signing certificate SHA-256: \`$CERT\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove signing key and config files
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/upload-keystore.jks" android/key.properties \
+            android/app/google-services.json lib/firebase_options.dart \
+            lib/config/breez_api_key.local.dart lib/config/vtu_config.local.dart

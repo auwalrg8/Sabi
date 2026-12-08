@@ -169,6 +169,100 @@ test: add unit tests for recovery
 
 ---
 
+## Releasing
+
+Releases are cut by maintainers with `scripts/release.sh`. A CI workflow then
+attaches a SHA-256 checksum (and, if needed, a signed APK) to the release.
+
+### scripts/release.sh
+
+```bash
+scripts/release.sh <x.y.z>                # published as the Latest release
+scripts/release.sh <x.y.z> --prerelease   # published as a pre-release
+```
+
+Requirements: `flutter`, `git`, `gh` and the Android SDK build-tools
+(`aapt2`, `apksigner`).
+
+The script stops before changing anything unless:
+
+- `gh` is installed and logged in (`gh auth login`)
+- the working tree is clean (no tracked changes, no untracked files under
+  `lib/`, `android/` or `pubspec.yaml`) and you are on a branch, not a
+  detached HEAD
+- the branch is in sync with `origin/<branch>`
+- the real config files exist and are not placeholders:
+  `android/app/google-services.json`, `lib/firebase_options.dart` (no
+  `YOUR_` values), `lib/config/breez_api_key.local.dart`,
+  `lib/config/vtu_config.local.dart`
+- `android/key.properties` exists and its `storeFile` points to an existing
+  keystore (see `android/key.properties.example` and SETUP.md)
+- the tag `v<x.y.z>` does not exist locally or on `origin`
+
+It then:
+
+1. Sets the pubspec version to `<x.y.z>+<current build number + 1>`.
+2. Runs `flutter build apk --release` and verifies the APK with `aapt2` and
+   `apksigner`: package `com.sabi.app`, the new versionCode and versionName,
+   and a valid signature.
+3. Copies it to `../sabi_wallet-releases/sabi-wallet-<x.y.z>+<n>.apk`.
+4. Commits the version bump, tags `v<x.y.z>`, and pushes the branch and tag.
+5. Creates the GitHub release with generated notes plus the APK's SHA-256 and
+   signing-certificate SHA-256, and uploads the APK.
+
+If anything fails before the push, the version bump is reverted and nothing
+is published.
+
+### Release APK workflow
+
+`.github/workflows/release-apk.yml` runs when a release is published, or
+manually from the Actions tab with a `tag` input (e.g. `v1.0.8`):
+
+- If the release already has an `.apk` (the normal case with
+  `scripts/release.sh`), it is not rebuilt or replaced, so the checksum in the
+  release notes stays valid. The workflow only uploads `<apk name>.sha256`.
+- If the release has no APK, the workflow builds a signed release APK from the
+  tagged commit, verifies it the same way as the script (package, version
+  matching the tag, signature) and uploads `sabi-wallet-<x.y.z>+<n>.apk` and
+  `sabi-wallet-<x.y.z>+<n>.apk.sha256`.
+
+Check a download with:
+
+```bash
+sha256sum -c sabi-wallet-<x.y.z>+<n>.apk.sha256
+```
+
+The build path needs these repository secrets (Settings > Secrets and
+variables > Actions). The workflow fails early and lists any that are missing.
+
+| Secret | Contents |
+|--------|----------|
+| `ANDROID_KEYSTORE_BASE64` | Upload keystore, base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `android/key.properties` |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` |
+| `ANDROID_KEY_ALIAS` | `keyAlias` |
+| `GOOGLE_SERVICES_JSON_BASE64` | `android/app/google-services.json`, base64 |
+| `FIREBASE_OPTIONS_DART_BASE64` | `lib/firebase_options.dart`, base64 |
+| `BREEZ_API_KEY_LOCAL_DART_BASE64` | `lib/config/breez_api_key.local.dart`, base64 |
+| `VTU_CONFIG_LOCAL_DART_BASE64` | `lib/config/vtu_config.local.dart`, base64 |
+
+Produce the base64 values as single lines and paste them straight into the
+secret, without printing them or saving them to a file:
+
+```bash
+base64 -w0 upload-keystore.jks | gh secret set ANDROID_KEYSTORE_BASE64
+base64 -w0 android/app/google-services.json | gh secret set GOOGLE_SERVICES_JSON_BASE64
+# same for the other *_BASE64 secrets; passwords and alias:
+gh secret set ANDROID_KEYSTORE_PASSWORD   # prompts for the value
+```
+
+On macOS use `base64 -i <file>` (output is already a single line). Secrets
+are not needed when every release is made with `scripts/release.sh`, since
+that path only adds a checksum. The workflow deletes the keystore,
+`android/key.properties` and the config files at the end of every run.
+
+---
+
 ## 🏷️ Good First Issues
 
 Look for issues labeled:

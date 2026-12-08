@@ -112,3 +112,5 @@ bumps the build number, builds and verifies the signed APK, commits and tags
 `v1.0.8`, pushes, and creates the GitHub release with the APK attached. A
 copy of each APK is kept in `../sabi_wallet-releases/`. Requires `gh auth
 login` and the real config files plus `android/key.properties` from step 3.
+A CI workflow then adds a SHA-256 checksum file to the release; see
+"Releasing" in CONTRIBUTING.md.
