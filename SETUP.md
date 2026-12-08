@@ -43,7 +43,11 @@ cp -n ios/Runner/GoogleService-Info.plist.example   ios/Runner/GoogleService-Inf
 ```
 
 On Windows PowerShell, use `Copy-Item <template> <target>` for each line. Skip
-any target that already exists.
+any target that already exists. (Windows steps not yet verified.)
+
+If you run `flutter analyze` before this step, it reports errors such as
+`Target of URI doesn't exist: 'breez_api_key.local.dart'`. They go away once
+the files exist.
 
 | File (gitignored) | Required to build? | What goes in it |
 |---|---|---|
@@ -65,9 +69,16 @@ VTU stay off until you add real values. **Never commit the real files.**
 flutter run --dart-define=BREEZ_API_KEY=your_key   # or put the key in breez_api_key.local.dart
 ```
 
-The Android build only targets **arm64-v8a** (`abiFilters` in
-`android/app/build.gradle.kts`). Use a physical device or an arm64 emulator
-image; x86_64 emulators will not run the native Breez library.
+`android/app/build.gradle.kts` lists only **arm64-v8a** in `abiFilters`.
+However, both a local debug build and the published v1.0.8 release APK also
+contain `armeabi-v7a` and `x86_64` native libraries, including the Breez
+library. Running the app on an emulator or device was not tested during this
+check (from a Linux machine on 8 Dec 2026); a physical arm64 Android phone is
+the usual target.
+
+The native Breez library is normally downloaded precompiled by cargokit. You
+only need a Rust toolchain if that download is unavailable (CI installs one
+as a fallback).
 
 ## 5. Check your work (same as CI)
 
@@ -78,14 +89,19 @@ flutter build apk --debug
 ```
 
 `.github/workflows/ci.yml` runs these on every push and pull request, using
-the `.example` templates above.
+the `.example` templates above. On a fresh clone (checked on Linux with
+Flutter 3.38.3) `flutter analyze` reports only info-level lints, no errors;
+use `flutter analyze --no-fatal-infos` if you want those not to fail the
+command.
 
 ## Optional: backend services
 
 - **Firebase functions:** `cd firebase/functions && npm ci && npm run build`.
   `node_modules/` is not committed.
 - **Vercel push API:** `cd vercel-api && npm install`, copy `.env.example` to
-  `.env.local`, then fill in the service-account values.
+  `.env.local`, then fill in the service-account values. `vercel-api/` has no
+  committed `package-lock.json`, so `npm install` resolves fresh dependency
+  versions each time and leaves an untracked `package-lock.json` behind.
 
 ## Troubleshooting
 
@@ -96,6 +112,11 @@ the `.example` templates above.
   file): you skipped step 3.
 - **Gradle error about `google-services.json` / no matching client**: the
   `package_name` in that file must be `com.sabi.app`.
+- **`git status` shows changes you didn't make after `flutter pub get`**, in
+  generated desktop plugin registrants (`macos/Flutter`, `linux/flutter`,
+  `windows/flutter`, e.g. `macos/Flutter/GeneratedPluginRegistrant.swift`):
+  the Flutter tool rewrote them. Don't commit them. `scripts/release.sh`
+  already ignores those paths.
 
 ## Releasing
 
