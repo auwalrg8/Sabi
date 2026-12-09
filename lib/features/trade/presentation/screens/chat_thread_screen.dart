@@ -10,10 +10,13 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/dm_service.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
+import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/peer_avatar.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
 
 import 'listing_detail_screen.dart';
 
@@ -35,6 +38,7 @@ class ChatThreadScreen extends ConsumerStatefulWidget {
 class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   final _text = TextEditingController();
   bool _openingListing = false;
+  bool _sharingPhone = false;
 
   @override
   void initState() {
@@ -44,7 +48,11 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       final chat = ref.read(chatControllerProvider.notifier);
       chat.markRead(widget.peer);
       chat.refresh().then((_) {
-        if (mounted) chat.markRead(widget.peer);
+        // Read the notifier again: the controller is rebuilt (and the old
+        // one disposed) when the identity finishes loading.
+        if (mounted) {
+          ref.read(chatControllerProvider.notifier).markRead(widget.peer);
+        }
       });
     });
   }
@@ -74,6 +82,72 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     } catch (e) {
       LoggerService.warn('Chat send failed: ${e.runtimeType}');
       _snack('Could not send. Please try again.');
+    }
+  }
+
+  /// Sends the saved number (or one entered now) as a normal NIP-17
+  /// message, after the user confirms that only this peer will see it.
+  Future<void> _sharePhone() async {
+    if (_sharingPhone) return;
+    _sharingPhone = true;
+    try {
+      var phone = PhoneNumber.normalise(
+        await ref.read(marketplacePrefsProvider).phoneNumber(),
+      );
+      if (!mounted) return;
+      phone ??= await promptForPhoneNumber(context, ref);
+      if (phone == null || !mounted) return;
+      final number = phone;
+
+      final name =
+          ref
+              .read(sellerProfileProvider(widget.peer))
+              .valueOrNull
+              ?.displayNameOrFallback ??
+          shortNpub(widget.peer);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder:
+            (ctx) => AlertDialog(
+              backgroundColor: AppColors.surface,
+              title: Text('Share your phone number?', style: AppText.h2),
+              content: Text(
+                'Only $name will see this. It is sent as an encrypted '
+                'private message, but they can save or pass it on, and it '
+                'cannot be unsent.\n\n${PhoneNumber.display(number)}',
+                style: AppText.body,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  key: const ValueKey('share_phone_confirm'),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(
+                    'Share',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+      );
+      if (ok != true || !mounted) return;
+      await ref
+          .read(chatControllerProvider.notifier)
+          .send(peer: widget.peer, text: PhoneNumber.shareMessage(number));
+    } on DmException catch (e) {
+      if (mounted) _snack(e.message);
+    } catch (e) {
+      // Error type only: never log the number.
+      LoggerService.warn('Share phone failed: ${e.runtimeType}');
+      if (mounted) _snack('Could not send. Please try again.');
+    } finally {
+      _sharingPhone = false;
     }
   }
 
@@ -176,7 +250,11 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 },
               ),
             ),
-            _Composer(controller: _text, onSend: _send),
+            _Composer(
+              controller: _text,
+              onSend: _send,
+              onSharePhone: _sharePhone,
+            ),
           ],
         ),
       ),
@@ -329,6 +407,9 @@ class _Bubble extends StatelessWidget {
       ),
     );
 
+    // A number the peer shared with "Share my phone number".
+    final sharedPhone = mine ? null : PhoneNumber.parseShared(m.content);
+
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h),
       child: Align(
@@ -343,17 +424,81 @@ class _Bubble extends StatelessWidget {
                   },
                   child: bubble,
                 )
-                : bubble,
+                : sharedPhone == null
+                ? bubble
+                : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bubble,
+                    SizedBox(height: 6.h),
+                    _PhoneChips(phone: sharedPhone),
+                  ],
+                ),
       ),
     );
   }
 }
 
+/// WhatsApp / Call chips under a received "My phone / WhatsApp" message.
+class _PhoneChips extends ConsumerWidget {
+  const _PhoneChips({required this.phone});
+
+  final String phone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Widget chip(
+      String key,
+      IconData icon,
+      String label,
+      Uri? uri,
+      String fail,
+    ) => ActionChip(
+      key: ValueKey(key),
+      avatar: Icon(icon, size: 14.sp, color: AppColors.primary),
+      label: Text(label),
+      labelStyle: TextStyle(
+        color: AppColors.textPrimary,
+        fontSize: 12.sp,
+        fontWeight: FontWeight.w600,
+      ),
+      backgroundColor: AppColors.surfaceElevated,
+      side: const BorderSide(color: AppColors.lineStrong),
+      shape: const StadiumBorder(),
+      onPressed: () => openExternal(context, ref, uri, failure: fail),
+    );
+    return Wrap(
+      spacing: 8.w,
+      children: [
+        chip(
+          'chat_phone_whatsapp',
+          Iconsax.message_text,
+          'WhatsApp',
+          PhoneNumber.whatsAppUri(phone),
+          'Could not open WhatsApp. Is it installed?',
+        ),
+        chip(
+          'chat_phone_call',
+          Iconsax.call,
+          'Call',
+          PhoneNumber.telUri(phone),
+          'Could not open the phone app',
+        ),
+      ],
+    );
+  }
+}
+
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.onSend});
+  const _Composer({
+    required this.controller,
+    required this.onSend,
+    required this.onSharePhone,
+  });
 
   final TextEditingController controller;
   final VoidCallback onSend;
+  final VoidCallback onSharePhone;
 
   @override
   Widget build(BuildContext context) {
@@ -366,6 +511,12 @@ class _Composer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          IconButton(
+            key: const ValueKey('share_phone'),
+            tooltip: 'Share my phone number',
+            onPressed: onSharePhone,
+            icon: Icon(Iconsax.call, size: 20.sp, color: AppColors.primary),
+          ),
           Expanded(
             child: SabiTextField(
               key: const ValueKey('chat_compose'),

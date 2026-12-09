@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
@@ -6,6 +7,7 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/domain/naddr.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -33,6 +35,12 @@ String contactMessage(MarketplaceListing listing, {String? note}) {
       '${listingReference(listing)}';
 }
 
+/// Text prefilled in WhatsApp when contacting a seller who published a
+/// phone number.
+String whatsAppListingMessage(MarketplaceListing listing) =>
+    'Hi, I\'m interested in your listing "${listing.title}" on Sabi Wallet: '
+    '${listingReference(listing)}';
+
 /// "Share / copy" sheet, the secondary option next to in-app chat: hands the
 /// user a prefilled message and the seller's npub to use in another Nostr
 /// app or to share. It deliberately does not use the old NIP-04 code in the
@@ -49,7 +57,7 @@ Future<void> showContactSellerSheet(
   );
 }
 
-class ContactSellerSheet extends StatelessWidget {
+class ContactSellerSheet extends ConsumerWidget {
   const ContactSellerSheet({super.key, required this.listing, this.note});
 
   final MarketplaceListing listing;
@@ -58,8 +66,9 @@ class ContactSellerSheet extends StatelessWidget {
   final String? note;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final message = contactMessage(listing, note: note);
+    final reference = listingReference(listing);
     final npub = NostrProfileService.hexToNpub(listing.pubkey) ?? listing.pubkey;
 
     return SafeArea(
@@ -104,9 +113,24 @@ class ContactSellerSheet extends StatelessWidget {
               onPressed: () => sabiCopy(context, npub, 'Seller npub'),
             ),
             SizedBox(height: 10.h),
-            // url_launcher is not a dependency, so there is no direct
-            // "open nostr: link" button; the system share sheet lets the
-            // user pick their Nostr app instead.
+            SabiButton(
+              key: const ValueKey('open_nostr_app'),
+              label: 'Open in Nostr app',
+              icon: Iconsax.export_3,
+              secondary: true,
+              // Only a proper `nostr:naddr1…` link; the raw `a` fallback is
+              // not a URI another app can open.
+              onPressed:
+                  reference.startsWith('nostr:')
+                      ? () => openExternal(
+                        context,
+                        ref,
+                        Uri.tryParse(reference),
+                        failure: 'No Nostr app found on this phone',
+                      )
+                      : null,
+            ),
+            SizedBox(height: 10.h),
             SabiButton(
               label: 'Share to another app',
               icon: Iconsax.share,

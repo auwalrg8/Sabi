@@ -58,5 +58,14 @@
 		<!-- Enable Firebase Analytics collection (optional, set to false to disable) -->
 		<key>FirebaseAppDelegateProxyEnabled</key>
 		<false/>
+		<!-- url_launcher (marketplace contact): WhatsApp, the dialer, web
+		     links and nostr: links. -->
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>whatsapp</string>
+			<string>tel</string>
+			<string>https</string>
+			<string>nostr</string>
+		</array>
 	</dict>
 </plist>

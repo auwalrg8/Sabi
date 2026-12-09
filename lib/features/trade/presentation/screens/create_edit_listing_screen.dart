@@ -10,10 +10,13 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
+import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_image.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
 
 /// Field errors for the listing form; empty when valid.
 class ListingFormErrors {
@@ -22,6 +25,7 @@ class ListingFormErrors {
   final String? category;
   final String? location;
   final String? description;
+  final String? phone;
 
   const ListingFormErrors({
     this.title,
@@ -29,6 +33,7 @@ class ListingFormErrors {
     this.category,
     this.location,
     this.description,
+    this.phone,
   });
 
   bool get isValid =>
@@ -36,8 +41,13 @@ class ListingFormErrors {
       price == null &&
       category == null &&
       location == null &&
-      description == null;
+      description == null &&
+      phone == null;
 }
+
+/// Copy under the "Show my number" switch.
+const String kPhonePublicWarning =
+    "Your number becomes public on Nostr and can't be fully removed later.";
 
 const int kMaxListingImages = 4;
 const int kMaxTitleInput = 100;
@@ -62,6 +72,8 @@ ListingFormErrors validateListingForm({
   required bool priceInSats,
   required String? category,
   required String location,
+  String phone = '',
+  bool showPhone = false,
 }) {
   String? priceError;
   final amount = parsePriceInput(price);
@@ -88,6 +100,15 @@ ListingFormErrors validateListingForm({
     description:
         description.length > kMaxDescriptionInput
             ? 'Description is too long'
+            : null,
+    // The number only matters when it will be published.
+    phone:
+        !showPhone
+            ? null
+            : phone.trim().isEmpty
+            ? 'Enter your number, or switch off "Show my number"'
+            : !PhoneNumber.isValid(phone)
+            ? kPhoneInvalid
             : null,
   );
 }
@@ -117,6 +138,16 @@ class _CreateEditListingScreenState
   final _description = TextEditingController();
   final _price = TextEditingController();
   final _location = TextEditingController();
+  final _phone = TextEditingController();
+
+  /// Opt-in: publish the number as a `phone` tag. Off by default.
+  bool _showPhone = false;
+
+  /// Saved default number (E.164), loaded from the marketplace prefs.
+  String? _savedPhone;
+
+  /// Save the typed number as the default after publishing.
+  bool _rememberPhone = false;
   bool _inSats = false;
   String? _category;
   ListingCondition? _condition;
@@ -132,8 +163,13 @@ class _CreateEditListingScreenState
   @override
   void initState() {
     super.initState();
+    _loadSavedPhone();
     final e = widget.existing;
     if (e == null) return;
+    if (e.phone != null) {
+      _phone.text = PhoneNumber.display(e.phone!);
+      _showPhone = true;
+    }
     _title.text = e.title;
     _description.text = e.content;
     _location.text = e.location;
@@ -158,8 +194,20 @@ class _CreateEditListingScreenState
     }
   }
 
+  Future<void> _loadSavedPhone() async {
+    final saved = await ref.read(marketplacePrefsProvider).phoneNumber();
+    if (!mounted) return;
+    setState(() {
+      _savedPhone = saved;
+      if (saved != null && _phone.text.trim().isEmpty) {
+        _phone.text = PhoneNumber.display(saved);
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _phone.dispose();
     _title.dispose();
     _description.dispose();
     _price.dispose();
@@ -174,6 +222,8 @@ class _CreateEditListingScreenState
     priceInSats: _inSats,
     category: _category,
     location: _location.text,
+    phone: _phone.text,
+    showPhone: _showPhone,
   );
 
   void _revalidate() {
@@ -336,13 +386,24 @@ class _CreateEditListingScreenState
       ],
       status: ListingStatus.active,
       expiration: DateTime.now().add(Duration(days: _expiryDays)),
+      // Only published when the seller opted in (validated above); an edit
+      // with the switch off removes the tag.
+      phone: _showPhone ? PhoneNumber.normalise(_phone.text) : null,
+      clearPhone: !_showPhone,
     );
+    final typedPhone = PhoneNumber.normalise(_phone.text);
+    final rememberPhone =
+        _rememberPhone && typedPhone != null && typedPhone != _savedPhone;
 
     setState(() => _publishing = true);
     try {
       final published = await ref
           .read(marketplaceServiceProvider)
           .publishListing(listing);
+      if (rememberPhone) {
+        await ref.read(marketplacePrefsProvider).setPhoneNumber(typedPhone);
+        ref.invalidate(savedPhoneNumberProvider);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -517,6 +578,7 @@ class _CreateEditListingScreenState
                       style: AppText.caption,
                     ),
                   ),
+                  ..._phoneSection(),
                   _label('Photos (up to $kMaxListingImages)'),
                   _photos(),
                   Padding(
@@ -557,6 +619,56 @@ class _CreateEditListingScreenState
         ),
       ),
     );
+  }
+
+  List<Widget> _phoneSection() {
+    final typed = PhoneNumber.normalise(_phone.text);
+    final canRemember = typed != null && typed != _savedPhone;
+    return [
+      _label('Phone / WhatsApp number (optional)'),
+      SabiTextField(
+        key: const ValueKey('listing_phone'),
+        controller: _phone,
+        hint: kPhoneHint,
+        icon: Iconsax.call,
+        keyboardType: TextInputType.phone,
+        inputFormatters: kPhoneInputFormatters,
+        error: _errors.phone != null,
+        onChanged: (_) {
+          setState(() {});
+          _revalidate();
+        },
+      ),
+      _error(_errors.phone),
+      SwitchListTile(
+        key: const ValueKey('listing_show_phone'),
+        contentPadding: EdgeInsets.zero,
+        value: _showPhone,
+        activeThumbColor: AppColors.primary,
+        onChanged: (v) {
+          setState(() => _showPhone = v);
+          _revalidate();
+        },
+        title: Text('Show my number on this listing', style: AppText.title),
+        subtitle: Text(
+          '$kPhonePublicWarning Buyers can also reach you privately in '
+          'chat, where you can share your number with one person.',
+          style: AppText.caption,
+        ),
+      ),
+      if (canRemember)
+        CheckboxListTile(
+          key: const ValueKey('listing_remember_phone'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _rememberPhone,
+          onChanged: (v) => setState(() => _rememberPhone = v ?? false),
+          title: Text(
+            'Save as my default number (only on this phone)',
+            style: AppText.label,
+          ),
+        ),
+    ];
   }
 
   Widget _label(String text) => Padding(

@@ -1,3 +1,4 @@
+import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
 import 'package:sabi_wallet/services/nostr/models/nostr_event.dart';
 
 /// NIP-99 classified listing kinds.
@@ -281,9 +282,11 @@ class ListingPrice {
 
 /// A NIP-99 classified listing (kind 30402 / 30403).
 ///
-/// Only public, non-sensitive fields exist here: never add payment details,
-/// contact data or anything private. The seller's Lightning address comes
-/// from their kind-0 profile (`lud16`), not from the listing.
+/// Only public fields exist here: never add payment details or anything
+/// private. The one piece of contact data is the optional [phone], published
+/// only when the seller explicitly opts in on the form. The seller's
+/// Lightning address comes from their kind-0 profile (`lud16`), not from the
+/// listing.
 class MarketplaceListing {
   /// The `d` tag: stable identifier of the addressable event.
   final String d;
@@ -327,6 +330,10 @@ class MarketplaceListing {
   /// Whether the listing carries the `sabi` marker tag.
   final bool isSabiListing;
 
+  /// Optional public phone / WhatsApp number (`["phone", "+234…"]`), E.164.
+  /// Only set when the seller opted in; invalid tags are ignored.
+  final String? phone;
+
   const MarketplaceListing({
     required this.d,
     required this.pubkey,
@@ -346,6 +353,7 @@ class MarketplaceListing {
     this.eventId = '',
     this.kind = ListingKind.active,
     this.isSabiListing = false,
+    this.phone,
   });
 
   /// Limits applied when reading foreign listings (spam/abuse guard).
@@ -422,6 +430,7 @@ class MarketplaceListing {
       ['status', status.name],
       if (expiration != null)
         ['expiration', '${expiration!.millisecondsSinceEpoch ~/ 1000}'],
+      if (PhoneNumber.normalise(phone) case final p?) ['phone', p],
     ];
   }
 
@@ -517,6 +526,8 @@ class MarketplaceListing {
       eventId: event.id,
       kind: event.kind,
       isSabiListing: isSabi,
+      // Tolerant: any readable format is normalised, invalid ones ignored.
+      phone: PhoneNumber.normalise(first('phone')),
     );
   }
 
@@ -541,6 +552,8 @@ class MarketplaceListing {
     String? eventId,
     int? kind,
     bool? isSabiListing,
+    String? phone,
+    bool clearPhone = false,
   }) {
     return MarketplaceListing(
       d: d ?? this.d,
@@ -561,6 +574,7 @@ class MarketplaceListing {
       eventId: eventId ?? this.eventId,
       kind: kind ?? this.kind,
       isSabiListing: isSabiListing ?? this.isSabiListing,
+      phone: clearPhone ? null : (phone ?? this.phone),
     );
   }
 

@@ -17,7 +17,10 @@ the app may claim otherwise.
 | Model, tags, categories | `lib/features/trade/domain/marketplace_listing.dart` |
 | `naddr` encoder (NIP-19) | `lib/features/trade/domain/naddr.dart` |
 | Relay reads/writes, cache, deletions | `lib/features/trade/data/marketplace_service.dart` |
-| Local prefs (disclaimer flag, blocked sellers, reports, grid/list choice) | `lib/features/trade/data/marketplace_prefs.dart` (Hive box `marketplace_prefs`) |
+| Local prefs (disclaimer flag, blocked sellers, reports, grid/list choice, default phone number) | `lib/features/trade/data/marketplace_prefs.dart` (Hive box `marketplace_prefs`) |
+| Phone normalisation, `wa.me` / `tel:` links, shared-number format | `lib/features/trade/domain/phone_number.dart` |
+| External link launcher (`url_launcher`), saved-number provider | `lib/features/trade/presentation/providers/contact_providers.dart` |
+| Phone widgets (WhatsApp / Call buttons, settings tile and sheet, number prompt) | `lib/features/trade/presentation/widgets/phone_contact.dart` |
 | Saved listings (local bookmarks) | `lib/features/trade/data/saved_listings_store.dart` (Hive box `marketplace_saved`) |
 | Riverpod providers (browse, layout, saved, my listings, identity, seller profile) | `lib/features/trade/presentation/providers/marketplace_providers.dart` |
 | Chat providers (DM service, controller, conversations, unread) | `lib/features/trade/presentation/providers/chat_providers.dart` |
@@ -60,6 +63,7 @@ the app may claim otherwise.
 ["condition", "new" | "used"]      // optional; omitted for "Not applicable"
 ["status", "active" | "sold"]
 ["expiration", "<unix secs>"]      // NIP-40; 30/60/90 days, default 60
+["phone", "+2348031234567"]        // only if the seller opted in (see Phone / WhatsApp)
 ```
 
 `content` is the Markdown description. Sabi renders it as plain formatted
@@ -170,15 +174,15 @@ description, seller card and, for buyers, a **Chat with the seller** box:
 quick-reply chips (Make an offer, Is this available?, Last price?) fill the
 message field, and **Start chat** sends that message (or a default
 question) with the listing title and `nostr:naddr` link as a private NIP-17
-DM to the seller, then opens the thread (see Private messages). A smaller
+DM to the seller, then opens the thread (see Private chat). If the listing
+has a valid `phone` tag, **WhatsApp seller** and **Call** buttons are shown
+under it (see Phone / WhatsApp). A smaller
 **Share / copy instead** link opens the old sheet (copy / share, as below).
 Pay / Zap, Report and Block stay below it. Owners see Edit, Mark sold and
 Delete instead, never the chat box.
 
 ### Intentionally omitted
 
-- **Call / Request call back**: listings carry no phone number, and Sabi will
-  not ask sellers to publish one on public relays.
 - **Trending / popular / views / verified-seller badges**: Sabi has no such
   data; the "Latest" tile is simply newest first.
 - **Country picker**: location is free text.
@@ -220,8 +224,9 @@ the user is offered the existing Nostr onboarding (create or import keys).
   copy** sheet shows the same prefilled message (the buyer's text, or a
   default question, with the listing title and `nostr:naddr1...`), with
   **Copy message**, **Copy seller npub** and **Share to another app**
-  (system share sheet; `url_launcher` is not a dependency, so there is no
-  direct `nostr:` link). The old NIP-04 code in the legacy service is not
+  (system share sheet) and **Open in Nostr app** (opens the
+  `nostr:naddr1…` link with `url_launcher`; a snackbar says so when no app
+  handles it). The old NIP-04 code in the legacy service is not
   used anywhere.
 - **Pay / Zap:** if the seller's kind 0 profile has `lud16`/`lud06`, the user
   enters an amount in sats (prefilled from the listing price using the app's
@@ -232,7 +237,12 @@ the user is offered the existing Nostr onboarding (create or import keys).
   Without a Lightning address the user is told to ask the seller for an
   invoice and pay it from Send.
 
-## Private messages (NIP-17)
+## Private chat (NIP-17)
+
+Buyer and seller chat privately inside Sabi. Messages are kind 14 rumors,
+sealed (kind 13) and gift-wrapped (kind 1059) per NIP-17 / NIP-59, encrypted
+with NIP-44 v2, sent to the recipient's kind 10050 DM relays and stored
+locally in an encrypted Hive box. Details below.
 
 ### Crypto
 
@@ -313,6 +323,53 @@ plaintext).
   that opens the listing; a safety notice; compose field (max 2000
   characters) and send button.
 
+### Not done
+
+- No background fetch or push notifications: messages arrive only while
+  Messages or a thread is open (or on pull to refresh).
+- No NIP-42 relay auth, no group chats, files, reactions, reply threading,
+  editing or deleting, and no delivery/read receipts. See Known gaps.
+
+## Phone / WhatsApp
+
+Optional and off by default. Nostr chat stays the main way to contact a
+seller.
+
+- **Normalisation** (`PhoneNumber.normalise`): Nigerian numbers in any usual
+  form (`0803 123 4567`, `803…`, `234803…`, `+234 (0) 803-123-4567`,
+  `00234…`; spaces, dashes, dots and brackets ignored) become E.164
+  `+234` + 10 digits (the trunk `0` is dropped). Other countries must be
+  written as `+<country code>…` (or `00…`), 8-15 digits, not starting with
+  `0`. Anything else is rejected; foreign numbers without `+` are not guessed.
+- **Saved number:** the user's default number is stored on the device only,
+  in the `marketplace_prefs` Hive box (`contact_phone_v1`). It is set from
+  the **Phone / WhatsApp number** row at the top of **My listings**, from
+  the Sell form ("Save as my default number") or when sharing in a chat.
+  It is never logged.
+- **On a listing (public):** the Sell / Edit form has an optional
+  "Phone / WhatsApp number" field (prefilled from the saved number) and a
+  **Show my number on this listing** switch, off by default, with the copy
+  "Your number becomes public on Nostr and can't be fully removed later."
+  Only when the switch is on and the number is valid is
+  `["phone", "+234…"]` published. Editing with the switch off republishes
+  without the tag (older versions may stay on relays or in other apps);
+  Delete also drops it from the replacement event. Parsing is tolerant: any
+  readable format is normalised and invalid values are ignored.
+- **Listing detail:** only with a valid `phone` tag, buyers see
+  **WhatsApp seller** (opens `https://wa.me/<digits>?text=…` with "Hi, I'm
+  interested in your listing "<title>" on Sabi Wallet: nostr:naddr1…") and
+  **Call** (`tel:+…`). A snackbar is shown when no app can open the link.
+- **Private sharing in chat:** the phone button in a thread ("Share my
+  phone number") sends the saved number, or asks for one first, as a normal
+  NIP-17 message `My phone / WhatsApp: +234…`, after a confirmation that
+  only that person will see it (they can still save or forward it). Received
+  messages in that format get **WhatsApp** and **Call** chips under the
+  bubble. Free-form numbers in other messages are not detected.
+- **Platform config:** `url_launcher` is a direct dependency. Android
+  `<queries>`: `VIEW` https, `DIAL` tel, `VIEW` nostr, packages
+  `com.whatsapp` and `com.whatsapp.w4b`. iOS `LSApplicationQueriesSchemes`:
+  `whatsapp`, `tel`, `https`, `nostr`.
+
 ## Safety
 
 - First-open disclaimer bottom sheet (must tap "I understand"; flag stored in
@@ -320,6 +377,8 @@ plaintext).
 - A short warning banner on every listing and on the payment confirmation.
 - Location is free text; the form tells sellers to give a town or area, never
   a home address.
+- A phone number is only published when the seller switches it on for that
+  listing, with a warning that it cannot be fully removed later.
 - **Report** hides the listing on this device and stores the report locally.
   **Block seller** adds the pubkey to a local mute list (Hive) and hides all
   their listings. Neither is published.

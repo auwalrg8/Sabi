@@ -331,8 +331,8 @@ class MarketplaceService {
   }
 
   /// NIP-09 deletion request for the listing, plus a `status=sold`
-  /// replacement with the description and images removed, so clients and
-  /// relays that ignore deletions still hide it. Relays are not obliged to
+  /// replacement with the description, images and phone removed, so clients
+  /// and relays that ignore deletions still hide it. Relays are not obliged to
   /// honour deletions.
   Future<void> deleteListing(MarketplaceListing listing) async {
     _requireOwn(listing);
@@ -354,6 +354,7 @@ class MarketplaceService {
         kind: ListingKind.active,
         content: '',
         images: const [],
+        clearPhone: true,
       ),
     );
     await _removeFromCache(listing);

@@ -5,8 +5,10 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_card.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
 
 import 'listing_detail_screen.dart';
 
@@ -48,8 +50,10 @@ class MyListingsView extends ConsumerWidget {
                 listings.isEmpty
                     ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(20.w, 60.h, 20.w, 20.h),
+                      padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 20.h),
                       children: [
+                        const PhoneSettingsTile(),
+                        SizedBox(height: 52.h),
                         const Center(
                           child: SabiToneIcon(
                             icon: Iconsax.shop,
@@ -73,25 +77,28 @@ class MyListingsView extends ConsumerWidget {
                     : ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
-                      itemCount: listings.length,
+                      // Row 0: the phone / WhatsApp setting.
+                      itemCount: listings.length + 1,
                       separatorBuilder: (_, __) => SizedBox(height: 10.h),
                       itemBuilder:
-                          (_, i) => ListingCard(
-                            listing: listings[i],
-                            showSeller: false,
-                            showSave: false,
-                            onTap:
-                                () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder:
-                                        (_) => ListingDetailScreen(
-                                          listing: listings[i],
-                                        ),
-                                  ),
-                                ),
-                          ),
+                          (_, i) =>
+                              i == 0
+                                  ? const PhoneSettingsTile()
+                                  : _card(context, listings[i - 1]),
                     ),
       ),
     );
   }
+
+  Widget _card(BuildContext context, MarketplaceListing listing) => ListingCard(
+    listing: listing,
+    showSeller: false,
+    showSave: false,
+    onTap:
+        () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ListingDetailScreen(listing: listing),
+          ),
+        ),
+  );
 }

@@ -22,6 +22,7 @@ import 'package:sabi_wallet/features/trade/presentation/widgets/listing_descript
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_image.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/marketplace_disclaimer.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/pay_seller_sheet.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/save_listing_button.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/seller_card.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
@@ -396,6 +397,15 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             loading: _startingChat,
             onPressed: () => _startChat(l),
           ),
+          // Only when the seller opted in and published a valid number.
+          if (l.phone != null) ...[
+            SizedBox(height: 10.h),
+            PhoneContactButtons(
+              phone: l.phone!,
+              whatsAppLabel: 'WhatsApp seller',
+              whatsAppMessage: whatsAppListingMessage(l),
+            ),
+          ],
           SizedBox(height: 4.h),
           Center(
             child: TextButton.icon(
