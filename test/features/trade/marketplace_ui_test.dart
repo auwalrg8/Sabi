@@ -20,6 +20,8 @@ import 'package:sabi_wallet/features/trade/presentation/widgets/marketplace_disc
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
 
+import 'package:sabi_wallet/features/trade/data/chat_settings.dart';
+
 import 'fake_dm_service.dart';
 import 'marketplace_test_helpers.dart';
 
@@ -102,6 +104,10 @@ Future<void> _pumpApp(
         btcToNgnRateProvider.overrideWith((ref) async => 150000000.0),
         dmServiceProvider.overrideWithValue(
           dm ?? FakeDmService(myPubkey: pubOf(sellerKey)),
+        ),
+        chatSettingsStoreProvider.overrideWithValue(MemoryChatSettingsStore()),
+        chatBackgroundSchedulerProvider.overrideWithValue(
+          FakeChatScheduler(),
         ),
         externalLauncherProvider.overrideWithValue(
           launcher ?? (_) async => false,
@@ -428,7 +434,7 @@ void main() {
       await _pumpBrowse(tester, dm: dm);
       expect(find.byKey(const ValueKey('subnav_messages')), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('messages_unread_dot')),
+        find.byKey(const ValueKey('messages_unread_badge')),
         findsOneWidget,
       );
 
@@ -441,11 +447,11 @@ void main() {
 
       await _tap(tester, find.byKey(ValueKey('conversation_$peer')));
       expect(find.byType(ChatThreadScreen), findsOneWidget);
-      expect(dm.read[peer], _t0);
+      expect(dm.read[peer], 1); // local sequence number of r1
       Navigator.of(tester.element(find.byType(ChatThreadScreen))).pop();
       await _pumpFrames(tester);
       expect(find.byKey(const ValueKey('unread_dot')), findsNothing);
-      expect(find.byKey(const ValueKey('messages_unread_dot')), findsNothing);
+      expect(find.byKey(const ValueKey('messages_unread_badge')), findsNothing);
     });
 
     testWidgets('Messages tab empty state', (tester) async {

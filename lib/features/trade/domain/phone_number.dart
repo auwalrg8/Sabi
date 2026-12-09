@@ -117,4 +117,73 @@ class PhoneNumber {
     final m = _shared.firstMatch(content);
     return m == null ? null : normalise(m.group(1));
   }
+
+  // ---------------------------------------------------------------------
+  // Numbers typed in free text (chat messages)
+  // ---------------------------------------------------------------------
+
+  /// Candidate phone numbers in free text, most specific first:
+  /// 1. Nigerian international: `+234 803 123 4567`, `2348031234567`,
+  ///    `00234…`, `+234 (0) 803…`, `+234 0803…`;
+  /// 2. Nigerian local mobile: `0803 123 4567`, `08031234567`,
+  ///    `0803-123-4567` (070/080/081/090/091 prefixes);
+  /// 3. any other `+<country code>` number (validated by [normalise]).
+  /// Not preceded by a letter, digit, `+`, `-`, `#`, `/` or a decimal/
+  /// thousands separator, and not followed by a letter, digit, `,` or `/`
+  /// (a trailing `.` / `-` is fine unless a digit follows).
+  static final RegExp _inText = RegExp(
+    r'(?<![\w+\-#/]|\d[.,])'
+    r'('
+    // (One optional separator - space, dash or dot - before each digit.)
+    r'(?:\+|00)?234[ \-.]?(?:\(0\)[ \-.]?|0)?[789][01]\d(?:[ \-.]?\d){7}'
+    r'|'
+    r'0[789][01]\d(?:[ \-.]?\d){7}'
+    r'|'
+    r'\+[1-9]\d{0,2}(?:[ \-.]?\(?\d{1,4}\)?){2,6}'
+    r')'
+    r'(?![\w,/]|[.\-]\d)',
+  );
+
+  static final RegExp _amountAfter = RegExp(
+    r'^\s*(?:sats?|satoshis?|btc|ngn|naira|usd|k)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _currencyBefore = RegExp(
+    r'(?:[₦$€£]|\bngn|\bn|\busd)\s*$',
+    caseSensitive: false,
+  );
+
+  /// Phone numbers typed anywhere in [text] (chat messages), in order.
+  /// Each match has its position in [text] and the E.164 number.
+  ///
+  /// Conservative to avoid false positives: amounts (with separators, a
+  /// currency sign before or `sats`/`naira`/... after), order numbers and
+  /// other long digit runs (> 15 digits, or digits glued to letters) are not
+  /// matched. Bare local numbers must look like Nigerian mobile numbers;
+  /// other countries need a `+`.
+  static List<PhoneMatch> findAll(String text) {
+    final out = <PhoneMatch>[];
+    for (final m in _inText.allMatches(text)) {
+      final raw = m.group(1)!;
+      final digits = raw.replaceAll(RegExp(r'\D'), '');
+      if (digits.length < 8 || digits.length > 15) continue;
+      if (_amountAfter.hasMatch(text.substring(m.end))) continue;
+      if (_currencyBefore.hasMatch(text.substring(0, m.start))) continue;
+      final e164 = normalise(raw);
+      if (e164 == null) continue;
+      out.add(PhoneMatch(start: m.start, end: m.end, e164: e164));
+    }
+    return out;
+  }
+}
+
+/// A phone number found in text by [PhoneNumber.findAll].
+class PhoneMatch {
+  final int start;
+  final int end;
+  final String e164;
+  const PhoneMatch({required this.start, required this.end, required this.e164});
+
+  @override
+  String toString() => 'PhoneMatch($start-$end)';
 }

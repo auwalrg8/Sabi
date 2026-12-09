@@ -15,6 +15,7 @@ import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart'
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/chat_message_text.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/peer_avatar.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
 
@@ -35,32 +36,65 @@ class ChatThreadScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatThreadScreen> createState() => _ChatThreadScreenState();
 }
 
-class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
+class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
+    with WidgetsBindingObserver {
   final _text = TextEditingController();
+  final _scroll = ScrollController();
   bool _openingListing = false;
   bool _sharingPhone = false;
+
+  /// Distance from the newest message (the list is reversed: offset 0) that
+  /// still counts as "scrolled to the end".
+  static const double _endSlack = 48;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final chat = ref.read(chatControllerProvider.notifier);
-      chat.markRead(widget.peer);
-      chat.refresh().then((_) {
+      _markReadIfSeen();
+      ref.read(chatControllerProvider.notifier).refresh().then((_) {
         // Read the notifier again: the controller is rebuilt (and the old
         // one disposed) when the identity finishes loading.
-        if (mounted) {
-          ref.read(chatControllerProvider.notifier).markRead(widget.peer);
-        }
+        if (mounted) _markReadIfSeen();
       });
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scroll.dispose();
     _text.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _markReadIfSeen();
+  }
+
+  void _onScroll() {
+    if (_atEnd) _markReadIfSeen();
+  }
+
+  bool get _atEnd => !_scroll.hasClients || _scroll.offset <= _endSlack;
+
+  /// The thread is on screen: the top route, app in the foreground.
+  bool get _visible {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    final life = WidgetsBinding.instance.lifecycleState;
+    return life == null || life == AppLifecycleState.resumed;
+  }
+
+  /// Marks the conversation read only when the user can actually see the
+  /// newest messages (thread visible and scrolled to the end).
+  void _markReadIfSeen() {
+    if (!mounted || !_visible || !_atEnd) return;
+    ref.read(chatControllerProvider.notifier).markRead(widget.peer);
   }
 
   void _snack(String text) {
@@ -183,12 +217,14 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final listing = conversation.listing ?? widget.listing;
     final messages = conversation.messages.reversed.toList();
 
-    // New incoming messages while the thread is open count as read.
+    // New incoming messages count as read only while the thread is visible
+    // and scrolled to the newest message.
     ref.listen(chatConversationProvider(widget.peer), (prev, next) {
       if (next.unread) {
-        ref.read(chatControllerProvider.notifier).markRead(widget.peer);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _markReadIfSeen());
       }
     });
+    rememberPeerName(ref, widget.peer);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -222,6 +258,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             Expanded(
               child: ListView.builder(
                 key: const ValueKey('chat_thread'),
+                controller: _scroll,
                 reverse: true,
                 padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 8.h),
                 itemCount: messages.length + 1,
@@ -370,8 +407,8 @@ class _Bubble extends StatelessWidget {
             ),
             SizedBox(height: 3.h),
           ],
-          // Plain text only: links are not tappable.
-          Text(
+          // Plain text; only phone numbers are tappable (links are not).
+          ChatMessageText(
             m.content,
             style: TextStyle(
               color: AppColors.textPrimary,

@@ -1,18 +1,15 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-import 'package:nostr_dart/nostr_dart.dart';
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
 
 /// Pure helper for building signed Nostr events (NIP-01).
 ///
-/// nostr_dart's [Event] constructor computes `id` and `created_at` but leaves
-/// `sig` empty until [Event.sign] is called, and [Event.sign] silently does
-/// nothing for an invalid key. This helper signs and verifies the result so
-/// callers never publish an unsigned event.
+/// Uses [NostrKeys] / [Bip340] (not nostr_dart), so keys whose x-only pubkey
+/// starts with zero hex digits get a correct 64-char pubkey and a valid
+/// signature.
 class NostrEventSigner {
   NostrEventSigner._();
 
-  /// Builds and signs an event with [privateKeyHex] (32-byte hex secret key).
+  /// Builds and signs an event with [privateKeyHex] (32-byte hex secret key;
+  /// shorter hex is left-padded).
   ///
   /// The author pubkey is derived from the private key so the signature
   /// always matches. Returns the NIP-01 JSON map ready for publishing.
@@ -29,44 +26,33 @@ class NostrEventSigner {
     required String content,
     int? createdAt,
   }) {
-    final pubKey = getPublicKey(privateKeyHex);
-    final event = Event(pubKey, kind, tags, content);
-    if (createdAt != null) {
-      event
-        ..createdAt = createdAt
-        ..id = eventId(
-          pubkey: pubKey,
-          createdAt: createdAt,
-          kind: kind,
-          tags: tags,
-          content: content,
-        );
-    }
-    // nostr_dart's BIP-340 signer occasionally (~1-2% of calls) produces a
-    // signature that does not verify (it is 126 hex chars instead of 128).
-    // Signing again uses fresh aux randomness, so a few retries make this
-    // reliable; a bad key still fails every attempt and throws below.
-    for (var attempt = 0; attempt < 5; attempt++) {
-      event.sign(privateKeyHex);
-      if (event.sig.isNotEmpty && event.isValid && event.isSigned) {
-        return event.toJson();
-      }
-    }
-    throw StateError('Failed to sign Nostr event');
+    final pubKey = NostrKeys.publicKey(privateKeyHex);
+    final created = createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final id = eventId(
+      pubkey: pubKey,
+      createdAt: created,
+      kind: kind,
+      tags: tags,
+      content: content,
+    );
+    final sig = NostrKeys.signId(privateKeyHex, id);
+    return {
+      'id': id,
+      'pubkey': pubKey,
+      'created_at': created,
+      'kind': kind,
+      'tags': tags,
+      'content': content,
+      'sig': sig,
+    };
   }
 
+  /// True if the event's id matches its content and its Schnorr signature
+  /// verifies. Never throws.
+  static bool verify(Map<String, dynamic> event) => NostrKeys.verifyEvent(event);
+
   /// Random private key for one-time use (e.g. NIP-59 gift wraps).
-  ///
-  /// nostr_dart's `getPublicKey` drops leading zero hex digits, so for
-  /// about 1 in 16 random keys it returns a 63-character pubkey that its own
-  /// `Event` constructor then rejects. Such keys are skipped.
-  static String generateEphemeralKey() {
-    for (var attempt = 0; attempt < 64; attempt++) {
-      final key = generatePrivateKey();
-      if (key.length == 64 && getPublicKey(key).length == 64) return key;
-    }
-    throw StateError('Failed to generate a key');
-  }
+  static String generateEphemeralKey() => NostrKeys.generatePrivateKey();
 
   /// NIP-01 event id: sha256 of `[0, pubkey, created_at, kind, tags,
   /// content]` serialized as JSON.
@@ -76,10 +62,11 @@ class NostrEventSigner {
     required int kind,
     required List<List<String>> tags,
     required String content,
-  }) =>
-      sha256
-          .convert(
-            utf8.encode(jsonEncode([0, pubkey, createdAt, kind, tags, content])),
-          )
-          .toString();
+  }) => NostrKeys.eventId(
+    pubkey: pubkey,
+    createdAt: createdAt,
+    kind: kind,
+    tags: tags,
+    content: content,
+  );
 }

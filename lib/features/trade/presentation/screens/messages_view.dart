@@ -7,12 +7,14 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/chat_settings_sheet.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/peer_avatar.dart';
 
 import 'chat_thread_screen.dart';
 
 /// Trade > Messages: private (NIP-17) conversations, newest first. New
-/// messages are fetched when the view opens and on pull to refresh.
+/// messages are fetched when the view opens, on pull to refresh and when the
+/// app resumes on the Trade tab. The gear opens the Chat settings sheet.
 class MessagesView extends ConsumerStatefulWidget {
   const MessagesView({super.key});
 
@@ -36,6 +38,26 @@ class _MessagesViewState extends ConsumerState<MessagesView> {
     final notifier = ref.read(chatControllerProvider.notifier);
 
     final children = <Widget>[
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Private messages (NIP-17)',
+              style: AppText.caption,
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('chat_settings'),
+            tooltip: 'Chat settings',
+            onPressed: () => showChatSettingsSheet(context),
+            icon: Icon(
+              Iconsax.setting_2,
+              size: 20.sp,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
       if (state.offline)
         Padding(
           padding: EdgeInsets.only(bottom: 10.h),
@@ -102,6 +124,7 @@ class ConversationTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = conversation;
     final last = c.last;
+    rememberPeerName(ref, c.peer);
     final preview = switch (last.status) {
       ChatStatus.failed => 'Not sent: ${last.content}',
       _ when last.outgoing => 'You: ${last.content}',
@@ -164,14 +187,9 @@ class ConversationTile extends ConsumerWidget {
                     ),
                     if (c.unread) ...[
                       SizedBox(width: 8.w),
-                      Container(
+                      SabiCountBadge(
                         key: const ValueKey('unread_dot'),
-                        width: 9.w,
-                        height: 9.w,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
+                        count: c.unreadCount,
                       ),
                     ],
                   ],

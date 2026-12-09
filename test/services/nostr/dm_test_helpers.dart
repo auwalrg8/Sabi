@@ -1,9 +1,10 @@
-import 'package:nostr_dart/nostr_dart.dart' as nostr;
 import 'package:sabi_wallet/features/trade/data/dm_service.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
 import 'package:sabi_wallet/services/nostr/nip17_gift_wrap.dart';
 import 'package:sabi_wallet/services/nostr/nip44.dart';
 import 'package:sabi_wallet/services/nostr/nostr_event_signer.dart';
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
+import 'package:sabi_wallet/services/nostr/relay_pool_manager.dart';
 
 /// Fixed test-only keys (never real user keys).
 const aliceKey =
@@ -13,7 +14,7 @@ const bobKey =
 const carolKey =
     '3b5a0d4c6c1f8a2e9d7b6a5c4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f';
 
-String pubOf(String priv) => nostr.getPublicKey(priv);
+String pubOf(String priv) => NostrKeys.publicKey(priv);
 
 /// [NostrDmIdentity] over a raw test key.
 class KeyDmIdentity implements NostrDmIdentity {
@@ -64,6 +65,10 @@ class FakeDmRelays implements DmRelayClient {
   final List<({Map<String, dynamic> filter, List<String> relays})> fetches =
       [];
 
+  /// Whether each fetch / publish opted into NIP-42 auth.
+  final List<bool> fetchAuth = [];
+  final List<bool> publishAuth = [];
+
   /// Seeds an event on [relays].
   void seed(Map<String, dynamic> event, List<String> relays) =>
       published.add((event: event, relays: relays));
@@ -78,8 +83,10 @@ class FakeDmRelays implements DmRelayClient {
     Map<String, dynamic> filter, {
     required List<String> relays,
     Duration timeout = const Duration(seconds: 8),
+    RelayAuthSigner? auth,
   }) async {
     fetches.add((filter: filter, relays: relays));
+    fetchAuth.add(auth != null);
     if (offline) return null;
     final out = <String, NostrEvent>{};
     for (final p in published) {
@@ -94,7 +101,9 @@ class FakeDmRelays implements DmRelayClient {
   Future<int> publish(
     Map<String, dynamic> event, {
     required List<String> relays,
+    RelayAuthSigner? auth,
   }) async {
+    publishAuth.add(auth != null);
     if (offline) return 0;
     published.add((event: event, relays: List.of(relays)));
     return relays.length;

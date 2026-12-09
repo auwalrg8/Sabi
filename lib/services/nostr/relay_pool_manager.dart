@@ -1,16 +1,85 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'models/models.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Relay connection status
 enum RelayStatus { connecting, connected, disconnected, error }
 
+/// Signs a Nostr event with the user's identity (same shape as
+/// `NostrProfileService.signEvent` / `NostrDmIdentity.signEvent`). Passed per
+/// call to opt into NIP-42 relay authentication; returns null when signing is
+/// not possible.
+typedef RelayAuthSigner =
+    Map<String, dynamic>? Function({
+      required int kind,
+      required String content,
+      required List<List<String>> tags,
+      int? createdAt,
+    });
+
+/// NIP-42 client authentication event kind.
+const int kRelayAuthKind = 22242;
+
+/// Minimal websocket used by [RelayConnection] (a real [WebSocket] in the
+/// app, a fake in tests).
+abstract class RelaySocket {
+  Stream<dynamic> get stream;
+  void add(String data);
+  Future<void> close();
+}
+
+/// Opens a [RelaySocket] to a relay URL.
+typedef RelaySocketConnector = Future<RelaySocket> Function(String url);
+
+class _IoRelaySocket implements RelaySocket {
+  _IoRelaySocket(this._ws);
+  final WebSocket _ws;
+  @override
+  Stream<dynamic> get stream => _ws;
+  @override
+  void add(String data) => _ws.add(data);
+  @override
+  Future<void> close() => _ws.close();
+}
+
+Future<RelaySocket> _ioConnect(String url) async => _IoRelaySocket(
+  await WebSocket.connect(url).timeout(
+    const Duration(seconds: 5),
+    onTimeout: () => throw TimeoutException('Connection timeout'),
+  ),
+);
+
+/// An auth-enabled subscription (kept so it can be re-sent after NIP-42
+/// authentication).
+class _AuthSub {
+  _AuthSub(this.filter, this.signer);
+  final Map<String, dynamic> filter;
+  final RelayAuthSigner signer;
+  bool retried = false;
+
+  /// Closed with `auth-required:`, waiting for authentication.
+  bool waiting = false;
+}
+
+/// An auth-enabled publish waiting for the relay's OK.
+class _AuthPublish {
+  _AuthPublish(this.event, this.signer);
+  final Map<String, dynamic> event;
+  final RelayAuthSigner signer;
+  final Completer<bool> result = Completer<bool>();
+  bool retried = false;
+  bool waiting = false;
+}
+
 /// Individual relay connection with health monitoring
 class RelayConnection {
   final String url;
-  WebSocket? _socket;
+  final RelaySocketConnector _connector;
+  RelaySocket? _socket;
   RelayStatus _status = RelayStatus.disconnected;
   DateTime? _lastConnected;
   DateTime? _lastMessageReceived;
@@ -27,7 +96,28 @@ class RelayConnection {
   final StreamController<NostrEvent> _eventController =
       StreamController.broadcast();
 
-  RelayConnection(this.url);
+  // NIP-42 state. Authentication happens only for calls that pass a
+  // [RelayAuthSigner] (opt-in, e.g. the DM relays), never automatically.
+  String? _challenge;
+  String? _authedPubkey;
+  String? _authEventId;
+  Timer? _authTimeout;
+  final Map<String, _AuthSub> _authSubs = {};
+  final Map<String, _AuthPublish> _authPublishes = {};
+
+  /// How long to wait for the relay's OK to our AUTH event before retrying
+  /// the pending requests anyway.
+  static Duration authOkTimeout = const Duration(seconds: 4);
+
+  /// How long an auth-enabled publish waits for the relay's OK. Without an
+  /// answer the event counts as sent (same as publishes without auth).
+  static Duration publishOkTimeout = const Duration(seconds: 6);
+
+  RelayConnection(this.url, {RelaySocketConnector? connector})
+    : _connector = connector ?? _ioConnect;
+
+  /// Pubkey this connection authenticated as (NIP-42), if any.
+  String? get authenticatedPubkey => _authedPubkey;
 
   RelayStatus get status => _status;
   bool get isConnected => _status == RelayStatus.connected && _socket != null;
@@ -57,15 +147,16 @@ class RelayConnection {
   /// Connect to the relay
   Future<bool> connect() async {
     if (isConnected) return true;
+    _closing = false;
 
     _status = RelayStatus.connecting;
     final startTime = DateTime.now();
 
     try {
-      _socket = await WebSocket.connect(url).timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => throw TimeoutException('Connection timeout'),
-      );
+      _socket = await _connector(url);
+      _challenge = null;
+      _authedPubkey = null;
+      _authEventId = null;
 
       _status = RelayStatus.connected;
       _lastConnected = DateTime.now();
@@ -78,7 +169,7 @@ class RelayConnection {
       LoggerService.info('Connected to $url (${latency}ms)');
 
       // Listen for messages
-      _socket!.listen(
+      _socket!.stream.listen(
         _handleMessage,
         onError: (error) {
           LoggerService.error('Relay error ($url): $error');
@@ -104,12 +195,23 @@ class RelayConnection {
     }
   }
 
+  /// Set by [disconnect] (until the next [connect]) so closing the socket
+  /// does not schedule a reconnect.
+  bool _closing = false;
+
   /// Disconnect from the relay
   Future<void> disconnect() async {
+    _closing = true;
     _pingTimer?.cancel();
     _reconnectTimer?.cancel();
+    _authTimeout?.cancel();
     _subscriptions.clear();
     _eoseHandlers.clear();
+    _authSubs.clear();
+    for (final p in _authPublishes.values) {
+      if (!p.result.isCompleted) p.result.complete(false);
+    }
+    _authPublishes.clear();
 
     if (_socket != null) {
       try {
@@ -118,6 +220,7 @@ class RelayConnection {
       _socket = null;
     }
     _status = RelayStatus.disconnected;
+    _reconnectTimer?.cancel();
   }
 
   static int _subCounter = 0;
@@ -126,15 +229,27 @@ class RelayConnection {
   ///
   /// [onEose] is called once when the relay sends EOSE (end of stored events)
   /// for this subscription.
+  ///
+  /// With [auth], the connection answers NIP-42 challenges with that signer
+  /// for this subscription: it authenticates first if the relay already sent
+  /// a challenge, and re-sends the REQ once after a `CLOSED` with an
+  /// `auth-required:` reason. Without it, no AUTH is ever sent.
   String subscribe(
     Map<String, dynamic> filter,
     Function(NostrEvent) onEvent, {
     void Function()? onEose,
+    RelayAuthSigner? auth,
   }) {
     final subId =
         'sub_${DateTime.now().millisecondsSinceEpoch}_${_subCounter++}';
     _subscriptions[subId] = onEvent;
     if (onEose != null) _eoseHandlers[subId] = onEose;
+    if (auth != null) {
+      _authSubs[subId] = _AuthSub(filter, auth);
+      if (isConnected && _challenge != null && _authedPubkey == null) {
+        _authenticate(auth);
+      }
+    }
 
     if (isConnected) {
       final req = jsonEncode(['REQ', subId, filter]);
@@ -148,6 +263,7 @@ class RelayConnection {
   void unsubscribe(String subId) {
     _subscriptions.remove(subId);
     _eoseHandlers.remove(subId);
+    _authSubs.remove(subId);
 
     if (isConnected) {
       final close = jsonEncode(['CLOSE', subId]);
@@ -155,9 +271,19 @@ class RelayConnection {
     }
   }
 
-  /// Publish an event
-  Future<bool> publish(Map<String, dynamic> event) async {
+  /// Publish an event.
+  ///
+  /// Without [auth] this returns true once the event was written to the
+  /// socket (the relay's OK is not awaited). With [auth] (NIP-42 opt-in) it
+  /// authenticates first when the relay sent a challenge, waits for the OK
+  /// (up to [publishOkTimeout]; no answer counts as sent), and after an
+  /// `auth-required:` rejection authenticates and re-sends the event once.
+  Future<bool> publish(
+    Map<String, dynamic> event, {
+    RelayAuthSigner? auth,
+  }) async {
     if (!isConnected) return false;
+    if (auth != null) return _publishWithAuth(event, auth);
 
     try {
       final eventMsg = jsonEncode(['EVENT', event]);
@@ -170,6 +296,105 @@ class RelayConnection {
       return false;
     }
   }
+
+  Future<bool> _publishWithAuth(
+    Map<String, dynamic> event,
+    RelayAuthSigner auth,
+  ) async {
+    final id = event['id'];
+    if (id is! String) return false;
+    final pending = _AuthPublish(event, auth);
+    _authPublishes[id] = pending;
+    if (_challenge != null && _authedPubkey == null) _authenticate(auth);
+    try {
+      _socket!.add(jsonEncode(['EVENT', event]));
+    } catch (e) {
+      _authPublishes.remove(id);
+      _failedRequests++;
+      LoggerService.error('Failed to publish to $url: $e');
+      return false;
+    }
+    final ok = await pending.result.future.timeout(
+      publishOkTimeout,
+      onTimeout: () => true,
+    );
+    _authPublishes.remove(id);
+    ok ? _successfulRequests++ : _failedRequests++;
+    return ok;
+  }
+
+  /// Sends a signed kind 22242 event for the current challenge (NIP-42).
+  /// Returns false when there is no challenge or signing failed.
+  bool _authenticate(RelayAuthSigner signer) {
+    final challenge = _challenge;
+    if (challenge == null || !isConnected) return false;
+    if (_authEventId != null) return true; // already in flight
+    final Map<String, dynamic>? event;
+    try {
+      event = signer(
+        kind: kRelayAuthKind,
+        content: '',
+        tags: [
+          ['relay', url],
+          ['challenge', challenge],
+        ],
+      );
+    } catch (e) {
+      LoggerService.warn('NIP-42 auth signing failed ($url): ${e.runtimeType}');
+      return false;
+    }
+    if (event == null || event['id'] is! String) {
+      LoggerService.warn('NIP-42 auth not possible for $url (no signer)');
+      return false;
+    }
+    _authEventId = event['id'] as String;
+    _socket!.add(jsonEncode(['AUTH', event]));
+    LoggerService.debug('NIP-42 AUTH sent to $url');
+    _authTimeout?.cancel();
+    _authTimeout = Timer(authOkTimeout, () {
+      if (_authEventId == event!['id']) {
+        _authEventId = null;
+        _retryAfterAuth();
+      }
+    });
+    _pendingAuthPubkey = event['pubkey'] as String?;
+    return true;
+  }
+
+  String? _pendingAuthPubkey;
+
+  /// Re-sends requests that were refused with `auth-required:`.
+  void _retryAfterAuth() {
+    if (!isConnected) return;
+    for (final e in _authSubs.entries) {
+      if (!e.value.waiting) continue;
+      e.value.waiting = false;
+      _socket!.add(jsonEncode(['REQ', e.key, e.value.filter]));
+    }
+    for (final p in _authPublishes.values) {
+      if (!p.waiting) continue;
+      p.waiting = false;
+      _socket!.add(jsonEncode(['EVENT', p.event]));
+    }
+  }
+
+  /// Gives up on requests waiting for authentication.
+  void _failWaiting() {
+    for (final id in [
+      for (final e in _authSubs.entries)
+        if (e.value.waiting) e.key,
+    ]) {
+      _authSubs.remove(id);
+      _subscriptions.remove(id);
+      _eoseHandlers.remove(id)?.call();
+    }
+    for (final p in _authPublishes.values) {
+      if (p.waiting && !p.result.isCompleted) p.result.complete(false);
+    }
+  }
+
+  static bool _isAuthRequired(Object? reason) =>
+      reason is String && reason.startsWith('auth-required:');
 
   void _handleMessage(dynamic data) {
     _lastMessageReceived = DateTime.now();
@@ -207,16 +432,71 @@ class RelayConnection {
 
         case 'CLOSED':
           // Relay refused or ended the subscription (NIP-01): no more
-          // stored events will come, so treat it like EOSE.
+          // stored events will come, so treat it like EOSE - unless it asks
+          // for NIP-42 auth on an auth-enabled subscription that was not
+          // retried yet: authenticate, then re-send the REQ once.
           if (message.length >= 2) {
             final subId = message[1] as String;
+            final reason = message.length > 2 ? message[2] : null;
+            final pending = _authSubs[subId];
+            if (pending != null &&
+                !pending.retried &&
+                _isAuthRequired(reason)) {
+              pending
+                ..retried = true
+                ..waiting = true;
+              if (_authedPubkey != null) {
+                // Authenticated already (e.g. the REQ raced the AUTH): retry.
+                _retryAfterAuth();
+              } else {
+                // Without a challenge yet, the next AUTH message triggers it.
+                _authenticate(pending.signer);
+              }
+              break;
+            }
+            _authSubs.remove(subId);
             _subscriptions.remove(subId);
             _eoseHandlers.remove(subId)?.call();
           }
           break;
 
         case 'OK':
-          // Event published successfully
+          if (message.length >= 3) {
+            final id = message[1];
+            final accepted = message[2] == true;
+            final reason = message.length > 3 ? message[3] : null;
+            if (id is String && id == _authEventId) {
+              _authTimeout?.cancel();
+              _authEventId = null;
+              if (accepted) {
+                _authedPubkey = _pendingAuthPubkey;
+                LoggerService.debug('NIP-42 authenticated to $url');
+                _retryAfterAuth();
+              } else {
+                LoggerService.warn('NIP-42 auth rejected by $url');
+                _failWaiting();
+              }
+              break;
+            }
+            final pending = id is String ? _authPublishes[id] : null;
+            if (pending != null) {
+              if (!accepted &&
+                  !pending.retried &&
+                  _isAuthRequired(reason)) {
+                pending
+                  ..retried = true
+                  ..waiting = true;
+                if (_authedPubkey != null) {
+                  _retryAfterAuth();
+                } else {
+                  _authenticate(pending.signer);
+                }
+              } else if (!pending.result.isCompleted) {
+                pending.result.complete(accepted);
+              }
+              break;
+            }
+          }
           _successfulRequests++;
           break;
 
@@ -227,8 +507,21 @@ class RelayConnection {
           break;
 
         case 'AUTH':
-          // NIP-42 authentication required - not implemented yet
-          LoggerService.debug('Auth required for $url (not implemented)');
+          // NIP-42 challenge. Remembered; answered only for auth-enabled
+          // requests (opt-in per call).
+          if (message.length >= 2 && message[1] is String) {
+            _challenge = message[1] as String;
+            _authedPubkey = null;
+            _authEventId = null;
+            RelayAuthSigner? signer;
+            for (final sub in _authSubs.values) {
+              signer ??= sub.signer;
+            }
+            for (final p in _authPublishes.values) {
+              signer ??= p.signer;
+            }
+            if (signer != null) _authenticate(signer);
+          }
           break;
       }
     } catch (e) {
@@ -239,8 +532,12 @@ class RelayConnection {
   void _handleDisconnect() {
     _status = RelayStatus.disconnected;
     _socket = null;
+    _authTimeout?.cancel();
+    _challenge = null;
+    _authedPubkey = null;
+    _authEventId = null;
     _pingTimer?.cancel();
-    _scheduleReconnect();
+    if (!_closing) _scheduleReconnect();
   }
 
   void _scheduleReconnect() {
@@ -302,7 +599,18 @@ class RelayConnection {
 class RelayPoolManager {
   static final RelayPoolManager _instance = RelayPoolManager._internal();
   factory RelayPoolManager() => _instance;
-  RelayPoolManager._internal();
+  RelayPoolManager._internal() : _connector = null;
+
+  /// A separate pool (not the app singleton) whose connections use
+  /// [connector], e.g. a fake relay in tests.
+  @visibleForTesting
+  RelayPoolManager.withConnector(RelaySocketConnector connector)
+    : _connector = connector;
+
+  final RelaySocketConnector? _connector;
+
+  RelayConnection _newConnection(String url) =>
+      RelayConnection(url, connector: _connector);
 
   /// Comprehensive relay list (55+ relays) for maximum DM coverage
   /// Organized by tier for intelligent connection management
@@ -387,7 +695,7 @@ class RelayPoolManager {
 
     // Create relay connections
     for (final url in relays) {
-      _relays[url] = RelayConnection(url);
+      _relays[url] = _newConnection(url);
     }
 
     // Connect to all relays in parallel
@@ -471,16 +779,24 @@ class RelayPoolManager {
 
   /// Publish an event to all connected relays, or to [relayUrls] if given
   /// (falling back to the pool when none of them is reachable).
+  ///
+  /// [auth] opts into NIP-42 authentication (see [RelayConnection.publish]),
+  /// only towards the relays in [relayUrls], never the fallback pool.
   Future<int> publish(
     Map<String, dynamic> event, {
     List<String>? relayUrls,
+    RelayAuthSigner? auth,
   }) async {
     int successCount = 0;
     final targets = await _selectRelays(relayUrls);
 
     await Future.wait(
       targets.map((relay) async {
-        if (await relay.publish(event)) {
+        final relayAuth =
+            auth != null && (relayUrls?.contains(relay.url) ?? false)
+                ? auth
+                : null;
+        if (await relay.publish(event, auth: relayAuth)) {
           successCount++;
         }
       }),
@@ -500,6 +816,9 @@ class RelayPoolManager {
   /// With [waitForEose] a relay only counts as "responded" once it sent EOSE,
   /// and the fetch completes when every queried relay has (or on timeout),
   /// instead of the default 500 ms heuristic.
+  ///
+  /// [auth] opts into NIP-42 authentication (see
+  /// [RelayConnection.subscribe]), only on the relays in [relayUrls].
   Future<List<NostrEvent>> fetch({
     required Map<String, dynamic> filter,
     int timeoutSeconds = 8,
@@ -508,6 +827,7 @@ class RelayPoolManager {
     bool earlyComplete = true, // Complete early when we have enough events
     List<String>? relayUrls,
     bool waitForEose = false,
+    RelayAuthSigner? auth,
   }) async {
     final events = <String, NostrEvent>{};
     final completer = Completer<List<NostrEvent>>();
@@ -577,6 +897,10 @@ class RelayPoolManager {
                   checkEarlyComplete();
                 }
                 : null,
+        auth:
+            auth != null && (relayUrls?.contains(relay.url) ?? false)
+                ? auth
+                : null,
       );
       subscriptions[subId] = relay.url;
 
@@ -624,7 +948,7 @@ class RelayPoolManager {
   Future<void> addRelay(String url) async {
     if (_relays.containsKey(url)) return;
 
-    final relay = RelayConnection(url);
+    final relay = _newConnection(url);
     _relays[url] = relay;
     await relay.connect();
 

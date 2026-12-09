@@ -253,11 +253,15 @@ class SabiTabItem {
     required this.icon,
     required this.label,
     this.activeIcon,
+    this.badgeCount = 0,
   });
 
   final IconData icon;
   final IconData? activeIcon;
   final String label;
+
+  /// Unread count shown as a [SabiCountBadge] on the icon (hidden at 0).
+  final int badgeCount;
 }
 
 /// Bottom navigation bar in the website mockup style: outline icons,
@@ -323,7 +327,10 @@ class _TabButton extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      label: item.label,
+      label:
+          item.badgeCount > 0
+              ? '${item.label}, ${item.badgeCount} unread'
+              : item.label,
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
@@ -341,10 +348,24 @@ class _TabButton extends StatelessWidget {
                         : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
-              child: Icon(
-                selected ? (item.activeIcon ?? item.icon) : item.icon,
-                color: color,
-                size: 22.sp,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    selected ? (item.activeIcon ?? item.icon) : item.icon,
+                    color: color,
+                    size: 22.sp,
+                  ),
+                  if (item.badgeCount > 0)
+                    Positioned(
+                      right: -10.w,
+                      top: -6.h,
+                      child: SabiCountBadge(
+                        key: ValueKey('tab_badge_${item.label}'),
+                        count: item.badgeCount,
+                      ),
+                    ),
+                ],
               ),
             ),
             SizedBox(height: 4.h),

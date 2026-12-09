@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:nostr_dart/nostr_dart.dart' as nostr;
 import 'package:sabi_wallet/services/nostr/nip44.dart';
 import 'package:sabi_wallet/services/nostr/nostr_event_signer.dart';
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// NIP-17 private direct message (chat message rumor).
@@ -71,6 +71,46 @@ class ProfileServiceDmIdentity implements NostrDmIdentity {
   @override
   String? nip44Decrypt(String peerPubkey, String payload) =>
       _profile.nip44Decrypt(peerPubkey, payload);
+}
+
+/// [NostrDmIdentity] over a raw private key held in memory, for the
+/// background message check (which must not initialise the full profile
+/// service). Never log the key.
+class PrivateKeyDmIdentity implements NostrDmIdentity {
+  PrivateKeyDmIdentity(String privateKeyHex)
+    : _priv = NostrKeys.normalizePrivateKey(privateKeyHex),
+      pubkey = NostrKeys.publicKey(privateKeyHex);
+
+  final String _priv;
+  final Map<String, List<int>> _conversationKeys = {};
+
+  @override
+  final String pubkey;
+
+  @override
+  Map<String, dynamic>? signEvent({
+    required int kind,
+    required String content,
+    required List<List<String>> tags,
+    int? createdAt,
+  }) => NostrEventSigner.signEventJson(
+    privateKeyHex: _priv,
+    kind: kind,
+    tags: tags,
+    content: content,
+    createdAt: createdAt,
+  );
+
+  List<int> _key(String peer) =>
+      _conversationKeys[peer] ??= Nip44.conversationKey(_priv, peer);
+
+  @override
+  String? nip44Encrypt(String peerPubkey, String plaintext) =>
+      Nip44.encrypt(plaintext, _key(peerPubkey));
+
+  @override
+  String? nip44Decrypt(String peerPubkey, String payload) =>
+      Nip44.decrypt(payload, _key(peerPubkey));
 }
 
 /// Thrown when a gift wrap cannot be built or opened. Messages never contain
@@ -346,14 +386,8 @@ class GiftWrap {
 
   /// True if the event's id matches its content and its Schnorr signature
   /// verifies.
-  static bool isAuthentic(Map<String, dynamic> event) {
-    try {
-      final ev = nostr.Event.fromJson(event);
-      return ev.isValid && ev.isSigned;
-    } catch (_) {
-      return false;
-    }
-  }
+  static bool isAuthentic(Map<String, dynamic> event) =>
+      NostrEventSigner.verify(event);
 }
 
 /// NIP-17 kind 10050 DM relay list helpers.

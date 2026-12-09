@@ -57,6 +57,13 @@ class ChatMessage {
   /// yet (so they can be retried).
   final Map<String, dynamic>? rumor;
 
+  /// Local receive order: a per-identity, monotonically increasing number
+  /// assigned when the message is first stored (0 = not stored yet). Read
+  /// state is based on it, not on [createdAt]: NIP-17 messages can arrive
+  /// late (relays, other devices) with an older rumor timestamp, and must
+  /// still count as unread.
+  final int seq;
+
   const ChatMessage({
     required this.id,
     required this.peer,
@@ -68,6 +75,7 @@ class ChatMessage {
     this.listingAddress,
     this.listingTitle,
     this.rumor,
+    this.seq = 0,
   });
 
   ListingRef? get listing =>
@@ -81,6 +89,7 @@ class ChatMessage {
     ChatStatus? status,
     Map<String, dynamic>? rumor,
     bool clearRumor = false,
+    int? seq,
   }) => ChatMessage(
     id: id,
     peer: peer,
@@ -92,6 +101,7 @@ class ChatMessage {
     listingAddress: listingAddress,
     listingTitle: listingTitle,
     rumor: clearRumor ? null : (rumor ?? this.rumor),
+    seq: seq ?? this.seq,
   );
 
   Map<String, dynamic> toJson() => {
@@ -105,6 +115,7 @@ class ChatMessage {
     if (listingAddress != null) 'a': listingAddress,
     if (listingTitle != null) 'subject': listingTitle,
     if (rumor != null) 'rumor': rumor,
+    if (seq > 0) 'seq': seq,
   };
 
   /// Null when the stored map is unreadable.
@@ -125,6 +136,7 @@ class ChatMessage {
         listingAddress: json['a'] as String?,
         listingTitle: json['subject'] as String?,
         rumor: rumor is Map ? _deepCopy(rumor) : null,
+        seq: json['seq'] is int ? json['seq'] as int : 0,
       );
     } catch (_) {
       return null;
@@ -159,13 +171,26 @@ class ChatConversation {
 
   /// Oldest first.
   final List<ChatMessage> messages;
-  final bool unread;
+
+  /// Incoming messages the user has not seen yet.
+  final int unreadCount;
 
   const ChatConversation({
     required this.peer,
     required this.messages,
-    required this.unread,
+    this.unreadCount = 0,
   });
+
+  bool get unread => unreadCount > 0;
+
+  /// Highest local [ChatMessage.seq] in the conversation (0 when empty).
+  int get maxSeq {
+    var max = 0;
+    for (final m in messages) {
+      if (m.seq > max) max = m.seq;
+    }
+    return max;
+  }
 
   ChatMessage get last => messages.last;
 
@@ -178,12 +203,12 @@ class ChatConversation {
     return null;
   }
 
-  /// Groups [messages] by peer, newest conversation first. A conversation is
-  /// unread when it has an incoming message newer than its read mark in
-  /// [readUpTo] (unix seconds per peer).
+  /// Groups [messages] by peer, newest conversation first. Unread = incoming
+  /// messages whose local [ChatMessage.seq] is above the conversation's read
+  /// mark in [readUpToSeq] (per peer). Sent messages never count.
   static List<ChatConversation> group(
     Iterable<ChatMessage> messages,
-    Map<String, int> readUpTo,
+    Map<String, int> readUpToSeq,
   ) {
     final byPeer = <String, List<ChatMessage>>{};
     for (final m in messages) {
@@ -194,11 +219,13 @@ class ChatConversation {
         ChatConversation(
           peer: e.key,
           messages: e.value..sort(ChatMessage.compare),
-          unread: e.value.any(
-            (m) => !m.outgoing && m.createdAt > (readUpTo[e.key] ?? 0),
-          ),
+          unreadCount: countUnread(e.value, readUpToSeq[e.key] ?? 0),
         ),
     ]..sort((a, b) => ChatMessage.compare(b.last, a.last));
     return out;
   }
+
+  /// Incoming messages in [messages] with a seq above [readUpToSeq].
+  static int countUnread(Iterable<ChatMessage> messages, int readUpToSeq) =>
+      messages.where((m) => !m.outgoing && m.seq > readUpToSeq).length;
 }

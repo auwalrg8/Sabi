@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:nostr_dart/nostr_dart.dart' as nostr;
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/services/nostr/event_cache_service.dart';
@@ -447,14 +447,7 @@ class MarketplaceService {
   }
 
   /// True if the event id matches its content and the signature verifies.
-  static bool isAuthentic(NostrEvent e) {
-    try {
-      final ev = nostr.Event.fromJson(e.toJson());
-      return ev.isValid && ev.isSigned;
-    } catch (_) {
-      return false;
-    }
-  }
+  static bool isAuthentic(NostrEvent e) => NostrKeys.verifyEvent(e.toJson());
 
   static int _createdSecs(MarketplaceListing l) =>
       (l.createdAt?.millisecondsSinceEpoch ?? 0) ~/ 1000;

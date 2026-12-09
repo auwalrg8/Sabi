@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/trade/data/chat_settings.dart';
 import 'package:sabi_wallet/features/trade/data/chat_store.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
@@ -18,12 +19,15 @@ class DmException implements Exception {
 
 /// Result of fetching new gift wraps.
 class DmSyncResult {
-  /// New messages stored.
-  final int received;
+  /// New messages stored (incoming, plus own messages restored from
+  /// self-copies), with their local sequence numbers.
+  final List<ChatMessage> newMessages;
 
   /// No relay could be reached.
   final bool offline;
-  const DmSyncResult({this.received = 0, this.offline = false});
+  const DmSyncResult({this.newMessages = const [], this.offline = false});
+
+  int get received => newMessages.length;
 }
 
 /// Private chat for the Trade tab (NIP-17). Overridden with fakes in tests.
@@ -34,10 +38,17 @@ abstract class DmService {
   /// Stored messages for the current identity, oldest first.
   Future<List<ChatMessage>> loadMessages();
 
-  /// peer -> unix seconds read up to.
+  /// peer -> highest local sequence number ([ChatMessage.seq]) seen.
   Future<Map<String, int>> loadReadState();
 
-  Future<void> markRead(String peer, int upToSecs);
+  /// Moves [peer]'s read mark forward to [upToSeq].
+  Future<void> markRead(String peer, int upToSeq);
+
+  /// Display names remembered for peers (for notifications).
+  Future<Map<String, String>> peerNames();
+
+  /// Remembers [peer]'s display name locally (encrypted chat store).
+  Future<void> rememberPeerName(String peer, String name);
 
   /// Creates and stores an outgoing message (status sending). Call
   /// [deliver] next to publish it.
@@ -56,18 +67,23 @@ abstract class DmService {
 }
 
 /// Relay transport for DMs, with explicit relay sets.
+///
+/// [auth] opts into NIP-42: relays in [relays] that send an AUTH challenge
+/// (or refuse with `auth-required:`) get a signed kind 22242 event from it.
 abstract class DmRelayClient {
   /// One-shot query; null when no relay could be reached.
   Future<List<NostrEvent>?> fetch(
     Map<String, dynamic> filter, {
     required List<String> relays,
     Duration timeout,
+    RelayAuthSigner? auth,
   });
 
-  /// Number of relays the event was sent to.
+  /// Number of relays that took the event.
   Future<int> publish(
     Map<String, dynamic> event, {
     required List<String> relays,
+    RelayAuthSigner? auth,
   });
 }
 
@@ -82,6 +98,7 @@ class RelayPoolDmClient implements DmRelayClient {
     Map<String, dynamic> filter, {
     required List<String> relays,
     Duration timeout = const Duration(seconds: 8),
+    RelayAuthSigner? auth,
   }) async {
     final reachable = await _pool.connectRelays(relays);
     if (reachable.isEmpty && _pool.connectedCount == 0) return null;
@@ -91,6 +108,7 @@ class RelayPoolDmClient implements DmRelayClient {
       maxEvents: 2000,
       relayUrls: relays,
       waitForEose: true,
+      auth: auth,
     );
   }
 
@@ -98,39 +116,43 @@ class RelayPoolDmClient implements DmRelayClient {
   Future<int> publish(
     Map<String, dynamic> event, {
     required List<String> relays,
-  }) => _pool.publish(event, relayUrls: relays);
+    RelayAuthSigner? auth,
+  }) => _pool.publish(event, relayUrls: relays, auth: auth);
 }
 
 /// NIP-17 private messages: kind 14 rumors, sealed (kind 13) and gift
 /// wrapped (kind 1059) with NIP-44, sent to the recipient's kind 10050 relays
 /// (falling back to the marketplace relays), plus a self-copy.
+///
+/// All relay calls opt into NIP-42 auth with the user's identity (DM inbox
+/// relays often require it to read kind 1059 addressed to you).
 class NostrDmService implements DmService {
   NostrDmService({
     DmRelayClient? relays,
     NostrDmIdentity? identity,
     ChatStore? store,
+    ChatSettingsStore? settings,
     this.defaultRelays = kMarketplaceRelays,
-    this.publishRelayListOnFirstSend = true,
     DateTime Function()? now,
     Random? random,
   }) : _relays = relays ?? RelayPoolDmClient(),
        _identity = identity ?? ProfileServiceDmIdentity(),
        _store = store ?? ChatStore(HiveChatKeyValue()),
+       _settings = settings ?? SharedPrefsChatSettingsStore(),
        _now = now ?? DateTime.now,
        _random = random;
 
   final DmRelayClient _relays;
   final NostrDmIdentity _identity;
   final ChatStore _store;
+  final ChatSettingsStore _settings;
   final DateTime Function() _now;
   final Random? _random;
 
   /// Used when a user has no kind 10050 list, and always for reading.
   final List<String> defaultRelays;
 
-  /// On the first sent DM, publish a kind 10050 list with [defaultRelays]
-  /// if the user has none, so others can reach them.
-  final bool publishRelayListOnFirstSend;
+  RelayAuthSigner get _auth => _identity.signEvent;
 
   /// Max characters per message (keeps the double-encrypted wrap well under
   /// the NIP-44 plaintext limit).
@@ -171,10 +193,24 @@ class NostrDmService implements DmService {
   }
 
   @override
-  Future<void> markRead(String peer, int upToSecs) async {
+  Future<void> markRead(String peer, int upToSeq) async {
     final me = _identity.pubkey;
     if (me == null) return;
-    await _store.markRead(me, peer, upToSecs);
+    await _store.markRead(me, peer, upToSeq);
+  }
+
+  @override
+  Future<Map<String, String>> peerNames() async {
+    final me = _identity.pubkey;
+    if (me == null) return const {};
+    return _store.peerNames(me);
+  }
+
+  @override
+  Future<void> rememberPeerName(String peer, String name) async {
+    final me = _identity.pubkey;
+    if (me == null) return;
+    await _store.rememberName(me, peer, name);
   }
 
   @override
@@ -213,8 +249,7 @@ class NostrDmService implements DmService {
       listingTitle: rumor.tag('subject'),
       rumor: rumor.toJson(),
     );
-    await _store.put(me, message);
-    return message;
+    return _store.put(me, message);
   }
 
   @override
@@ -237,18 +272,24 @@ class NostrDmService implements DmService {
       final sent = await _relays.publish(
         wraps.toRecipient,
         relays: theirRelays ?? defaultRelays,
+        auth: _auth,
       );
       if (sent > 0) {
         result = message.copyWith(status: ChatStatus.sent, clearRumor: true);
         try {
           final mine = await _relaysOf(me);
-          await _relays.publish(wraps.toSelf, relays: mine ?? defaultRelays);
+          await _relays.publish(
+            wraps.toSelf,
+            relays: mine ?? defaultRelays,
+            auth: _auth,
+          );
         } catch (e) {
           LoggerService.warn('DM self-copy not published: $e');
         }
         await ChatStore.quietly(
           () => _store.addSeenWraps(me, [wraps.toSelf['id'] as String]),
         );
+        await ChatStore.quietly(_settings.markActivity);
         await _maybePublishRelayList(me);
       } else {
         LoggerService.warn('DM not accepted by any relay');
@@ -263,8 +304,7 @@ class NostrDmService implements DmService {
         result.status != ChatStatus.sent) {
       return current;
     }
-    await _store.put(me, result);
-    return result;
+    return _store.put(me, result);
   }
 
   @override
@@ -283,7 +323,7 @@ class NostrDmService implements DmService {
     };
     List<NostrEvent>? events;
     try {
-      events = await _relays.fetch(filter, relays: relays);
+      events = await _relays.fetch(filter, relays: relays, auth: _auth);
     } catch (e) {
       LoggerService.warn('DM fetch failed: $e');
     }
@@ -291,24 +331,35 @@ class NostrDmService implements DmService {
 
     final seen = await _store.seenWraps(me);
     final processed = <String>[];
-    var received = 0;
+    final opened = <ChatMessage>[];
     for (final e in events) {
       if (e.kind != kGiftWrapKind || seen.contains(e.id)) continue;
       processed.add(e.id);
       try {
-        final opened = GiftWrap.unwrap(recipient: _identity, giftWrap: e.toJson());
-        final message = messageFromRumor(me, opened.rumor);
-        if (message != null && await _store.add(me, message)) received++;
+        final dm = GiftWrap.unwrap(recipient: _identity, giftWrap: e.toJson());
+        final message = messageFromRumor(me, dm.rumor);
+        if (message != null) opened.add(message);
       } on GiftWrapException catch (err) {
         LoggerService.debug('Skipping gift wrap: ${err.message}');
       }
       // Unwrapping is CPU bound; let the UI breathe between events.
       await Future<void>.delayed(Duration.zero);
     }
+    // Everything in one fetch arrives "now": within the batch, local
+    // sequence numbers follow the real send time.
+    opened.sort(ChatMessage.compare);
+    final received = <ChatMessage>[];
+    for (final m in opened) {
+      final stored = await _store.insert(me, m);
+      if (stored != null) received.add(stored);
+    }
     await _store.addSeenWraps(me, processed);
     await _store.setLastSync(me, startedAt);
-    if (received > 0) LoggerService.info('Received $received new DM(s)');
-    return DmSyncResult(received: received);
+    if (received.isNotEmpty) {
+      LoggerService.info('Received ${received.length} new DM(s)');
+      await ChatStore.quietly(_settings.markActivity);
+    }
+    return DmSyncResult(newMessages: received);
   }
 
   /// Maps a rumor to a 1:1 [ChatMessage] for [me]. Null for other kinds,
@@ -349,6 +400,7 @@ class NostrDmService implements DmService {
         },
         relays: defaultRelays,
         timeout: const Duration(seconds: 5),
+        auth: _auth,
       );
     } catch (e) {
       LoggerService.warn('DM relay list fetch failed: $e');
@@ -360,10 +412,11 @@ class NostrDmService implements DmService {
   }
 
   /// Once per identity, after the first sent DM: publish a kind 10050 list
-  /// with [defaultRelays] unless the user already has one.
+  /// with [defaultRelays] unless the user already has one, or switched off
+  /// "Publish my DM relays automatically" ([ChatSettings.publishDmRelays]).
   Future<void> _maybePublishRelayList(String me) async {
-    if (!publishRelayListOnFirstSend) return;
     try {
+      if (!(await _settings.load()).publishDmRelays) return;
       if (await _store.flag(me, _relayListFlag)) return;
       if (_relayListCache[me]?.isNotEmpty ?? false) {
         await _store.setFlag(me, _relayListFlag);
@@ -376,7 +429,11 @@ class NostrDmService implements DmService {
         tags: DmRelayList.buildTags(defaultRelays),
       );
       if (event == null) return;
-      final sent = await _relays.publish(event, relays: defaultRelays);
+      final sent = await _relays.publish(
+        event,
+        relays: defaultRelays,
+        auth: _auth,
+      );
       if (sent > 0) {
         _relayListCache[me] = List.of(defaultRelays);
         await _store.setFlag(me, _relayListFlag);

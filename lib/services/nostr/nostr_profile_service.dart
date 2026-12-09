@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
@@ -11,6 +10,7 @@ import 'event_cache_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'nip44.dart';
 import 'nostr_event_signer.dart';
+import 'nostr_keys.dart';
 import 'media_upload_service.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
@@ -122,7 +122,7 @@ class NostrProfileService {
           LoggerService.debug('Found legacy nsec, converting to hex...');
           _hexPrivateKey = _nsecToHex(legacyNsec);
           if (_hexPrivateKey != null) {
-            _hexPublicKey = getPublicKey(_hexPrivateKey!);
+            _hexPublicKey = NostrKeys.publicKey(_hexPrivateKey!);
             // Store hex versions for future use
             await _secureStorage.write(key: _hexPrivKey, value: _hexPrivateKey);
             await _secureStorage.write(key: _hexPubKey, value: _hexPublicKey);
@@ -138,6 +138,11 @@ class NostrProfileService {
           }
         }
       }
+
+      // Older builds derived the pubkey with nostr_dart, which drops leading
+      // zero hex digits (about 1 key in 16): re-derive it and repair the
+      // stored pubkey / npub. The private key itself is never changed.
+      if (_hexPrivateKey != null) await _repairDerivedKeys();
 
       // If we have hex keys, try to load/fetch profile
       if (_hexPublicKey != null) {
@@ -188,9 +193,9 @@ class NostrProfileService {
   /// Generate new Nostr keys
   Future<Map<String, String>> generateKeys() async {
     // Generate private key (hex)
-    _hexPrivateKey = generatePrivateKey();
+    _hexPrivateKey = NostrKeys.generatePrivateKey();
     // Derive public key (hex)
-    _hexPublicKey = getPublicKey(_hexPrivateKey!);
+    _hexPublicKey = NostrKeys.publicKey(_hexPrivateKey!);
 
     // Convert to bech32
     final nsec = _hexToNsec(_hexPrivateKey!);
@@ -221,7 +226,7 @@ class NostrProfileService {
       if (_hexPrivateKey == null) {
         throw Exception('Invalid nsec format');
       }
-      _hexPublicKey = getPublicKey(_hexPrivateKey!);
+      _hexPublicKey = NostrKeys.publicKey(_hexPrivateKey!);
       final derivedNpub = hexToNpub(_hexPublicKey!);
 
       // Store
@@ -271,6 +276,53 @@ class NostrProfileService {
     _cachedDisplayName = null;
     _cachedPicture = null;
     LoggerService.info('Nostr keys cleared');
+  }
+
+  /// Normalises the loaded private key (64 hex chars) and makes the stored
+  /// hex pubkey / npub match it. Drops the key when it is not a valid
+  /// secp256k1 secret (the identity then behaves as read-only).
+  Future<void> _repairDerivedKeys() async {
+    final raw = _hexPrivateKey!;
+    final String priv;
+    try {
+      priv = NostrKeys.normalizePrivateKey(raw);
+    } on ArgumentError {
+      LoggerService.error('Stored Nostr private key is invalid');
+      _hexPrivateKey = null;
+      return;
+    }
+    _hexPrivateKey = priv;
+    final pub = NostrKeys.publicKey(priv);
+    if (pub == _hexPublicKey) return;
+    _hexPublicKey = pub;
+    try {
+      if (priv != raw) await _secureStorage.write(key: _hexPrivKey, value: priv);
+      await _secureStorage.write(key: _hexPubKey, value: pub);
+      final npub = hexToNpub(pub);
+      if (npub != null) await _secureStorage.write(key: _npubKey, value: npub);
+      LoggerService.info('Repaired stored Nostr public key');
+    } catch (e) {
+      LoggerService.warn('Could not store repaired pubkey: ${e.runtimeType}');
+    }
+  }
+
+  /// The stored private key (64 hex chars), read straight from secure
+  /// storage without initialising the service (relays, caches). For the
+  /// background isolate. Null when there is none or it is invalid. Never
+  /// log the result.
+  static Future<String?> readStoredPrivateKey() async {
+    const storage = FlutterSecureStorage();
+    String? hex = await storage.read(key: _hexPrivKey);
+    if (hex == null || hex.isEmpty) {
+      final nsec = await storage.read(key: _nsecKey);
+      if (nsec != null && nsec.startsWith('nsec1')) hex = nsecToHex(nsec);
+    }
+    if (hex == null || hex.isEmpty) return null;
+    try {
+      return NostrKeys.normalizePrivateKey(hex);
+    } on ArgumentError {
+      return null;
+    }
   }
 
   /// Fetch a profile from relays
@@ -641,8 +693,10 @@ class NostrProfileService {
     }
   }
 
+  String? _nsecToHex(String nsec) => nsecToHex(nsec);
+
   /// Convert nsec (bech32) to hex private key
-  String? _nsecToHex(String nsec) {
+  static String? nsecToHex(String nsec) {
     try {
       if (!nsec.startsWith('nsec1')) return null;
 

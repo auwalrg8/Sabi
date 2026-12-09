@@ -26,6 +26,12 @@ import 'saved_listings_view.dart';
 /// a compact sub-navigation inside the marketplace body).
 enum MarketplaceSection { browse, saved, messages, mine }
 
+/// Asks the Trade tab to open a section (e.g. Messages after a chat
+/// notification was tapped). The Trade screen resets it to null once handled.
+final tradeSectionRequestProvider = StateProvider<MarketplaceSection?>(
+  (ref) => null,
+);
+
 /// Trade tab: browse NIP-99 listings from the marketplace relays, saved
 /// listings, selling, private messages (NIP-17) and the user's own listings.
 class MarketplaceScreen extends ConsumerStatefulWidget {
@@ -42,7 +48,16 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowDisclaimer());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowDisclaimer();
+      _handleSectionRequest(ref.read(tradeSectionRequestProvider));
+    });
+  }
+
+  void _handleSectionRequest(MarketplaceSection? section) {
+    if (section == null || !mounted) return;
+    ref.read(tradeSectionRequestProvider.notifier).state = null;
+    _select(section);
   }
 
   @override
@@ -97,6 +112,10 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<MarketplaceSection?>(
+      tradeSectionRequestProvider,
+      (_, next) => _handleSectionRequest(next),
+    );
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -134,7 +153,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                 selected: _section,
                 onSelect: _select,
                 onSell: _sell,
-                unreadMessages: ref.watch(chatUnreadCountProvider) > 0,
+                unreadMessages: ref.watch(chatUnreadCountProvider),
               ),
             ),
             Expanded(
@@ -162,15 +181,15 @@ class MarketplaceSubNav extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onSell,
-    this.unreadMessages = false,
+    this.unreadMessages = 0,
   });
 
   final MarketplaceSection selected;
   final ValueChanged<MarketplaceSection> onSelect;
   final VoidCallback onSell;
 
-  /// Shows a dot on Messages.
-  final bool unreadMessages;
+  /// Unread message count shown on Messages (hidden at 0).
+  final int unreadMessages;
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +197,7 @@ class MarketplaceSubNav extends StatelessWidget {
       MarketplaceSection s,
       IconData icon,
       String label, {
-      bool dot = false,
+      int badge = 0,
     }) {
       final active = s == selected;
       final color = active ? AppColors.primary : AppColors.textSecondary;
@@ -186,7 +205,7 @@ class MarketplaceSubNav extends StatelessWidget {
         child: Semantics(
           button: true,
           selected: active,
-          label: dot ? '$label, unread' : label,
+          label: badge > 0 ? '$label, $badge unread' : label,
           excludeSemantics: true,
           child: InkWell(
             key: ValueKey('subnav_${s.name}'),
@@ -204,22 +223,13 @@ class MarketplaceSubNav extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       Icon(icon, size: 20.sp, color: color),
-                      if (dot)
+                      if (badge > 0)
                         Positioned(
-                          right: -3.w,
-                          top: -2.h,
-                          child: Container(
-                            key: const ValueKey('messages_unread_dot'),
-                            width: 8.w,
-                            height: 8.w,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.surfaceSoft,
-                                width: 1.5,
-                              ),
-                            ),
+                          right: -12.w,
+                          top: -6.h,
+                          child: SabiCountBadge(
+                            key: const ValueKey('messages_unread_badge'),
+                            count: badge,
                           ),
                         ),
                     ],
@@ -300,7 +310,7 @@ class MarketplaceSubNav extends StatelessWidget {
             MarketplaceSection.messages,
             Iconsax.messages_2,
             'Messages',
-            dot: unreadMessages,
+            badge: unreadMessages,
           ),
           item(MarketplaceSection.mine, Iconsax.box, 'My listings'),
         ],

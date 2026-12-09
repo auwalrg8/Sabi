@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/features/trade/data/chat_settings.dart';
 import 'package:sabi_wallet/features/trade/data/chat_store.dart';
 import 'package:sabi_wallet/features/trade/data/dm_service.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
@@ -16,6 +17,7 @@ ChatMessage _msg(
   ChatStatus status = ChatStatus.received,
   int createdAt = _t0,
   bool outgoing = false,
+  int seq = 0,
 }) => ChatMessage(
   id: id,
   peer: peer,
@@ -24,6 +26,7 @@ ChatMessage _msg(
   createdAt: createdAt,
   outgoing: outgoing,
   status: status,
+  seq: seq,
 );
 
 void main() {
@@ -76,15 +79,16 @@ void main() {
     test('conversations group by peer with unread from read marks', () {
       final conversations = ChatConversation.group(
         [
-          _msg('1', peer: 'p1', createdAt: 10),
-          _msg('2', peer: 'p2', createdAt: 30),
-          _msg('3', peer: 'p1', createdAt: 20, outgoing: true),
+          _msg('1', peer: 'p1', createdAt: 10, seq: 1),
+          _msg('2', peer: 'p2', createdAt: 30, seq: 2),
+          _msg('3', peer: 'p1', createdAt: 20, outgoing: true, seq: 3),
         ],
-        {'p2': 30},
+        {'p2': 2},
       );
       expect(conversations.map((c) => c.peer), ['p2', 'p1']);
       expect(conversations[0].unread, isFalse);
       expect(conversations[1].unread, isTrue);
+      expect(conversations[1].unreadCount, 1);
       expect(conversations[1].last.id, '3');
     });
   });
@@ -101,10 +105,15 @@ void main() {
     late FakeDmRelays net;
     late int nowSecs;
 
-    NostrDmService service(String key, {ChatStore? store}) => NostrDmService(
+    NostrDmService service(
+      String key, {
+      ChatStore? store,
+      ChatSettingsStore? settings,
+    }) => NostrDmService(
       relays: net,
       identity: KeyDmIdentity(key),
       store: store ?? ChatStore(MemoryChatKeyValue()),
+      settings: settings ?? MemoryChatSettingsStore(),
       now: () => DateTime.fromMillisecondsSinceEpoch(nowSecs * 1000),
     );
 
@@ -272,6 +281,7 @@ void main() {
         relays: net,
         identity: KeyDmIdentity(null),
         store: ChatStore(MemoryChatKeyValue()),
+        settings: MemoryChatSettingsStore(),
       );
       expect(
         () => noKey.prepare(peer: bobPub, text: 'x'),

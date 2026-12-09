@@ -138,24 +138,7 @@ class SabiHeaderButton extends StatelessWidget {
             Positioned(
               right: -4,
               top: -4,
-              child: Container(
-                constraints: BoxConstraints(minWidth: 18.w, minHeight: 18.w),
-                padding: EdgeInsets.symmetric(horizontal: 4.w),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(10.r),
-                  border: Border.all(color: AppColors.background, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  badgeCount > 99 ? '99+' : '$badgeCount',
-                  style: TextStyle(
-                    color: AppColors.onPrimary,
-                    fontSize: 9.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              child: SabiCountBadge(count: badgeCount),
             ),
         ],
       ),
@@ -163,6 +146,36 @@ class SabiHeaderButton extends StatelessWidget {
     return tooltip == null
         ? withBadge
         : Tooltip(message: tooltip!, child: withBadge);
+  }
+}
+
+/// Small orange count pill (unread counts on header buttons, tabs and
+/// conversations). Shows "99+" above 99.
+class SabiCountBadge extends StatelessWidget {
+  const SabiCountBadge({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(minWidth: 18.w, minHeight: 18.w),
+      padding: EdgeInsets.symmetric(horizontal: 4.w),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(10.r),
+        border: Border.all(color: AppColors.background, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: TextStyle(
+          color: AppColors.onPrimary,
+          fontSize: 9.sp,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
   }
 }
 
