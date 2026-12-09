@@ -44,26 +44,23 @@ class EcashBetaScreen extends ConsumerWidget {
                       ),
                     ),
                 error:
-                    (e, _) => Padding(
+                    (e, _) => ListView(
                       padding: EdgeInsets.all(20.w),
-                      child: Column(
-                        children: [
-                          const EcashBetaBanner(),
-                          SizedBox(height: 16.h),
-                          SabiNotice(
-                            tone: SabiTone.red,
-                            message:
-                                'Could not open the ecash wallet. '
-                                '${ecashErrorMessage(e)}',
-                          ),
-                          SizedBox(height: 16.h),
-                          SabiButton(
-                            label: 'Try again',
-                            onPressed:
-                                () => ref.invalidate(ecashServiceProvider),
-                          ),
-                        ],
-                      ),
+                      children: [
+                        const EcashBetaBanner(),
+                        SizedBox(height: 16.h),
+                        SabiNotice(
+                          tone: SabiTone.red,
+                          message:
+                              'Could not open the ecash wallet. '
+                              '${ecashErrorMessage(e)}',
+                        ),
+                        SizedBox(height: 16.h),
+                        SabiButton(
+                          label: 'Try again',
+                          onPressed: () => ref.invalidate(ecashServiceProvider),
+                        ),
+                      ],
                     ),
               ),
             ),
@@ -141,6 +138,7 @@ class _EcashHomeState extends State<EcashHome> {
 
   @override
   Widget build(BuildContext context) {
+    final profile = _service.mintProfile;
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => _load(resume: true),
@@ -153,23 +151,42 @@ class _EcashHomeState extends State<EcashHome> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ecash balance', style: AppText.caption),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Ecash balance', style: AppText.caption),
+                    ),
+                    if (profile.isTestMint)
+                      const SabiBadge(
+                        key: Key('ecash-test-sats-chip'),
+                        label: 'Test sats',
+                        tone: SabiTone.yellow,
+                      ),
+                  ],
+                ),
                 SizedBox(height: 6.h),
                 SabiAmountText(
                   key: const Key('ecash-balance'),
                   amount: _balance == null ? '…' : sabiGroup(_balance!),
-                  suffix: ' sats',
+                  suffix: profile.isTestMint ? ' test sats' : ' sats',
                   size: 32.sp,
                 ),
-                SizedBox(height: 8.h),
+                SizedBox(height: 10.h),
                 Text(
                   _cap == null
-                      ? 'Beta limit: about N${sabiGroup(EcashLimits.betaCapNgn)}'
+                      ? 'Beta limit: about ${EcashLimits.betaCapNgnLabel}'
                       : 'Beta limit: ${sabiSats(_cap!)} '
-                          '(about N${sabiGroup(EcashLimits.betaCapNgn)})',
+                          '(about ${EcashLimits.betaCapNgnLabel})',
+                  key: const Key('ecash-cap'),
                   style: AppText.caption,
                 ),
-                Text('Mint: ${_service.mintUrl}', style: AppText.caption),
+                SizedBox(height: 2.h),
+                Text(
+                  profile.isTestMint
+                      ? 'Mint: ${profile.host} (test mint)'
+                      : 'Mint: ${profile.host}',
+                  style: AppText.caption,
+                ),
               ],
             ),
           ),
@@ -179,13 +196,12 @@ class _EcashHomeState extends State<EcashHome> {
           ],
           SizedBox(height: 20.h),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               SabiActionTile(
                 key: const Key('ecash-action-mint'),
                 icon: Iconsax.add,
                 label: 'Add',
-                primary: true,
                 onTap: () => _open(EcashMintScreen(service: _service)),
               ),
               SabiActionTile(
@@ -221,67 +237,232 @@ class _EcashHomeState extends State<EcashHome> {
               ),
             )
           else
-            for (final e in _history) _HistoryRow(entry: e),
+            for (final e in _history)
+              Padding(
+                padding: EdgeInsets.only(bottom: 8.h),
+                child: EcashHistoryRow(
+                  entry: e,
+                  testMint: e.testMint ?? profile.isTestMint,
+                ),
+              ),
         ],
       ),
     );
   }
 }
 
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.entry});
+/// One activity row. Failed rows are red with a "Failed" chip and an
+/// unsigned, struck-through amount; pending rows get a "Pending" chip. The
+/// note wraps (up to three lines) and tapping opens the full details.
+class EcashHistoryRow extends StatelessWidget {
+  const EcashHistoryRow({
+    super.key,
+    required this.entry,
+    required this.testMint,
+  });
 
   final EcashHistoryEntry entry;
 
+  /// Label for a test mint ("Free test sats", "Test withdraw").
+  final bool testMint;
+
+  String get title => switch (entry.type) {
+    EcashTxType.mint => testMint ? 'Free test sats' : 'Added from Lightning',
+    EcashTxType.receive => 'Received token',
+    EcashTxType.send => 'Sent token',
+    EcashTxType.melt => testMint ? 'Test withdraw' : 'Paid Lightning',
+  };
+
+  IconData get _icon => switch (entry.type) {
+    EcashTxType.mint => Iconsax.add,
+    EcashTxType.receive => Iconsax.arrow_down,
+    EcashTxType.send => Iconsax.arrow_up_3,
+    EcashTxType.melt => Iconsax.flash_1,
+  };
+
+  bool get _incoming =>
+      entry.type == EcashTxType.mint || entry.type == EcashTxType.receive;
+
+  SabiTone get _tone => switch (entry.status) {
+    EcashTxStatus.failed => SabiTone.red,
+    EcashTxStatus.pending => SabiTone.yellow,
+    EcashTxStatus.completed => _incoming ? SabiTone.green : SabiTone.orange,
+  };
+
+  /// "+15 sats" / "−15 sats" when completed; no sign otherwise.
+  String get amountLabel {
+    final sats = sabiSats(entry.amountSats);
+    if (entry.status != EcashTxStatus.completed) return sats;
+    return '${_incoming ? '+' : '−'}$sats';
+  }
+
+  String get _statusLabel => switch (entry.status) {
+    EcashTxStatus.completed => 'Completed',
+    EcashTxStatus.pending => 'Pending',
+    EcashTxStatus.failed => 'Failed',
+  };
+
+  String? get _note =>
+      entry.note != null && entry.note!.trim().isNotEmpty ? entry.note : null;
+
   @override
   Widget build(BuildContext context) {
-    final (icon, title, tone, incoming) = switch (entry.type) {
-      EcashTxType.mint => (
-        Iconsax.add,
-        'Added from Lightning',
-        SabiTone.green,
-        true,
+    final failed = entry.status == EcashTxStatus.failed;
+    final pending = entry.status == EcashTxStatus.pending;
+    final amountColor =
+        failed
+            ? AppColors.textMuted
+            : pending
+            ? AppColors.textSecondary
+            : _incoming
+            ? AppColors.accentGreen
+            : AppColors.textPrimary;
+    return SabiCard(
+      key: Key('ecash-history-${entry.id}'),
+      onTap: () => _showDetails(context),
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SabiToneIcon(
+            icon: failed ? Iconsax.close_circle : _icon,
+            tone: _tone,
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color:
+                              failed
+                                  ? AppColors.textSecondary
+                                  : AppColors.textPrimary,
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (failed || pending) ...[
+                      SizedBox(width: 6.w),
+                      SabiBadge(
+                        label: _statusLabel,
+                        tone: failed ? SabiTone.red : SabiTone.yellow,
+                      ),
+                    ],
+                  ],
+                ),
+                SizedBox(height: 3.h),
+                Text(
+                  DateFormat('d MMM, HH:mm').format(entry.time),
+                  style: AppText.caption,
+                ),
+                if (_note != null) ...[
+                  SizedBox(height: 3.h),
+                  Text(
+                    _note!,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(
+                      color: failed ? AppColors.accentRed : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          SizedBox(width: 10.w),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                amountLabel,
+                key: Key('ecash-history-amount-${entry.id}'),
+                style: TextStyle(
+                  color: amountColor,
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w700,
+                  decoration: failed ? TextDecoration.lineThrough : null,
+                  decorationColor: AppColors.textMuted,
+                ),
+              ),
+              if (entry.feeSats > 0) ...[
+                SizedBox(height: 3.h),
+                Text('fee ${sabiSats(entry.feeSats)}', style: AppText.caption),
+              ],
+            ],
+          ),
+        ],
       ),
-      EcashTxType.receive => (
-        Iconsax.arrow_down,
-        'Received token',
-        SabiTone.green,
-        true,
+    );
+  }
+
+  void _showDetails(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
-      EcashTxType.send => (
-        Iconsax.arrow_up_3,
-        'Sent token',
-        SabiTone.orange,
-        false,
-      ),
-      EcashTxType.melt => (
-        Iconsax.flash_1,
-        'Paid Lightning',
-        SabiTone.purple,
-        false,
-      ),
-    };
-    final status = switch (entry.status) {
-      EcashTxStatus.completed => '',
-      EcashTxStatus.pending => ' · Pending',
-      EcashTxStatus.failed => ' · Failed',
-    };
-    final note =
-        entry.note != null && entry.note!.isNotEmpty ? ' · ${entry.note}' : '';
-    return SabiActivityRow(
-      icon: icon,
-      tone: entry.status == EcashTxStatus.failed ? SabiTone.red : tone,
-      title: title,
-      meta: '${DateFormat('d MMM, HH:mm').format(entry.time)}$status$note',
-      amount: '${incoming ? '+' : '-'}${sabiSats(entry.amountSats)}',
-      amountColor:
-          entry.status == EcashTxStatus.failed
-              ? AppColors.textMuted
-              : incoming
-              ? AppColors.accentGreen
-              : null,
-      secondaryAmount:
-          entry.feeSats > 0 ? 'fee ${sabiSats(entry.feeSats)}' : null,
+      builder:
+          (ctx) => SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 20.h),
+              child: Column(
+                key: const Key('ecash-history-details'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 17.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 12.h),
+                  SabiDetailsCard(
+                    rows: [
+                      SabiDetail('Status', _statusLabel),
+                      SabiDetail('Amount', sabiSats(entry.amountSats)),
+                      if (entry.feeSats > 0)
+                        SabiDetail('Fee', sabiSats(entry.feeSats)),
+                      SabiDetail(
+                        'Time',
+                        DateFormat('d MMM yyyy, HH:mm').format(entry.time),
+                      ),
+                      if (testMint) const SabiDetail('Mint', 'Test mint'),
+                    ],
+                  ),
+                  if (_note != null) ...[
+                    SizedBox(height: 12.h),
+                    SabiNotice(
+                      tone:
+                          entry.status == EcashTxStatus.failed
+                              ? SabiTone.red
+                              : SabiTone.neutral,
+                      message: _note!,
+                    ),
+                  ],
+                  SizedBox(height: 16.h),
+                  SabiButton(
+                    label: 'Close',
+                    secondary: true,
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+            ),
+          ),
     );
   }
 }

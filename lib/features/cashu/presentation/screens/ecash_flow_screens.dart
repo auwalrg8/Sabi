@@ -31,6 +31,8 @@ class _EcashPage extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
                 children: [
                   const EcashBetaBanner(),
@@ -92,6 +94,16 @@ Widget _amountField(TextEditingController c) => SabiTextField(
   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
 );
 
+/// "Done" after a finished flow: back to the ecash home, which reloads.
+Widget _doneButton(BuildContext context) => Padding(
+  padding: EdgeInsets.only(top: 16.h),
+  child: SabiButton(
+    key: const Key('ecash-done'),
+    label: 'Done',
+    onPressed: () => Navigator.of(context).maybePop(),
+  ),
+);
+
 Future<String?> _scan(BuildContext context) => Navigator.of(
   context,
 ).push<String>(MaterialPageRoute(builder: (_) => const QRScannerScreen()));
@@ -100,7 +112,8 @@ Future<String?> _paste() async =>
     (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
 
 // ---------------------------------------------------------------------------
-// Mint: pay the mint's invoice from the main Lightning wallet.
+// Mint: on a real mint, pay the mint's invoice from the main Lightning
+// wallet; on the test mint, get free test sats (nothing is paid).
 // ---------------------------------------------------------------------------
 
 class EcashMintScreen extends StatefulWidget {
@@ -124,10 +137,18 @@ class _EcashMintScreenState extends State<EcashMintScreen>
     super.dispose();
   }
 
+  bool get _testMint => widget.service.mintProfile.isTestMint;
+
   String get _stageText => switch (_stage) {
-    EcashMintStage.requestingInvoice => 'Asking the mint for an invoice…',
+    EcashMintStage.requestingInvoice =>
+      _testMint
+          ? 'Asking the test mint for free sats…'
+          : 'Asking the mint for an invoice…',
     EcashMintStage.payingInvoice => 'Paying from your Lightning wallet…',
-    EcashMintStage.waitingForMint => 'Waiting for the mint to confirm…',
+    EcashMintStage.waitingForMint =>
+      _testMint
+          ? 'Waiting for the test mint (a few seconds)…'
+          : 'Waiting for the mint to confirm…',
     EcashMintStage.minting => 'Minting your ecash…',
     null => '',
   };
@@ -150,29 +171,44 @@ class _EcashMintScreenState extends State<EcashMintScreen>
 
   @override
   Widget build(BuildContext context) {
+    final testMint = _testMint;
     return _EcashPage(
-      title: 'Add ecash',
+      title: testMint ? 'Get test sats' : 'Add ecash',
       children: [
-        Text(
-          'Pays a Lightning invoice from your main Sabi wallet to the test '
-          'mint, which issues the same amount of ecash.',
-          style: AppText.body,
-        ),
+        if (testMint)
+          const SabiNotice(
+            key: Key('ecash-test-mint-note'),
+            tone: SabiTone.neutral,
+            icon: Iconsax.info_circle,
+            message:
+                'Test sats – the test mint hands out free play sats, '
+                'nothing is paid from your wallet.',
+          )
+        else
+          Text(
+            'Pays a Lightning invoice from your main Sabi wallet to the '
+            'mint, which issues the same amount of ecash.',
+            style: AppText.body,
+          ),
         SizedBox(height: 16.h),
-        if (_minted != null)
+        if (_minted != null) ...[
           SabiNotice(
             key: const Key('ecash-success'),
             tone: SabiTone.green,
             icon: Iconsax.tick_circle,
-            message: 'Added ${sabiSats(_minted!)} of ecash.',
-          )
-        else ...[
+            message:
+                testMint
+                    ? 'Added ${sabiSats(_minted!)} of free test ecash.'
+                    : 'Added ${sabiSats(_minted!)} of ecash.',
+          ),
+          _doneButton(context),
+        ] else ...[
           _amountField(_amount),
           SizedBox(height: 16.h),
           SabiButton(
             key: const Key('ecash-mint-confirm'),
-            label: 'Pay from my wallet',
-            icon: Iconsax.flash_1,
+            label: testMint ? 'Get free test sats' : 'Pay from my wallet',
+            icon: testMint ? Iconsax.add : Iconsax.flash_1,
             loading: busy,
             onPressed: busy ? null : _mint,
           ),
@@ -287,6 +323,7 @@ class _EcashSendScreenState extends State<EcashSendScreen>
               ),
             ],
           ),
+          _doneButton(context),
         ],
         ...errorNotice(),
       ],
@@ -339,14 +376,15 @@ class _EcashReceiveScreenState extends State<EcashReceiveScreen>
     return _EcashPage(
       title: 'Receive ecash',
       children: [
-        if (_received != null)
+        if (_received != null) ...[
           SabiNotice(
             key: const Key('ecash-success'),
             tone: SabiTone.green,
             icon: Iconsax.tick_circle,
             message: 'Received ${sabiSats(_received!)}.',
-          )
-        else ...[
+          ),
+          _doneButton(context),
+        ] else ...[
           SabiTextField(
             key: const Key('ecash-token-input'),
             controller: _token,
@@ -442,9 +480,15 @@ class _EcashMeltScreenState extends State<EcashMeltScreen>
     super.dispose();
   }
 
+  bool get _testMint => widget.service.mintProfile.isTestMint;
+
+  /// Test sats can't go to the real wallet, so the test mint only offers
+  /// "Pay invoice".
+  int get _effectiveMode => _testMint ? 1 : _mode;
+
   Future<void> _getQuote() => run(() async {
     String bolt11;
-    if (_mode == 0) {
+    if (_effectiveMode == 0) {
       final sats = _parseSats(_amount.text);
       if (sats == null) {
         throw const CashuException(CashuErrorCode.invalidAmount, 'amount');
@@ -466,22 +510,28 @@ class _EcashMeltScreenState extends State<EcashMeltScreen>
   Widget build(BuildContext context) {
     final quote = _quote;
     final result = _result;
+    final testMint = _testMint;
     return _EcashPage(
-      title: 'Withdraw / pay',
+      title: testMint ? 'Test withdraw' : 'Withdraw / pay',
       children: [
-        if (result != null)
+        if (result != null) ...[
           SabiNotice(
             key: const Key('ecash-success'),
             tone: result.paid ? SabiTone.green : SabiTone.yellow,
             icon: result.paid ? Iconsax.tick_circle : Iconsax.clock,
             message:
-                result.paid
-                    ? 'Paid ${sabiSats(result.amountSats)} '
-                        '(fee ${sabiSats(result.feePaidSats)}).'
-                    : 'The mint is still paying the invoice. Check your '
-                        'balances in a few minutes.',
-          )
-        else if (quote != null) ...[
+                !result.paid
+                    ? 'The mint is still paying the invoice. Check your '
+                        'balances in a few minutes.'
+                    : testMint
+                    ? 'Spent ${sabiSats(result.amountSats)} of test ecash '
+                        '(fee ${sabiSats(result.feePaidSats)}). No real '
+                        'Lightning payment was made.'
+                    : 'Paid ${sabiSats(result.amountSats)} '
+                        '(fee ${sabiSats(result.feePaidSats)}).',
+          ),
+          _doneButton(context),
+        ] else if (quote != null) ...[
           SabiDetailsCard(
             title: 'Confirm payment',
             rows: [
@@ -498,21 +548,50 @@ class _EcashMeltScreenState extends State<EcashMeltScreen>
             'Unused fee reserve comes back as ecash.',
             style: AppText.caption,
           ),
+          if (testMint) ...[
+            SizedBox(height: 12.h),
+            const SabiNotice(
+              key: Key('ecash-test-melt-note'),
+              tone: SabiTone.yellow,
+              icon: Iconsax.info_circle,
+              message:
+                  'Test mint: no real Lightning payment is made and no real '
+                  'sats move.',
+            ),
+          ],
           SizedBox(height: 16.h),
           SabiButton(
             key: const Key('ecash-melt-confirm'),
-            label: 'Pay with ecash',
+            label: testMint ? 'Spend test ecash' : 'Pay with ecash',
             loading: busy,
             onPressed: busy ? null : _confirm,
           ),
-        ] else ...[
-          SabiSegmented(
-            labels: const ['To my wallet', 'Pay invoice'],
-            index: _mode,
-            onChanged: (i) => setState(() => _mode = i),
+          SizedBox(height: 12.h),
+          SabiButton(
+            key: const Key('ecash-melt-back'),
+            label: 'Change',
+            secondary: true,
+            onPressed: busy ? null : () => setState(() => _quote = null),
           ),
+        ] else ...[
+          if (testMint)
+            const SabiNotice(
+              key: Key('ecash-test-withdraw-note'),
+              tone: SabiTone.neutral,
+              icon: Iconsax.info_circle,
+              message:
+                  "Test sats can't be withdrawn to real Bitcoin, so "
+                  '"To my wallet" is off. You can try paying an invoice: '
+                  'the test mint pretends to pay it, no real sats move.',
+            )
+          else
+            SabiSegmented(
+              labels: const ['To my wallet', 'Pay invoice'],
+              index: _mode,
+              onChanged: (i) => setState(() => _mode = i),
+            ),
           SizedBox(height: 16.h),
-          if (_mode == 0)
+          if (_effectiveMode == 0)
             _amountField(_amount)
           else
             SabiTextField(
