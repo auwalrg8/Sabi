@@ -1,6 +1,6 @@
 # Sabi Wallet roadmap: 3-month grant plan (Jan–Mar 2027)
 
-Status: **proposal for Auwal's review** · Written 9 Dec 2026 · Drafted by the Sabi Wallet product-lead bot
+Status: **proposal for Auwal's review** · Written 9 Dec 2026, updated 9 Dec 2026 after Shorguard became public · Drafted by the Sabi Wallet product-lead bot
 Replaces the earlier plan of "Sako 8-week pick (14 Dec 2026 to 7 Feb 2027), Shorguard next, OpenSats reapplication around Feb 2027 with a ~6-month ask".
 
 Every number below is one of three things, and it is labelled:
@@ -55,9 +55,34 @@ Honest limits to keep in every public description (from `docs/SAKO_SPEC.md`):
 - SMS is **not private**. Anyone who reads a plaintext token first can spend it. Small caps, fast auto-claim and sealing or locking reduce this, but do not remove it.
 - Never say "first". The narrow, honest claim is "a standard way to send ecash by SMS".
 
-**Shorguard** stays the long-term flagship, as Auwal decided, but it is not the centre of this 3-month grant. It can be mentioned in the application as ongoing original work if Auwal wants it public by then; today its repo is private.
+**Shorguard** stays the long-term flagship, as Auwal decided. Its repo became **public** on 9 Dec 2026, so it now joins the 3-month plan as an **open companion track** next to Sako. Sako stays the centrepiece because it is the one aimed at wallet users. Shorguard adds a second piece of original, Breez-independent open-source work (section 2.1).
 
 **Marketplace (NIP-99, #71)** is product work, not protocol work. It continues as a secondary track (Auwal asked for it today) but is not a grant milestone.
+
+### 2.1 Shorguard: open companion track
+
+**What it is.** [Shorguard](https://github.com/auwalrg8/shorguard) is an open-source (MIT), offline-first Rust toolkit that checks whether the public key protecting a Bitcoin output has already been published on the blockchain. It follows the four exposure levels of the draft BIP-362 ("Output Public Key Exposure Classification", v0.8.0), which is not published or ratified yet. It does not make coins "quantum-safe" and does not score risk; its README says this plainly.
+
+**Current state (from the repo, checked 9 Dec 2026):**
+- Repo is **public**, MIT licence, 0 stars and 0 forks (measured). No releases or tags yet; nothing on crates.io or pub.dev.
+- Phase 0 (spec, README, Rust workspace skeleton, test vectors) was committed 8 Dec 2026.
+- Phase 1 (offline classifier) was merged on 9 Dec 2026 in [PR #1](https://github.com/auwalrg8/shorguard/pull/1): output-type recognition, structural and derived conditions, partial-history rules, evidence extraction from raw transactions, address and descriptor input, and a JSON report (`schema/report-0.1.0.json`). The commit message says all BIP-362 draft vector groups and the mainnet cases pass `cargo test`. We did not rerun the tests for this roadmap.
+- The command-line tool, WebAssembly and Dart crates exist but are **stubs** ("not implemented yet").
+- No CI workflow is set up in the repo (checked: no `.github` folder).
+- Limits stated in its README: the rules come from a draft and may change; "not exposed" from confirmed chain data does not prove a key was never revealed; when it cannot tell, it reports `UNDETERMINED`.
+
+**How it fits into the 3 months (small, concrete milestones):**
+
+| Month | Shorguard deliverable | Public proof of work |
+|---|---|---|
+| December 2026 | Add CI (build and `cargo test` on every push). | Public repo, green CI badge, PR #1. |
+| January 2027 | Command-line tool: read a transaction, address or descriptor and print the JSON report. Tagged `v0.1.0` release with binaries. | Tagged release, README usage example. |
+| February 2027 | WebAssembly build with a small static demo page, so anyone can paste a transaction and see the report. | Demo link, tagged release. |
+| March 2027 | Dart bindings and, if time allows, an opt-in "exposure" view in Sabi for the user's own addresses (read-only, no keys leave the device). Re-check the BIP-362 draft for changes. | Tagged release, short write-up in the March report. |
+
+These are kept small on purpose so they do not take time from Sako. Each month's public report covers both tracks.
+
+**How it strengthens the "ours, not Breez's" case.** Shorguard has no dependency on Breez or Spark: it is a standalone Rust engine with its own spec, test vectors and report format, and it runs offline. Together with Sako, Sabi can show two original open-source projects that it designs and maintains itself, one aimed at everyday payments in Nigeria (Sako) and one aimed at Bitcoin's longer-term security questions (Shorguard). Honest caveat: Shorguard follows someone else's draft BIP, so the claim is "our implementation and tooling for the draft BIP-362", not "our BIP".
 
 ---
 
@@ -70,7 +95,7 @@ Honest limits to keep in every public description (from `docs/SAKO_SPEC.md`):
 | Ecash UI | Beta screen behind `SABI_ECASH_BETA` (off by default), using a fake wallet. |
 | Nostr signing fix | [PR #79](https://github.com/auwalrg8/Sabi/pull/79) open, Auwal reviews. |
 | Tests and CI | [PR #81](https://github.com/auwalrg8/Sabi/pull/81) open, Auwal reviews. |
-| Shorguard | Auwal is building it in Claude Code on his own computer and will push to GitHub. |
+| Shorguard | Public repo [auwalrg8/shorguard](https://github.com/auwalrg8/shorguard) (MIT). Phase 1 offline classifier merged ([PR #1](https://github.com/auwalrg8/shorguard/pull/1), 9 Dec 2026). No Shorguard code is in auwalrg8/Sabi. See section 2.1. |
 | Releases | Latest v1.0.8 (7 Dec 2026) (measured). |
 | GitHub APK downloads | v1.0.8: 5, v1.0.7: 3 (measured 9 Dec 2026). These are **download counts, not users**: they include the team, bots and repeat downloads. |
 | Repo | 6 stars, 1 fork (measured 9 Dec 2026). Not a user metric. |
@@ -92,7 +117,8 @@ The grant window opens 1 Jan 2027. December is pre-grant groundwork: it builds p
 - `sako` 0.1 package: compact binary codec, GSM-7 checks, framing, segmentation, reassembly, checksum, raw `cashuB` fallback.
 - Public test vectors and property tests; round-trip must give a byte-for-byte-valid token or fall back to raw.
 - Spec v0.2 published openly (encoding, frames, error cases, security caveats).
-- Draft NUT-18 `sms` transport text; Auwal decides whether and when to ask upstream.
+- Draft NUT-18 `sms` transport text. **SMS-transport outreach to the Cashu developers is being drafted for Auwal to post himself** (draft in `docs/SAKO_SPEC.md`, section 7.1; not posted).
+- Shorguard: command-line tool and tagged `v0.1.0` release (section 2.1).
 - **Public proof:** `sako` v0.1.0 tagged release (and pub.dev if Auwal agrees), spec v0.2, **January progress report**.
 
 ### Month 2, February 2027: Sako in Sabi, offline-safe
@@ -100,6 +126,7 @@ The grant window opens 1 Jan 2027. December is pre-grant groundwork: it builds p
 - "Pending until online" and auto-claim; offline DLEQ check with cached mint keys.
 - Sealing or locking prototype (NUT-18 payment request carrying the receiver's key).
 - Mint and melt ecash via the Breez Spark wallet, still capped and test-mint-first.
+- Shorguard: WebAssembly build and small demo page (section 2.1).
 - **Public proof:** tagged **Sabi beta APK** with Sako, a demo video, **February progress report**.
 
 ### Month 3, March 2027: field test, users, upstream
@@ -107,12 +134,14 @@ The grant window opens 1 Jan 2027. December is pre-grant groundwork: it builds p
 - Open the NUT pull request on `cashubtc/nuts` (Auwal approves and posts); track review.
 - Outside use: ask other Cashu wallets or developers to try the `sako` package; count only those who confirm publicly or by opt-in.
 - Real-mint beta only if the cap, mint choice and Nigeria legal check are settled by Auwal.
+- Shorguard: Dart bindings and optional opt-in exposure view in Sabi (section 2.1).
 - **Public proof:** field-test report, NUT PR link, **March progress report** and a **final 3-month report**; evidence pack for the longer follow-up grant.
 
 ### Public reporting cadence
 - One public progress report per month (repo `docs/reports/YYYY-MM.md`, linked from the README; short version as an @SabiWallet draft for Auwal to approve).
 - Every report: what shipped (with links to tags, PRs), what did not, measured numbers only, next month's plan.
 - Tagged releases for every package and APK milestone, with checksums (CI already attaches APK checksums).
+- The monthly reports cover both tracks: Sako (centrepiece) and Shorguard (companion).
 
 ---
 
@@ -161,7 +190,7 @@ These are goals to plan against. Reports will publish whatever the real numbers 
 | "Bandwidth optimized" work that depends on breez-spark | Drop from the grant story | The evaluators said the real work falls on Breez and Spark. |
 | Marketplace (#71) | Secondary track, not a grant milestone | Product work on an existing Nostr spec. |
 | Play Store relisting, Branta, language and voice kit, Arkade Dart SDK, LDK | Later / parked | Not protocol work we own, or waiting on others. |
-| Shorguard | Continue as Auwal's own long-term flagship; not the 3-month centre | Less able to show wallet users in 3 months. |
+| Shorguard | Keep as an **open companion track** with small monthly milestones (section 2.1); not the centrepiece | Now public; adds original, Breez-independent work, but is not aimed at wallet users. |
 
 ---
 
@@ -169,6 +198,6 @@ These are goals to plan against. Reports will publish whatever the real numbers 
 1. Confirm Sako as the centre of the 3-month OpenSats application.
 2. Cashu route: Rust crate (#77) + flutter_rust_bridge, or cdk-dart.
 3. Per-user ecash cap and which real mint (if any) for a later beta.
-4. Whether to include Shorguard in the application while its repo is private.
+4. How much of the application to give Shorguard as the companion track (the repo is now public).
 5. The user targets in section 5.
-6. Timing of the upstream question to the Cashu developers (draft in the Sako spec, section 7.1; not posted).
+6. SMS-transport outreach to the Cashu developers: the question is being drafted for Auwal to post himself (draft in `docs/SAKO_SPEC.md`, section 7.1; not posted).
