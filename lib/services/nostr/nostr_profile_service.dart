@@ -496,6 +496,16 @@ class NostrProfileService {
     }
   }
 
+  /// Builds and signs an event with the current identity (id, sig and
+  /// created_at all set consistently). Returns null when there is no private
+  /// key (read-only identity) or signing fails. The key never leaves this
+  /// service.
+  Map<String, dynamic>? signEvent({
+    required int kind,
+    required String content,
+    List<List<String>> tags = const [],
+  }) => _createSignedEvent(kind: kind, content: content, tags: tags);
+
   /// Create a signed Nostr event
   Map<String, dynamic>? _createSignedEvent({
     required int kind,

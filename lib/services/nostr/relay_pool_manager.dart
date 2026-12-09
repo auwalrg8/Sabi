@@ -23,6 +23,7 @@ class RelayConnection {
 
   // Subscription management
   final Map<String, Function(NostrEvent)> _subscriptions = {};
+  final Map<String, void Function()> _eoseHandlers = {};
   final StreamController<NostrEvent> _eventController =
       StreamController.broadcast();
 
@@ -108,6 +109,7 @@ class RelayConnection {
     _pingTimer?.cancel();
     _reconnectTimer?.cancel();
     _subscriptions.clear();
+    _eoseHandlers.clear();
 
     if (_socket != null) {
       try {
@@ -118,11 +120,21 @@ class RelayConnection {
     _status = RelayStatus.disconnected;
   }
 
-  /// Send a REQ message to subscribe to events
-  String subscribe(Map<String, dynamic> filter, Function(NostrEvent) onEvent) {
+  static int _subCounter = 0;
+
+  /// Send a REQ message to subscribe to events.
+  ///
+  /// [onEose] is called once when the relay sends EOSE (end of stored events)
+  /// for this subscription.
+  String subscribe(
+    Map<String, dynamic> filter,
+    Function(NostrEvent) onEvent, {
+    void Function()? onEose,
+  }) {
     final subId =
-        'sub_${DateTime.now().millisecondsSinceEpoch}_${_subscriptions.length}';
+        'sub_${DateTime.now().millisecondsSinceEpoch}_${_subCounter++}';
     _subscriptions[subId] = onEvent;
+    if (onEose != null) _eoseHandlers[subId] = onEose;
 
     if (isConnected) {
       final req = jsonEncode(['REQ', subId, filter]);
@@ -135,6 +147,7 @@ class RelayConnection {
   /// Unsubscribe from a subscription
   void unsubscribe(String subId) {
     _subscriptions.remove(subId);
+    _eoseHandlers.remove(subId);
 
     if (isConnected) {
       final close = jsonEncode(['CLOSE', subId]);
@@ -187,6 +200,19 @@ class RelayConnection {
 
         case 'EOSE':
           // End of stored events - subscription caught up
+          if (message.length >= 2) {
+            _eoseHandlers.remove(message[1] as String)?.call();
+          }
+          break;
+
+        case 'CLOSED':
+          // Relay refused or ended the subscription (NIP-01): no more
+          // stored events will come, so treat it like EOSE.
+          if (message.length >= 2) {
+            final subId = message[1] as String;
+            _subscriptions.remove(subId);
+            _eoseHandlers.remove(subId)?.call();
+          }
           break;
 
         case 'OK':
@@ -416,12 +442,44 @@ class RelayPoolManager {
     }
   }
 
-  /// Publish an event to all connected relays
-  Future<int> publish(Map<String, dynamic> event) async {
+  /// Connects (adding to the pool if needed) the given relays and returns
+  /// the ones that are connected afterwards, sorted by health.
+  Future<List<RelayConnection>> connectRelays(List<String> urls) async {
+    await Future.wait(
+      urls.map((url) async {
+        final existing = _relays[url];
+        if (existing == null) {
+          await addRelay(url);
+        } else if (!existing.isConnected) {
+          await existing.connect();
+        }
+      }),
+    );
+    return connectedRelays.where((r) => urls.contains(r.url)).toList();
+  }
+
+  /// Picks the relays to use for a request: the connected subset of
+  /// [relayUrls] when given (falling back to the whole pool if none of them
+  /// is reachable), otherwise the whole pool.
+  Future<List<RelayConnection>> _selectRelays(List<String>? relayUrls) async {
+    if (relayUrls == null || relayUrls.isEmpty) return connectedRelays;
+    final selected = await connectRelays(relayUrls);
+    if (selected.isNotEmpty) return selected;
+    LoggerService.warn('No preferred relay reachable, falling back to pool');
+    return connectedRelays;
+  }
+
+  /// Publish an event to all connected relays, or to [relayUrls] if given
+  /// (falling back to the pool when none of them is reachable).
+  Future<int> publish(
+    Map<String, dynamic> event, {
+    List<String>? relayUrls,
+  }) async {
     int successCount = 0;
+    final targets = await _selectRelays(relayUrls);
 
     await Future.wait(
-      connectedRelays.map((relay) async {
+      targets.map((relay) async {
         if (await relay.publish(event)) {
           successCount++;
         }
@@ -429,19 +487,27 @@ class RelayPoolManager {
     );
 
     LoggerService.debug(
-      'Published event to $successCount/${connectedRelays.length} relays',
+      'Published event to $successCount/${targets.length} relays',
     );
     return successCount;
   }
 
   /// Fetch events with a filter (one-shot query) - OPTIMIZED for speed
-  /// Queries relays with early completion when we have enough events
+  /// Queries relays with early completion when we have enough events.
+  ///
+  /// [relayUrls] restricts the query to those relays (connecting them if
+  /// needed), falling back to the pool when none is reachable.
+  /// With [waitForEose] a relay only counts as "responded" once it sent EOSE,
+  /// and the fetch completes when every queried relay has (or on timeout),
+  /// instead of the default 500 ms heuristic.
   Future<List<NostrEvent>> fetch({
     required Map<String, dynamic> filter,
     int timeoutSeconds = 8,
     int maxEvents = 50,
     int maxRelays = 50,
     bool earlyComplete = true, // Complete early when we have enough events
+    List<String>? relayUrls,
+    bool waitForEose = false,
   }) async {
     final events = <String, NostrEvent>{};
     final completer = Completer<List<NostrEvent>>();
@@ -449,7 +515,7 @@ class RelayPoolManager {
     int relaysResponded = 0;
 
     // Subscribe to connected relays (up to maxRelays)
-    final relays = connectedRelays.take(maxRelays).toList();
+    final relays = (await _selectRelays(relayUrls)).take(maxRelays).toList();
     final targetRelays = relays.length;
 
     if (targetRelays == 0) {
@@ -483,8 +549,10 @@ class RelayPoolManager {
         return;
       }
 
-      // Complete early if 60% of relays responded (don't wait for slow ones)
-      if (relaysResponded >= (targetRelays * 0.6).ceil()) {
+      // Complete early if 60% of relays responded (don't wait for slow ones),
+      // or all of them when waiting for EOSE.
+      final needed = waitForEose ? targetRelays : (targetRelays * 0.6).ceil();
+      if (relaysResponded >= needed) {
         LoggerService.debug(
           'Early complete: $relaysResponded/$targetRelays relays, ${events.length} events',
         );
@@ -494,20 +562,31 @@ class RelayPoolManager {
     }
 
     for (final relay in relays) {
-      final subId = relay.subscribe(filter, (event) {
-        if (!events.containsKey(event.id) && !completer.isCompleted) {
-          events[event.id] = event;
-          checkEarlyComplete();
-        }
-      });
+      final subId = relay.subscribe(
+        filter,
+        (event) {
+          if (!events.containsKey(event.id) && !completer.isCompleted) {
+            events[event.id] = event;
+            if (!waitForEose) checkEarlyComplete();
+          }
+        },
+        onEose:
+            waitForEose
+                ? () {
+                  relaysResponded++;
+                  checkEarlyComplete();
+                }
+                : null,
+      );
       subscriptions[subId] = relay.url;
 
-      // Track relay responses via EOSE (end of stored events)
-      // Use a small delay to count as "responded" since we can't hook EOSE directly
-      Future.delayed(const Duration(milliseconds: 500), () {
-        relaysResponded++;
-        checkEarlyComplete();
-      });
+      if (!waitForEose) {
+        // Count as "responded" after a small delay (legacy heuristic)
+        Future.delayed(const Duration(milliseconds: 500), () {
+          relaysResponded++;
+          checkEarlyComplete();
+        });
+      }
     }
 
     // Wait for completion
