@@ -8,6 +8,56 @@ Status: **beta, test mint only, off by default.** Plan and history:
 > bearer money: anyone holding a token string can claim it. The only allowed
 > mint is `https://testnut.cashudevkit.org`, whose sats are not real.
 
+## The test mint is a FakeWallet (free test sats, no real payments)
+
+`https://testnut.cashudevkit.org` runs CDK's *FakeWallet* backend ("These are
+not real sats for testing only"). Checked with curl on 2026-12-09:
+
+- `POST /v1/mint/quote/bolt11` returns an `lnbc…` invoice that looks like a
+  mainnet invoice but is fake (its payment secret is a repeated pattern); no
+  real Lightning node can pay it. Paying it from Breez always fails.
+- The quote turns `UNPAID → PAID` **by itself** about 3 s later, without any
+  payment.
+- Melt quotes are accepted for any invoice (fee reserve 1) and the mint
+  "pays" them without sending real sats.
+
+So the app treats it as a **test mint** (`EcashMintProfile.isTestMint`,
+`lib/features/cashu/domain/ecash_mint_profile.dart`, the one place that
+decides this; derived from the mint URL):
+
+- **Add** is "Get free test sats": request the quote, poll it every 1 s for
+  up to 30 s until PAID, then mint. `LightningPayer.payInvoice` is never
+  called and the main wallet balance is not checked. The screen says "Test
+  sats – the test mint hands out free play sats, nothing is paid from your
+  wallet". History rows read "Free test sats".
+- **Withdraw to my Lightning wallet** is off ("Test sats can't be withdrawn
+  to real Bitcoin"; `withdrawInvoice` refuses). Paying a pasted invoice is
+  still possible but the confirm step says "Test mint: no real Lightning
+  payment is made and no real sats move", and the row reads "Test withdraw".
+- The balance card shows a "Test sats" chip.
+
+### What changes for a real mint
+
+For any mint not in `EcashMintProfile.testMintUrls` (`isTestMint == false`):
+
+- **Add** pays the mint's invoice from the main Breez wallet. Before asking
+  for a quote, the service checks `LightningPayer.availableSats()` (Breez
+  balance) and refuses if it is below the amount plus a fee reserve
+  (`EcashLimits.lightningFeeReserveSats`: 1 %, at least 5 sats), e.g. "You
+  have 25 sats in your main wallet. Adding 2,000 sats needs about 2,020 sats
+  including the Lightning fee. Enter a smaller amount."
+- If the payment fails, the Breez error is turned into a short reason
+  (`lightningFailureReason`: not enough sats, no route, timeout, invalid or
+  expired invoice, wallet not ready; otherwise the error text trimmed to 120
+  characters with invoices, tokens, long hex/base64 and mnemonic-like word
+  runs redacted). It is shown to the user and stored in the history note.
+  The entry is closed as failed (never resumed); the mint quote just stays
+  unpaid. A *pending* payment keeps the entry pending and it is finished the
+  next time the screen opens.
+- Withdraw to the main wallet and paying invoices move real sats.
+- The allow-list in Rust (`sabi_cashu::ALLOWED_MINT_URLS`) must be changed
+  too; a real mint also needs a real cap decision (spec D7).
+
 ## Turning it on
 
 The screen is compiled in only with the beta flag:
@@ -24,11 +74,11 @@ off, the native library is never loaded and no ecash key is created.
 
 | Action | Flow |
 |---|---|
-| **Add** (mint) | amount → mint quote → the mint's BOLT11 invoice is paid from the main Breez wallet (`BreezSparkService.sendPayment`) → poll quote → mint proofs. If the payment is pending or the mint is slow, the entry stays *pending* and is finished automatically next time the screen opens. |
+| **Add** (mint) | Test mint: amount → mint quote → poll until the mint marks it paid by itself → mint proofs; nothing is paid. Real mint: amount → main-wallet balance check → mint quote → the mint's BOLT11 invoice is paid from the main Breez wallet (`BreezSparkService.sendPayment`) → poll quote → mint proofs. If the payment is pending or the mint is slow, the entry stays *pending* and is finished automatically next time the screen opens. |
 | **Send** | amount → `cashuB…` token shown as QR, with copy and share. |
 | **Receive** | paste or scan a token → shows amount and mint (decoded offline) → claim. Tokens from mints not on the allow-list are shown as unknown and are **not** claimed (spec D6). |
-| **Withdraw / pay** | either "To my wallet" (creates an invoice in the Breez wallet for an amount) or "Pay invoice" (paste/scan BOLT11) → melt quote with fee reserve → confirm → melt. |
-| Balance + activity | balance, cap, and a persisted list of mint/send/receive/melt with amount, fee, time and status. |
+| **Withdraw / pay** | either "To my wallet" (creates an invoice in the Breez wallet for an amount; real mints only) or "Pay invoice" (paste/scan BOLT11) → melt quote with fee reserve → confirm → melt. On the test mint only "Pay invoice" is offered, labelled as a test. |
+| Balance + activity | balance, cap ("Beta limit: N sats (about ₦20,000)"), and a persisted list of mint/send/receive/melt. Completed rows are signed (+ green / − ); failed rows are red with a "Failed" chip, no sign and a struck-through amount; pending rows have a "Pending" chip. The reason wraps under the row and tapping a row opens its details (status, amount, fee, time, full note). |
 
 ## Rules
 
@@ -89,8 +139,11 @@ also built i686 and x86_64), roughly 1.5 min per ABI from a clean cache.
 
 - No backup/restore UI for the ecash mnemonic (NUT-09 `restore()` exists in
   Rust but is not wired to a screen).
-- No live test against the test mint (spec A3); tests use fakes and an
-  in-process mint.
+- No automated live test against the test mint (spec A3); tests use fakes
+  and an in-process mint. The FakeWallet behaviour above was checked by hand
+  with curl.
+- The real-mint pay path (balance check, error reasons) is only unit-tested
+  with fakes; no real mint is allowed yet.
 - English only; no Hausa/Yoruba strings yet.
 - Precompiled/signed binaries for the ecash crate are not published; it is
   built from source by cargokit (adds Rust to every app build, and ~10 MB to
