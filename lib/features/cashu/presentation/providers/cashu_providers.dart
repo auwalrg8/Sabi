@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 
@@ -9,3 +10,10 @@ import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 final ecashServiceProvider = FutureProvider<EcashService>(
   (ref) => createEcashService(),
 );
+
+/// Backup/restore of the ecash recovery words. Depends on the service so the
+/// key exists before it is read. Tests override this.
+final ecashRecoveryProvider = FutureProvider<EcashRecovery>((ref) async {
+  await ref.watch(ecashServiceProvider.future);
+  return createEcashRecovery();
+});
