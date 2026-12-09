@@ -92,6 +92,17 @@ class FakeCashuWallet implements CashuWallet {
   }
 
   @override
+  Future<TokenInfo> decodeToken(String token) async {
+    final payload = _decodePayload(token.trim());
+    final tokenMint = _ledger.mintOf(payload.id) ?? mintUrl;
+    return TokenInfo(
+      amountSats: payload.amount,
+      mintUrl: tokenMint,
+      mintAllowed: tokenMint == mintUrl,
+    );
+  }
+
+  @override
   Future<int> receiveToken(String token) async {
     final tokenId = _decodeTokenId(token.trim());
     final amount = _ledger.redeem(tokenId, mintUrl);
@@ -165,7 +176,9 @@ class FakeCashuWallet implements CashuWallet {
     }
   }
 
-  String _decodeTokenId(String token) {
+  String _decodeTokenId(String token) => _decodePayload(token).id;
+
+  ({String id, int amount}) _decodePayload(String token) {
     const invalid = CashuException(
       CashuErrorCode.invalidToken,
       'Not a valid ecash token',
@@ -176,7 +189,7 @@ class FakeCashuWallet implements CashuWallet {
         base64Url.decode(token.substring(tokenPrefix.length)),
       );
       final map = jsonDecode(json) as Map<String, dynamic>;
-      return map['id'] as String;
+      return (id: map['id'] as String, amount: map['amount'] as int);
     } catch (_) {
       throw invalid;
     }
@@ -213,6 +226,9 @@ class FakeCashuLedger {
     _tokens[id] = _FakeToken(amountSats, mintUrl);
     return id;
   }
+
+  /// Mint that issued [tokenId], or null if unknown.
+  String? mintOf(String tokenId) => _tokens[tokenId]?.mintUrl;
 
   int redeem(String tokenId, String mintUrl) {
     final token = _tokens[tokenId];

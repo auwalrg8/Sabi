@@ -26,3 +26,9 @@ linter:
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+
+analyzer:
+  exclude:
+    # Cargokit's build tool is its own Dart package (resolved by cargokit at
+    # build time), not part of the app.
+    - rust_builder/**
