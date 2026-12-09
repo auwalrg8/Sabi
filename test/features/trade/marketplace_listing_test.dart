@@ -376,4 +376,122 @@ void main() {
       expect(l.matchesSearch('   '), isTrue);
     });
   });
+
+  group('condition tag', () {
+    test('round trips new / used through a signed event', () {
+      for (final c in ListingCondition.values) {
+        final original = sampleListing().copyWith(condition: c);
+        final tags = original.toEventTags();
+        expect(tags, hasTag(['condition', c.tagValue]));
+        final parsed = MarketplaceListing.fromEvent(
+          signedEvent(
+            priv: sellerKey,
+            kind: ListingKind.active,
+            tags: tags,
+            content: original.content,
+          ),
+        )!;
+        expect(parsed.condition, c);
+        expect(parsed.toEventTags(), tags);
+      }
+    });
+
+    test('no condition means no tag and null on parse', () {
+      final l = sampleListing();
+      expect(l.condition, isNull);
+      expect(l.toEventTags().any((t) => t.first == 'condition'), isFalse);
+      final parsed = MarketplaceListing.fromEvent(
+        signedEvent(
+          priv: sellerKey,
+          kind: ListingKind.active,
+          tags: l.toEventTags(),
+        ),
+      )!;
+      expect(parsed.condition, isNull);
+      // clearCondition drops it again.
+      expect(
+        l
+            .copyWith(condition: ListingCondition.used)
+            .copyWith(clearCondition: true)
+            .condition,
+        isNull,
+      );
+    });
+
+    test('parsing is lenient and ignores unknown values', () {
+      expect(ListingCondition.parse(' NEW '), ListingCondition.newItem);
+      expect(ListingCondition.parse('Brand New'), ListingCondition.newItem);
+      expect(ListingCondition.parse('used'), ListingCondition.used);
+      expect(ListingCondition.parse('second_hand'), ListingCondition.used);
+      expect(ListingCondition.parse('Pre-owned'), ListingCondition.used);
+      expect(ListingCondition.parse('refurbished'), isNull);
+      expect(ListingCondition.parse(''), isNull);
+      expect(ListingCondition.parse(null), isNull);
+    });
+  });
+
+  group('categories and aliases', () {
+    test('keeps the original Sabi tags valid', () {
+      for (final c in [
+        'electronics',
+        'fashion',
+        'food',
+        'services',
+        'jobs',
+        'housing',
+        'vehicles',
+        'digital',
+        'other',
+      ]) {
+        expect(MarketplaceCategory.isValid(c), isTrue, reason: c);
+      }
+      expect(MarketplaceCategory.isValid('seeking-work'), isTrue);
+      expect(MarketplaceCategory.isValid('sabi'), isFalse);
+      expect(MarketplaceCategory.isValid('property'), isFalse);
+    });
+
+    test('aliases resolve to their category', () {
+      expect(MarketplaceCategory.canonical('property'), 'housing');
+      expect(MarketplaceCategory.canonical('Real-Estate'), 'housing');
+      expect(MarketplaceCategory.canonical('farming'), 'food');
+      expect(MarketplaceCategory.canonical('agriculture'), 'food');
+      expect(MarketplaceCategory.canonical('phones'), 'phones');
+      expect(MarketplaceCategory.canonical('crypto'), isNull);
+      expect(MarketplaceCategory.tagsFor('housing'), [
+        'housing',
+        'property',
+        'real-estate',
+      ]);
+      expect(MarketplaceCategory.tagsFor('jobs'), ['jobs']);
+    });
+
+    test('matches listing t-tags by category or alias', () {
+      expect(MarketplaceCategory.matches(['property'], 'housing'), isTrue);
+      expect(MarketplaceCategory.matches(['farming', 'x'], 'food'), isTrue);
+      expect(MarketplaceCategory.matches(['housing'], 'food'), isFalse);
+      expect(MarketplaceCategory.matches(const [], 'food'), isFalse);
+    });
+
+    test('primary category and extra tags for foreign listings', () {
+      final l = sampleListing().copyWith(
+        categories: ['bitcoin', 'real-estate', 'abuja'],
+      );
+      expect(l.primaryCategory, 'housing');
+      expect(l.extraTags, ['bitcoin', 'abuja']);
+      expect(
+        sampleListing().copyWith(categories: ['crypto']).primaryCategory,
+        'other',
+      );
+    });
+  });
+
+  group('location', () {
+    test('free-text, case-insensitive substring match', () {
+      final l = sampleListing();
+      expect(l.matchesLocation('kaduna'), isTrue);
+      expect(l.matchesLocation(' Nigeria '), isTrue);
+      expect(l.matchesLocation(''), isTrue);
+      expect(l.matchesLocation('Lagos'), isFalse);
+    });
+  });
 }

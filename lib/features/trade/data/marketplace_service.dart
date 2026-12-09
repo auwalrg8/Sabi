@@ -189,7 +189,7 @@ class MarketplaceService {
     final filter = <String, dynamic>{
       'kinds': [ListingKind.active],
       'limit': limit,
-      if (cat != null && cat.isNotEmpty) '#t': [cat],
+      if (cat != null && cat.isNotEmpty) '#t': MarketplaceCategory.tagsFor(cat),
       if (since != null) 'since': since.millisecondsSinceEpoch ~/ 1000,
     };
 
@@ -401,20 +401,26 @@ class MarketplaceService {
         .toList();
   }
 
-  /// Category + text filter, newest first, capped at [limit].
+  /// Category (aliases accepted) + text + location filter, newest first,
+  /// capped at [limit].
   static List<MarketplaceListing> applyQuery(
     Iterable<MarketplaceListing> listings, {
     String? category,
     String? search,
+    String? location,
     int? limit,
   }) {
     final cat = category?.trim().toLowerCase();
     var out =
         listings
             .where(
-              (l) => cat == null || cat.isEmpty || l.categories.contains(cat),
+              (l) =>
+                  cat == null ||
+                  cat.isEmpty ||
+                  MarketplaceCategory.matches(l.categories, cat),
             )
             .where((l) => search == null || l.matchesSearch(search))
+            .where((l) => location == null || l.matchesLocation(location))
             .toList()
           ..sort((a, b) => _createdSecs(b).compareTo(_createdSecs(a)));
     if (limit != null && out.length > limit) out = out.sublist(0, limit);

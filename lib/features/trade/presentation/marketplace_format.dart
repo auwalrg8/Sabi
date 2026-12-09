@@ -5,19 +5,31 @@ import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// Human labels for the fixed Sabi categories.
 const Map<String, String> kCategoryLabels = {
-  MarketplaceCategory.electronics: 'Electronics',
-  MarketplaceCategory.fashion: 'Fashion',
-  MarketplaceCategory.food: 'Food',
-  MarketplaceCategory.services: 'Services',
-  MarketplaceCategory.jobs: 'Jobs',
-  MarketplaceCategory.housing: 'Housing',
   MarketplaceCategory.vehicles: 'Vehicles',
+  MarketplaceCategory.housing: 'Property',
+  MarketplaceCategory.phones: 'Phones & Tablets',
+  MarketplaceCategory.electronics: 'Electronics',
+  MarketplaceCategory.home: 'Home & Appliances',
+  MarketplaceCategory.fashion: 'Fashion',
+  MarketplaceCategory.beauty: 'Beauty & Personal Care',
+  MarketplaceCategory.services: 'Services',
+  MarketplaceCategory.repair: 'Repair & Construction',
+  MarketplaceCategory.equipment: 'Commercial Equipment',
+  MarketplaceCategory.leisure: 'Leisure & Activities',
+  MarketplaceCategory.kids: 'Babies & Kids',
+  MarketplaceCategory.food: 'Food & Farming',
+  MarketplaceCategory.pets: 'Animals & Pets',
+  MarketplaceCategory.jobs: 'Jobs',
+  MarketplaceCategory.seekingWork: 'Seeking Work',
+  MarketplaceCategory.business: 'Business & Industry',
   MarketplaceCategory.digital: 'Digital',
   MarketplaceCategory.other: 'Other',
 };
 
+/// Label for a `t` tag: the Sabi label for known categories and aliases,
+/// otherwise the tag capitalised.
 String categoryLabel(String category) =>
-    kCategoryLabels[category] ??
+    kCategoryLabels[MarketplaceCategory.canonical(category) ?? category] ??
     (category.isEmpty
         ? 'Other'
         : '${category[0].toUpperCase()}${category.substring(1)}');
@@ -76,6 +88,24 @@ PriceDisplay formatListingPrice(ListingPrice price, double? btcNgn) {
   return PriceDisplay('${price.amountString}$cur$per');
 }
 
+/// Price with Naira first (bold line) and sats second, for cards and the
+/// listing detail. Sats-priced listings show an approximate Naira value
+/// ("≈ ₦…") when the rate is known; the sats amount is then exact.
+PriceDisplay formatNairaFirst(ListingPrice price, double? btcNgn) {
+  if (price.isNaira) return formatListingPrice(price, btcNgn);
+  final sats = price.amountInSats;
+  if (sats != null) {
+    final naira = priceInNaira(price, btcNgn);
+    final per =
+        price.frequency == null || price.frequency!.isEmpty
+            ? ''
+            : ' / ${price.frequency}';
+    if (naira == null) return PriceDisplay('${sabiSats(sats)}$per');
+    return PriceDisplay('≈ ${formatNaira(naira)}$per', sabiSats(sats));
+  }
+  return formatListingPrice(price, btcNgn);
+}
+
 /// `npub1abcd…wxyz`, or a shortened hex key if encoding fails.
 String shortNpub(String pubkeyHex) {
   final npub = NostrProfileService.hexToNpub(pubkeyHex) ?? pubkeyHex;
@@ -83,18 +113,26 @@ String shortNpub(String pubkeyHex) {
   return '${npub.substring(0, 10)}…${npub.substring(npub.length - 6)}';
 }
 
-/// "Today", "Yesterday", "3 days ago", else "12 Mar 2026".
-String formatPostedDate(DateTime? date, {DateTime? now}) {
-  if (date == null) return 'Unknown date';
-  final n = now ?? DateTime.now();
-  final today = DateTime(n.year, n.month, n.day);
-  final day = DateTime(date.year, date.month, date.day);
-  final diff = today.difference(day).inDays;
-  if (diff <= 0) return 'Today';
-  if (diff == 1) return 'Yesterday';
-  if (diff < 7) return '$diff days ago';
+/// "Just now", "5 min ago", "3 hours ago", "2 days ago", else "12 Mar 2026".
+String formatRelativeTime(DateTime? date, {DateTime? now}) {
+  if (date == null) return '';
+  final diff = (now ?? DateTime.now()).difference(date);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24) {
+    return diff.inHours == 1 ? '1 hour ago' : '${diff.inHours} hours ago';
+  }
+  if (diff.inDays < 7) {
+    return diff.inDays == 1 ? '1 day ago' : '${diff.inDays} days ago';
+  }
   return formatDay(date);
 }
+
+/// Label for an optional condition.
+String conditionLabel(ListingCondition c) => switch (c) {
+  ListingCondition.newItem => 'New',
+  ListingCondition.used => 'Used',
+};
 
 /// "12 Mar 2026".
 String formatDay(DateTime date) => DateFormat('d MMM y').format(date);

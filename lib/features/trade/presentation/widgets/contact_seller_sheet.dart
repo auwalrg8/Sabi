@@ -21,10 +21,17 @@ String listingReference(MarketplaceListing listing) {
   return naddr != null ? 'nostr:$naddr' : listing.activeAddress;
 }
 
-/// Prefilled first message to a seller.
-String contactMessage(MarketplaceListing listing) =>
-    'Hi! I saw your listing "${listing.title}" on Sabi Wallet. '
-    'Is it still available?\n\n${listingReference(listing)}';
+/// Prefilled first message to a seller. [note] is the buyer's own text
+/// (e.g. from a quick-reply chip); without it a default question is used.
+String contactMessage(MarketplaceListing listing, {String? note}) {
+  final text = note?.trim() ?? '';
+  if (text.isEmpty) {
+    return 'Hi! I saw your listing "${listing.title}" on Sabi Wallet. '
+        'Is it still available?\n\n${listingReference(listing)}';
+  }
+  return '$text\n\nAbout your listing "${listing.title}" on Sabi Wallet:\n'
+      '${listingReference(listing)}';
+}
 
 /// Contact seller sheet.
 ///
@@ -36,23 +43,27 @@ String contactMessage(MarketplaceListing listing) =>
 // encryption + NIP-59 gift wrap) prefilled with the listing's `a` tag.
 Future<void> showContactSellerSheet(
   BuildContext context,
-  MarketplaceListing listing,
-) {
+  MarketplaceListing listing, {
+  String? note,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => ContactSellerSheet(listing: listing),
+    builder: (_) => ContactSellerSheet(listing: listing, note: note),
   );
 }
 
 class ContactSellerSheet extends StatelessWidget {
-  const ContactSellerSheet({super.key, required this.listing});
+  const ContactSellerSheet({super.key, required this.listing, this.note});
 
   final MarketplaceListing listing;
 
+  /// Buyer's message typed in the listing's chat box (optional).
+  final String? note;
+
   @override
   Widget build(BuildContext context) {
-    final message = contactMessage(listing);
+    final message = contactMessage(listing, note: note);
     final npub = NostrProfileService.hexToNpub(listing.pubkey) ?? listing.pubkey;
 
     return SafeArea(
@@ -78,7 +89,11 @@ class ContactSellerSheet extends StatelessWidget {
             SizedBox(height: 16.h),
             SabiCard(
               padding: EdgeInsets.all(14.w),
-              child: SelectableText(message, style: AppText.label),
+              child: SelectableText(
+                message,
+                key: const ValueKey('contact_message'),
+                style: AppText.label,
+              ),
             ),
             SizedBox(height: 16.h),
             SabiButton(

@@ -80,7 +80,8 @@ void main() {
           since: DateTime.fromMillisecondsSinceEpoch(t0 * 1000),
         );
         final f = relays.filters.first;
-        expect(f['#t'], ['food']);
+        // Aliases used by other clients are queried too.
+        expect(f['#t'], ['food', 'agriculture', 'farming']);
         expect(f['limit'], 20);
         expect(f['since'], t0);
       },
