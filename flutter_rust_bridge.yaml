@@ -1,0 +1,7 @@
+# flutter_rust_bridge v2 config for the ecash beta (rust/sabi_cashu_ffi).
+# Regenerate after changing rust/sabi_cashu_ffi/src/api/:
+#   flutter_rust_bridge_codegen generate     (codegen 2.13.0, same as the
+#                                             flutter_rust_bridge pin)
+rust_input: crate::api
+rust_root: rust/sabi_cashu_ffi/
+dart_output: lib/features/cashu/bridge/generated

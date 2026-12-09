@@ -1,0 +1,730 @@
+//! # sabi_cashu
+//!
+//! Thin Cashu ecash wallet wrapper over the
+//! [Cashu Development Kit](https://github.com/cashubtc/cdk) (`cdk`), with
+//! SQLite storage (`cdk-sqlite`), for Sabi Wallet.
+//!
+//! The public API mirrors the Dart `CashuWallet` interface in
+//! `lib/features/cashu/domain/cashu_wallet.dart` one-to-one and uses only
+//! plain Rust types, so a later flutter_rust_bridge layer can expose it
+//! without leaking CDK types across the FFI boundary.
+//!
+//! All amounts are in satoshis (CDK unit `sat`).
+//!
+//! ## Custody warning
+//!
+//! A Cashu mint is **custodial** for the ecash it issues: the mint holds the
+//! bitcoin. If the mint disappears or refuses to redeem, the ecash is lost.
+//!
+//! ## Mint allow-list
+//!
+//! Following `docs/SAKO_SPEC.md` (D6, D7, A3), the wallet only opens against
+//! a mint in [`ALLOWED_MINT_URLS`]. For now that list holds only the test mint
+//! [`DEFAULT_MINT_URL`] (testnut sats are not real). Any other URL is
+//! rejected with [`CashuError::MintNotAllowed`]. The `unlisted-mints` Cargo
+//! feature (off by default, for tests only) adds
+//! `SabiCashu::new_unlisted`, which skips the check.
+//!
+//! ## Balance cap
+//!
+//! There is intentionally **no** balance cap here. The spec (D7) leaves the
+//! per-user cap undefined until Auwal decides it; the app layer enforces it
+//! once set. Do not add a guessed value to this crate.
+//!
+//! ## Secrets
+//!
+//! The ecash seed comes from a **separate** BIP-39 mnemonic generated for the
+//! beta ([`generate_beta_mnemonic`]) and kept in secure storage, never from
+//! the main Breez wallet mnemonic (spec section 12 point 12, A4). This crate
+//! has, by design, no way to derive a seed from the main wallet seed; that
+//! would need a written security review first. Proof secrets are derived
+//! deterministically from the seed (NUT-13), so [`SabiCashu::restore`]
+//! (NUT-09) can recover ecash into a fresh database.
+//!
+//! Nothing in this crate logs. No type here prints the seed, mnemonic,
+//! proofs, secrets or tokens through `Debug` or `Display`.
+
+#![forbid(unsafe_code)]
+#![deny(
+    missing_docs,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+mod error;
+mod mnemonic;
+mod types;
+
+use std::collections::HashMap;
+use std::fmt;
+use std::str::FromStr;
+use std::sync::Arc;
+
+use cdk::Amount;
+use cdk::mint_url::MintUrl;
+use cdk::nuts::{CurrencyUnit, MeltQuoteState, MintQuoteState as CdkMintQuoteState, PaymentMethod};
+use cdk::wallet::{ReceiveOptions, SendOptions, Wallet, WalletBuilder};
+use cdk_sqlite::WalletSqliteDatabase;
+use zeroize::Zeroizing;
+
+pub use error::{CashuError, CashuErrorCode};
+pub use mnemonic::{BETA_MNEMONIC_WORDS, BetaMnemonic, generate_beta_mnemonic};
+pub use types::{MeltQuote, MeltResult, MintQuote, MintQuoteState, TokenSummary};
+
+use error::{Op, map_cdk_error};
+
+/// Required seed length in bytes (BIP-39 seed size; what CDK expects).
+pub const SEED_LEN: usize = 64;
+
+/// Default mint: the CDK **test** mint. Its sats are not real.
+///
+/// Week 1 of `docs/SAKO_SPEC.md` uses only this mint. Third-party mints for a
+/// real beta are not chosen yet (spec open question 5).
+pub const DEFAULT_MINT_URL: &str = "https://testnut.cashudevkit.org";
+
+/// Mints the wallet may open against. Contains only the test mint for now
+/// (spec A3, D6). URLs are compared after trimming whitespace and trailing
+/// `/` and ignoring ASCII case.
+pub const ALLOWED_MINT_URLS: &[&str] = &[DEFAULT_MINT_URL];
+
+/// Normalise a mint URL for allow-list comparison.
+fn normalise_mint_url(url: &str) -> String {
+    url.trim().trim_end_matches('/').to_ascii_lowercase()
+}
+
+/// Whether `mint_url` is in [`ALLOWED_MINT_URLS`] (after normalisation).
+pub fn is_mint_allowed(mint_url: &str) -> bool {
+    let wanted = normalise_mint_url(mint_url);
+    ALLOWED_MINT_URLS
+        .iter()
+        .any(|allowed| normalise_mint_url(allowed) == wanted)
+}
+
+/// Read an encoded token (`cashuA...` / `cashuB...`) offline: its claimed
+/// amount and issuing mint. Does not contact the mint and does not verify the
+/// proofs. Used by the app to enforce the balance cap and to warn about
+/// unknown mints before redeeming.
+///
+/// Fails with `invalidToken` for unparsable tokens and for units other than
+/// `sat`.
+pub fn decode_token(token: &str) -> Result<TokenSummary, CashuError> {
+    let invalid = |msg: &str| CashuError::wallet(CashuErrorCode::InvalidToken, msg);
+    let token = token.trim();
+    if token.is_empty() {
+        return Err(invalid("token is empty"));
+    }
+    let parsed = cdk::nuts::Token::from_str(token)
+        .map_err(|_| invalid("token is not a valid Cashu token"))?;
+    match parsed.unit() {
+        None | Some(CurrencyUnit::Sat) => {}
+        Some(_) => return Err(invalid("token unit is not sat")),
+    }
+    let amount = parsed
+        .value()
+        .map_err(|_| invalid("token amount is invalid"))?;
+    let mint_url = parsed
+        .mint_url()
+        .map_err(|_| invalid("token has no single mint"))?
+        .to_string();
+    let mint_allowed = is_mint_allowed(&mint_url);
+    Ok(TokenSummary {
+        amount_sats: u64::from(amount),
+        mint_url,
+        mint_allowed,
+    })
+}
+
+/// A Cashu wallet bound to a single mint, unit `sat`.
+///
+/// Mirrors Dart `CashuWallet`. Every method is `async` and needs a Tokio
+/// runtime.
+pub struct SabiCashu {
+    wallet: Wallet,
+    mint_url: String,
+}
+
+// Deliberately hand-written: `cdk::wallet::Wallet`'s derived `Debug` includes
+// its seed, so it must never be formatted.
+impl fmt::Debug for SabiCashu {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SabiCashu")
+            .field("mint_url", &self.mint_url)
+            .finish_non_exhaustive()
+    }
+}
+
+impl SabiCashu {
+    /// Open (or create) a wallet stored in the SQLite file at `db_path` for
+    /// the mint at `mint_url`, with the seed of the separate beta mnemonic.
+    ///
+    /// This is the constructor the app should use: `mnemonic` is the phrase
+    /// from [`generate_beta_mnemonic`], kept in secure storage. It must
+    /// **not** be the main Breez wallet mnemonic. It must be a valid English
+    /// BIP-39 phrase of 12 or 24 words; the seed is the standard BIP-39 seed
+    /// with an empty passphrase, as CDK derives it.
+    ///
+    /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
+    /// [`ALLOWED_MINT_URLS`]. This does not contact the mint.
+    pub async fn from_mnemonic(
+        db_path: &str,
+        mint_url: &str,
+        mnemonic: &str,
+    ) -> Result<Self, CashuError> {
+        require_allowed_mint(mint_url)?;
+        let seed = mnemonic::seed_from_mnemonic(mnemonic)?;
+        Self::open(db_path, mint_url, seed.as_slice()).await
+    }
+
+    /// [`SabiCashu::from_mnemonic`] against [`DEFAULT_MINT_URL`] (the test
+    /// mint).
+    pub async fn from_mnemonic_default_mint(
+        db_path: &str,
+        mnemonic: &str,
+    ) -> Result<Self, CashuError> {
+        Self::from_mnemonic(db_path, DEFAULT_MINT_URL, mnemonic).await
+    }
+
+    /// Open (or create) a wallet from a raw 64-byte seed.
+    ///
+    /// The seed must be the BIP-39 seed of the **separate beta mnemonic**
+    /// (prefer [`SabiCashu::from_mnemonic`]); never pass the main Breez
+    /// wallet seed or anything derived from it. `seed` must be exactly
+    /// [`SEED_LEN`] (64) bytes. It is copied into a buffer that is zeroized
+    /// when this call returns; CDK keeps its own copy inside the wallet for
+    /// the wallet's lifetime (CDK does not zeroize it).
+    ///
+    /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
+    /// [`ALLOWED_MINT_URLS`]. This does not contact the mint.
+    pub async fn new(db_path: &str, mint_url: &str, seed: &[u8]) -> Result<Self, CashuError> {
+        require_allowed_mint(mint_url)?;
+        Self::open(db_path, mint_url, seed).await
+    }
+
+    /// Like [`SabiCashu::new`] but **skips the mint allow-list**.
+    ///
+    /// Only compiled with the `unlisted-mints` feature (off by default), which
+    /// exists so the integration tests can use a local in-process mint. The
+    /// app must never enable it.
+    #[cfg(feature = "unlisted-mints")]
+    pub async fn new_unlisted(
+        db_path: &str,
+        mint_url: &str,
+        seed: &[u8],
+    ) -> Result<Self, CashuError> {
+        Self::open(db_path, mint_url, seed).await
+    }
+
+    /// Open the wallet without the allow-list check.
+    async fn open(db_path: &str, mint_url: &str, seed: &[u8]) -> Result<Self, CashuError> {
+        if seed.len() != SEED_LEN {
+            return Err(CashuError::internal(format!(
+                "seed must be {SEED_LEN} bytes, got {}",
+                seed.len()
+            )));
+        }
+        let mut seed_buf: Zeroizing<[u8; SEED_LEN]> = Zeroizing::new([0u8; SEED_LEN]);
+        seed_buf.copy_from_slice(seed);
+
+        let url = MintUrl::from_str(mint_url.trim())
+            .map_err(|e| CashuError::internal(format!("invalid mint url: {e}")))?;
+
+        let db = WalletSqliteDatabase::new(db_path)
+            .await
+            .map_err(|e| CashuError::internal(format!("opening wallet database: {e}")))?;
+
+        let wallet = WalletBuilder::new()
+            .mint_url(url.clone())
+            .unit(CurrencyUnit::Sat)
+            .localstore(Arc::new(db))
+            .seed(*seed_buf)
+            .build()
+            .map_err(|e| map_cdk_error(e, Op::Open))?;
+
+        Ok(Self {
+            wallet,
+            mint_url: url.to_string(),
+        })
+    }
+
+    /// URL of the mint this wallet uses (normalized by CDK).
+    pub fn mint_url(&self) -> String {
+        self.mint_url.clone()
+    }
+
+    /// Spendable ecash balance in sats. Reads local storage only.
+    pub async fn balance(&self) -> Result<u64, CashuError> {
+        let amount = self
+            .wallet
+            .total_balance()
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Balance))?;
+        Ok(u64::from(amount))
+    }
+
+    /// Ask the mint for a Lightning invoice that, once paid, funds
+    /// `amount_sats` of ecash (NUT-04, bolt11).
+    pub async fn mint_quote(&self, amount_sats: u64) -> Result<MintQuote, CashuError> {
+        require_positive(amount_sats)?;
+        let quote = self
+            .wallet
+            .mint_quote(
+                PaymentMethod::BOLT11,
+                Some(Amount::from(amount_sats)),
+                None,
+                None,
+            )
+            .await
+            .map_err(|e| map_cdk_error(e, Op::MintQuote))?;
+        Ok(convert_mint_quote(&quote, amount_sats))
+    }
+
+    /// Current state of a mint quote this wallet created. Contacts the mint.
+    pub async fn check_mint_quote(&self, quote_id: &str) -> Result<MintQuote, CashuError> {
+        let quote_id = require_quote_id(quote_id)?;
+        let quote = self
+            .wallet
+            .check_mint_quote_status(quote_id)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::CheckMintQuote))?;
+        let fallback = quote.amount.map(u64::from).unwrap_or(0);
+        Ok(convert_mint_quote(&quote, fallback))
+    }
+
+    /// Mint ecash for a paid quote. Returns the amount minted in sats.
+    pub async fn mint(&self, quote_id: &str) -> Result<u64, CashuError> {
+        let quote_id = require_quote_id(quote_id)?;
+        let proofs = match self.wallet.mint(quote_id, Default::default(), None).await {
+            Ok(proofs) => proofs,
+            Err(e) => return Err(self.mint_error(e, quote_id).await),
+        };
+        sum_proofs(proofs.iter().map(|p| p.amount))
+    }
+
+    async fn mint_error(&self, err: cdk::Error, quote_id: &str) -> CashuError {
+        // CDK reports "nothing mintable" as `AmountUndefined` for both an
+        // unpaid and an already-issued quote; ask the quote which it is.
+        if !matches!(err, cdk::Error::AmountUndefined) {
+            return map_cdk_error(err, Op::Mint);
+        }
+        match self.wallet.check_mint_quote_status(quote_id).await {
+            Ok(q) => match q.state {
+                CdkMintQuoteState::Issued => CashuError::wallet(
+                    CashuErrorCode::QuoteAlreadyIssued,
+                    "ecash for this quote was already issued",
+                ),
+                CdkMintQuoteState::Unpaid => CashuError::wallet(
+                    CashuErrorCode::QuoteNotPaid,
+                    "the quote's invoice has not been paid",
+                ),
+                CdkMintQuoteState::Paid => {
+                    CashuError::internal("quote is paid but nothing is mintable")
+                }
+            },
+            Err(e) => map_cdk_error(e, Op::Mint),
+        }
+    }
+
+    /// Create an encoded token (`cashuB...`, NUT-00 V4) worth `amount_sats`
+    /// to give to someone else. The amount leaves this wallet's balance.
+    ///
+    /// The returned string is a bearer instrument: whoever holds it can
+    /// redeem it. Do not log it.
+    pub async fn send_token(&self, amount_sats: u64) -> Result<String, CashuError> {
+        require_positive(amount_sats)?;
+        let prepared = self
+            .wallet
+            .prepare_send(Amount::from(amount_sats), SendOptions::default())
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Send))?;
+        let token = prepared
+            .confirm(None)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Send))?;
+        Ok(token.to_string())
+    }
+
+    /// Claim an encoded token into this wallet (swaps the proofs with the
+    /// mint). Returns the amount received in sats, after any mint fees.
+    pub async fn receive_token(&self, token: &str) -> Result<u64, CashuError> {
+        let token = token.trim();
+        if token.is_empty() {
+            return Err(CashuError::wallet(
+                CashuErrorCode::InvalidToken,
+                "token is empty",
+            ));
+        }
+        let amount = self
+            .wallet
+            .receive(token, ReceiveOptions::default())
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Receive))?;
+        Ok(u64::from(amount))
+    }
+
+    /// Ask the mint what paying `bolt11_invoice` with ecash would cost
+    /// (NUT-05). Amountless invoices are rejected.
+    pub async fn melt_quote(&self, bolt11_invoice: &str) -> Result<MeltQuote, CashuError> {
+        let invoice = bolt11_invoice.trim();
+        let parsed = cdk::Bolt11Invoice::from_str(invoice).map_err(|e| {
+            CashuError::wallet(
+                CashuErrorCode::InvalidInvoice,
+                format!("invalid bolt11: {e}"),
+            )
+        })?;
+        if parsed.amount_milli_satoshis().is_none() {
+            return Err(CashuError::wallet(
+                CashuErrorCode::InvalidInvoice,
+                "amountless invoices are not supported",
+            ));
+        }
+        let quote = self
+            .wallet
+            .melt_quote(PaymentMethod::BOLT11, invoice, None, None)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::MeltQuote))?;
+        Ok(MeltQuote {
+            id: quote.id.clone(),
+            request: quote.request.clone(),
+            amount_sats: u64::from(quote.amount),
+            fee_reserve_sats: u64::from(quote.fee_reserve),
+            expiry_unix: quote.expiry,
+        })
+    }
+
+    /// Pay the Lightning invoice behind melt quote `quote_id` with ecash.
+    ///
+    /// Waits for the mint to report a final state. If the payment is still
+    /// pending at the mint, returns `paid: false`; CDK keeps the proofs
+    /// reserved and reconciles the outcome later.
+    pub async fn melt(&self, quote_id: &str) -> Result<MeltResult, CashuError> {
+        let quote_id = require_quote_id(quote_id)?;
+        let prepared = self
+            .wallet
+            .prepare_melt(quote_id, HashMap::new())
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Melt))?;
+        let finalized = prepared
+            .confirm()
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Melt))?;
+        Ok(MeltResult {
+            paid: finalized.state() == MeltQuoteState::Paid,
+            amount_sats: u64::from(finalized.amount()),
+            fee_paid_sats: u64::from(finalized.fee_paid()),
+            preimage: finalized.payment_proof().map(str::to_owned),
+        })
+    }
+
+    /// Recover ecash from the mint using the seed (NUT-09 restore over NUT-13
+    /// deterministic secrets). Returns the unspent sats found, which are
+    /// added to the local balance.
+    ///
+    /// Safe to call on a wallet already in use: proofs it already stores are
+    /// left alone, but they are still counted in the returned total (CDK
+    /// reports scan totals).
+    pub async fn restore(&self) -> Result<u64, CashuError> {
+        let restored = self
+            .wallet
+            .restore()
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Restore))?;
+        Ok(u64::from(restored.unspent))
+    }
+}
+
+fn require_allowed_mint(mint_url: &str) -> Result<(), CashuError> {
+    if is_mint_allowed(mint_url) {
+        return Ok(());
+    }
+    Err(CashuError::MintNotAllowed {
+        mint_url: mint_url.trim().to_owned(),
+    })
+}
+
+fn require_positive(amount_sats: u64) -> Result<(), CashuError> {
+    if amount_sats == 0 {
+        return Err(CashuError::wallet(
+            CashuErrorCode::InvalidAmount,
+            "amount must be greater than zero",
+        ));
+    }
+    Ok(())
+}
+
+fn require_quote_id(quote_id: &str) -> Result<&str, CashuError> {
+    let quote_id = quote_id.trim();
+    if quote_id.is_empty() {
+        return Err(CashuError::wallet(
+            CashuErrorCode::QuoteNotFound,
+            "quote id is empty",
+        ));
+    }
+    Ok(quote_id)
+}
+
+fn sum_proofs(mut amounts: impl Iterator<Item = Amount>) -> Result<u64, CashuError> {
+    amounts.try_fold(0u64, |acc, a| {
+        acc.checked_add(u64::from(a))
+            .ok_or_else(|| CashuError::internal("amount overflow"))
+    })
+}
+
+fn convert_mint_quote(quote: &cdk::wallet::MintQuote, fallback_amount: u64) -> MintQuote {
+    MintQuote {
+        id: quote.id.clone(),
+        request: quote.request.clone(),
+        amount_sats: quote.amount.map(u64::from).unwrap_or(fallback_amount),
+        state: match quote.state {
+            CdkMintQuoteState::Unpaid => MintQuoteState::Unpaid,
+            CdkMintQuoteState::Paid => MintQuoteState::Paid,
+            CdkMintQuoteState::Issued => MintQuoteState::Issued,
+        },
+        expiry_unix: quote.expiry,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Hand-built V3 token (2 + 8 sats) for the test mint. The proofs are not
+    // real; decode_token only parses.
+    const TEST_TOKEN_10: &str = "cashuAeyJ0b2tlbiI6W3sibWludCI6Imh0dHBzOi8vdGVzdG51dC5jYXNodWRldmtpdC5vcmciLCJwcm9vZnMiOlt7ImFtb3VudCI6MiwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiNDA3OTE1YmMyMTJiZTYxYTc3ZTNlNmQyYWViNGM3Mjc5ODBiZGE1MWNkMDZhNmFmYzI5ZTI4NjE3NjhhNzgzNyIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifSx7ImFtb3VudCI6OCwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiZmUxNTEwOTMxNGU2MWQ3NzU2YjBmOGVlMGYyM2E2MjRhY2FhM2Y0ZTA0MmY2MTQzM2M3MjhjNzA1N2I5MzFiZSIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifV19XSwidW5pdCI6InNhdCJ9";
+    // Same token with unit "usd".
+    const TEST_TOKEN_USD: &str = "cashuAeyJ0b2tlbiI6W3sibWludCI6Imh0dHBzOi8vdGVzdG51dC5jYXNodWRldmtpdC5vcmciLCJwcm9vZnMiOlt7ImFtb3VudCI6MiwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiNDA3OTE1YmMyMTJiZTYxYTc3ZTNlNmQyYWViNGM3Mjc5ODBiZGE1MWNkMDZhNmFmYzI5ZTI4NjE3NjhhNzgzNyIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifSx7ImFtb3VudCI6OCwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiZmUxNTEwOTMxNGU2MWQ3NzU2YjBmOGVlMGYyM2E2MjRhY2FhM2Y0ZTA0MmY2MTQzM2M3MjhjNzA1N2I5MzFiZSIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifV19XSwidW5pdCI6InVzZCJ9";
+
+    #[test]
+    fn decode_token_reads_amount_and_mint_offline() {
+        let s = decode_token(&format!("  {TEST_TOKEN_10}\n"));
+        assert_eq!(
+            s,
+            Ok(TokenSummary {
+                amount_sats: 10,
+                mint_url: "https://testnut.cashudevkit.org".to_owned(),
+                mint_allowed: true,
+            })
+        );
+    }
+
+    #[test]
+    fn decode_token_rejects_garbage_and_non_sat_units() {
+        for t in ["", "  ", "hello", "cashuBnotbase64!!", TEST_TOKEN_USD] {
+            assert_eq!(
+                decode_token(t).err().and_then(|e| e.code()),
+                Some(CashuErrorCode::InvalidToken),
+                "{t}"
+            );
+        }
+    }
+
+    const SEED: [u8; SEED_LEN] = [7u8; SEED_LEN];
+    // Nothing listens here; tests below must fail before touching the network
+    // or fail with a network error.
+    const DEAD_MINT: &str = "http://127.0.0.1:9";
+
+    const ABANDON_12: &str = "abandon abandon abandon abandon abandon abandon \
+                              abandon abandon abandon abandon abandon about";
+
+    // The dead local mint is not allow-listed, so these unit tests go
+    // through the private `open` (no allow-list check).
+    async fn wallet() -> SabiCashu {
+        match SabiCashu::open(":memory:", DEAD_MINT, &SEED).await {
+            Ok(w) => w,
+            Err(e) => unreachable!("opening in-memory wallet failed: {e}"),
+        }
+    }
+
+    fn rejected_url(err: Option<CashuError>) -> Option<String> {
+        match err {
+            Some(CashuError::MintNotAllowed { mint_url }) => Some(mint_url),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn allow_list_is_only_the_test_mint() {
+        assert_eq!(ALLOWED_MINT_URLS, &["https://testnut.cashudevkit.org"]);
+        assert_eq!(DEFAULT_MINT_URL, "https://testnut.cashudevkit.org");
+    }
+
+    #[test]
+    fn allow_list_normalises_slash_case_and_whitespace() {
+        for url in [
+            "https://testnut.cashudevkit.org",
+            "https://testnut.cashudevkit.org/",
+            "https://testnut.cashudevkit.org//",
+            "HTTPS://TestNut.CashuDevKit.org/",
+            "  https://testnut.cashudevkit.org \n",
+        ] {
+            assert!(is_mint_allowed(url), "{url:?}");
+        }
+        for url in [
+            "",
+            "http://testnut.cashudevkit.org",
+            "https://testnut.cashudevkit.org.evil.com",
+            "https://testnut.cashudevkit.org/extra",
+            "https://evil.com/https://testnut.cashudevkit.org",
+            "https://mint.minibits.cash/Bitcoin",
+            DEAD_MINT,
+        ] {
+            assert!(!is_mint_allowed(url), "{url:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn constructors_reject_unlisted_mints() {
+        let url = " https://mint.example.com/ ";
+        let err = SabiCashu::new(":memory:", url, &SEED).await.err();
+        assert_eq!(
+            rejected_url(err).as_deref(),
+            Some("https://mint.example.com/")
+        );
+        let err = SabiCashu::new(":memory:", DEAD_MINT, &SEED).await.err();
+        assert_eq!(rejected_url(err).as_deref(), Some(DEAD_MINT));
+        let err = SabiCashu::from_mnemonic(":memory:", url, ABANDON_12)
+            .await
+            .err();
+        assert!(rejected_url(err).is_some());
+        let err = SabiCashu::new(":memory:", "not a url", &SEED).await.err();
+        assert!(rejected_url(err).is_some());
+    }
+
+    #[tokio::test]
+    async fn constructors_accept_the_test_mint_without_network() {
+        let w = SabiCashu::new(":memory:", "https://TESTNUT.cashudevkit.org/", &SEED).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+        let w = SabiCashu::from_mnemonic_default_mint(":memory:", ABANDON_12).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+        let w = SabiCashu::from_mnemonic(":memory:", DEFAULT_MINT_URL, ABANDON_12).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+    }
+
+    #[tokio::test]
+    async fn from_mnemonic_rejects_invalid_phrases() {
+        let bad_checksum = ABANDON_12.replace("about", "abandon");
+        for phrase in ["", "abandon", bad_checksum.as_str()] {
+            let err = SabiCashu::from_mnemonic_default_mint(":memory:", phrase)
+                .await
+                .err();
+            assert!(
+                matches!(err, Some(CashuError::Internal { .. })),
+                "{phrase:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_wrong_seed_length() {
+        for len in [0usize, 32, 63, 65] {
+            let seed = vec![1u8; len];
+            let err = SabiCashu::new(":memory:", DEFAULT_MINT_URL, &seed)
+                .await
+                .err();
+            let is_internal = matches!(err, Some(CashuError::Internal { .. }));
+            assert!(is_internal, "len {len}");
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_mint_url() {
+        let err = SabiCashu::open(":memory:", "not a url", &SEED).await.err();
+        assert!(matches!(err, Some(CashuError::Internal { .. })));
+    }
+
+    #[tokio::test]
+    async fn debug_does_not_print_seed() {
+        let w = wallet().await;
+        let dbg = format!("{w:?}");
+        assert!(dbg.contains("127.0.0.1:9"));
+        assert!(!dbg.contains("seed"));
+        assert!(!dbg.contains("7, 7, 7"));
+    }
+
+    #[tokio::test]
+    async fn new_wallet_has_zero_balance_without_network() {
+        let w = wallet().await;
+        assert_eq!(w.balance().await.ok(), Some(0));
+        assert_eq!(w.mint_url(), "http://127.0.0.1:9");
+    }
+
+    #[tokio::test]
+    async fn zero_amounts_are_invalid() {
+        let w = wallet().await;
+        assert_eq!(
+            w.mint_quote(0).await.err().and_then(|e| e.code()),
+            Some(CashuErrorCode::InvalidAmount)
+        );
+        assert_eq!(
+            w.send_token(0).await.err().and_then(|e| e.code()),
+            Some(CashuErrorCode::InvalidAmount)
+        );
+    }
+
+    #[tokio::test]
+    async fn send_with_empty_wallet_is_insufficient_balance() {
+        let w = wallet().await;
+        // Fails locally (no proofs) or, if CDK refreshes keysets first, with
+        // a network error against the dead mint. Either way, no token.
+        let err = w.send_token(10).await.err();
+        let code = err.as_ref().and_then(CashuError::code);
+        let insufficient = code == Some(CashuErrorCode::InsufficientBalance);
+        let network = matches!(err, Some(CashuError::Network { .. }));
+        assert!(insufficient || network, "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn malformed_tokens_are_invalid() {
+        let w = wallet().await;
+        for token in ["", "   ", "cashuBnotbase64!!", "hello"] {
+            assert_eq!(
+                w.receive_token(token).await.err().and_then(|e| e.code()),
+                Some(CashuErrorCode::InvalidToken),
+                "{token:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn malformed_invoices_are_invalid() {
+        let w = wallet().await;
+        for inv in ["", "lnbc1notaninvoice", "hello"] {
+            assert_eq!(
+                w.melt_quote(inv).await.err().and_then(|e| e.code()),
+                Some(CashuErrorCode::InvalidInvoice),
+                "{inv:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn unknown_quotes_are_not_found() {
+        let w = wallet().await;
+        for id in ["", "does-not-exist"] {
+            assert_eq!(
+                w.check_mint_quote(id).await.err().and_then(|e| e.code()),
+                Some(CashuErrorCode::QuoteNotFound),
+                "check {id:?}"
+            );
+            assert_eq!(
+                w.mint(id).await.err().and_then(|e| e.code()),
+                Some(CashuErrorCode::QuoteNotFound),
+                "mint {id:?}"
+            );
+            assert_eq!(
+                w.melt(id).await.err().and_then(|e| e.code()),
+                Some(CashuErrorCode::QuoteNotFound),
+                "melt {id:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn unreachable_mint_is_network_error() {
+        let w = wallet().await;
+        let err = w.mint_quote(100).await.err();
+        let is_network = matches!(err, Some(CashuError::Network { .. }));
+        assert!(is_network, "{err:?}");
+    }
+}

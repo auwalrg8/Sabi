@@ -7,8 +7,11 @@
 class FeatureFlags {
   FeatureFlags._();
 
-  /// Hidden "Ecash (beta)" screen backed by a fake, in-memory Cashu wallet.
-  /// Off by default. No real mint and no real funds (see docs/CASHU_PLAN.md).
+  /// Hidden "Ecash (beta)" screen: a CDK Cashu wallet (via the
+  /// `sabi_cashu_ffi` native library) limited to the test mint
+  /// `https://testnut.cashudevkit.org`. Off by default; with it off the
+  /// entry is hidden and the native library is never loaded
+  /// (see docs/CASHU.md).
   static const bool ecashBeta = bool.fromEnvironment(
     'SABI_ECASH_BETA',
     defaultValue: false,

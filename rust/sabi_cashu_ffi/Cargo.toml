@@ -1,0 +1,34 @@
+[package]
+name = "sabi_cashu_ffi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+license = "MIT"
+description = "flutter_rust_bridge bindings for sabi_cashu (Sabi Wallet ecash beta)"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+# Standalone crate (built by cargokit from rust_builder/).
+[workspace]
+
+[dependencies]
+sabi_cashu = { path = "../sabi_cashu" }
+# Must match the Dart `flutter_rust_bridge` package version exactly
+# (pubspec.yaml) and the codegen used to produce src/frb_generated.rs.
+flutter_rust_bridge = "=2.13.0"
+zeroize = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[profile.release]
+# Smaller APK: the native lib ships in the app.
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

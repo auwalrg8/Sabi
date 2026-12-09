@@ -3,15 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/config/feature_flags.dart';
+import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/profile_screen.dart';
 
-Widget _app(Widget child) => ProviderScope(
-  child: ScreenUtilInit(
-    designSize: const Size(390, 844),
-    builder: (_, __) => MaterialApp(home: child),
-  ),
-);
+import 'ecash_test_fakes.dart';
+
+Widget _app(Widget child, {List<Override> overrides = const []}) =>
+    ProviderScope(
+      overrides: overrides,
+      child: ScreenUtilInit(
+        designSize: const Size(390, 844),
+        builder: (_, __) => MaterialApp(home: child),
+      ),
+    );
 
 void _usePhoneSize(WidgetTester tester) {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -28,26 +33,74 @@ void main() {
     tester,
   ) async {
     _usePhoneSize(tester);
-    await tester.pumpWidget(
-      _app(const Scaffold(body: ProfileMenuSection())),
-    );
+    await tester.pumpWidget(_app(const Scaffold(body: ProfileMenuSection())));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Backup & recovery'), findsOneWidget);
     expect(find.text('Ecash (beta)'), findsNothing);
   });
 
-  testWidgets('Ecash screen shows the test-mode banner and mints fake sats', (
+  testWidgets('Ecash screen shows the beta label and mints via Lightning', (
     tester,
   ) async {
     _usePhoneSize(tester);
-    await tester.pumpWidget(_app(const EcashBetaScreen()));
+    final h = EcashHarness();
+    await tester.pumpWidget(
+      _app(
+        const EcashBetaScreen(),
+        overrides: [ecashServiceProvider.overrideWith((ref) => h.service)],
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ecash-test-mode-banner')), findsOneWidget);
-    expect(find.text('0 sats'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Mint'));
+    expect(find.byKey(const Key('ecash-beta-banner')), findsOneWidget);
+    expect(find.textContaining('Beta – test mint only'), findsOneWidget);
+    expect(find.textContaining('custodial to the mint'), findsOneWidget);
+    expect(find.text('No ecash activity yet.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('ecash-action-mint')));
     await tester.pumpAndSettle();
-    expect(find.text('1000 sats'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('ecash-amount')),
+        matching: find.byType(TextField),
+      ),
+      '1000',
+    );
+    await tester.tap(find.byKey(const Key('ecash-mint-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-success')), findsOneWidget);
+    expect(h.payer.paid, hasLength(1));
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Added from Lightning'), findsOneWidget);
+    expect(await h.service.balance(), 1000);
+  });
+
+  testWidgets('Cap errors are shown to the user', (tester) async {
+    _usePhoneSize(tester);
+    final h = EcashHarness(capSats: 500);
+    await tester.pumpWidget(
+      _app(
+        const EcashBetaScreen(),
+        overrides: [ecashServiceProvider.overrideWith((ref) => h.service)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ecash-action-mint')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('ecash-amount')),
+        matching: find.byType(TextField),
+      ),
+      '1000',
+    );
+    await tester.tap(find.byKey(const Key('ecash-mint-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-error')), findsOneWidget);
+    expect(find.textContaining('Beta limit'), findsWidgets);
+    expect(h.payer.paid, isEmpty);
   });
 }
