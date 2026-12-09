@@ -201,8 +201,10 @@ class MarketplaceService {
     }
     if (events == null) {
       LoggerService.info('Marketplace offline, using cached listings');
+      _lastFetchFromCache = true;
       return loadCachedListings(category: cat, search: search, limit: limit);
     }
+    _lastFetchFromCache = false;
 
     _rawById.clear();
     final candidates = _latestVersions(_parse(events));
@@ -216,6 +218,44 @@ class MarketplaceService {
     await _updateCache(visible: visible, all: candidates);
 
     return applyQuery(visible, category: cat, search: search, limit: limit);
+  }
+
+  /// True when the last [fetchListings] call could not reach any relay and
+  /// returned cached listings instead (the UI shows an offline notice).
+  bool get lastFetchFromCache => _lastFetchFromCache;
+  bool _lastFetchFromCache = false;
+
+  /// All listings authored by [pubkey] (active and sold, newest first), for
+  /// the "My listings" screen. Listings the author asked to delete (any
+  /// NIP-09 request for the address, even one older than the sold
+  /// placeholder [deleteListing] republishes) are left out. Returns null
+  /// when no relay is reachable.
+  Future<List<MarketplaceListing>?> fetchListingsByAuthor(
+    String pubkey,
+  ) async {
+    final events = await _relays.fetch({
+      'kinds': [ListingKind.active, ListingKind.inactive],
+      'authors': [pubkey],
+      'limit': 200,
+    });
+    if (events == null) return null;
+    final listings = _latestVersions(
+      _parse(events).where((l) => l.pubkey == pubkey),
+    );
+    final deletions = await _fetchDeletions(listings);
+    final deletedAddresses = <String>{
+      for (final del in deletions)
+        if (del.kind == kDeletionKind && del.pubkey == pubkey)
+          for (final t in del.tags)
+            if (t.length >= 2 && t[0] == 'a') t[1],
+    };
+    return applyQuery(
+      listings.where(
+        (l) =>
+            !deletedAddresses.contains(l.activeAddress) &&
+            !_isDeleted(l, deletions),
+      ),
+    );
   }
 
   /// Cached listings (for instant display / offline), filtered the same way.
