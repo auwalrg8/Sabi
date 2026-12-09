@@ -58,8 +58,9 @@ Future<void> _pumpApp(
   required Widget home,
   MarketplaceService? service,
   MarketplacePrefs? prefs,
+  Size physicalSize = const Size(1080, 2340),
 }) async {
-  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.physicalSize = physicalSize;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -84,6 +85,22 @@ Future<void> _pumpApp(
     ),
   );
   await _pumpFrames(tester);
+}
+
+/// Scrolls the horizontal category list until [label] is on screen, then taps.
+Future<void> _tapChip(WidgetTester tester, String label, double delta) async {
+  final chip = find.text(label);
+  await tester.scrollUntilVisible(
+    chip,
+    delta,
+    scrollable: find.descendant(
+      of: find.byKey(const ValueKey('marketplace_categories')),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.ensureVisible(chip);
+  await _pumpFrames(tester, 3);
+  await tester.tap(chip);
 }
 
 void main() {
@@ -122,12 +139,12 @@ void main() {
       );
       expect(find.byType(ListingCard), findsNWidgets(2));
 
-      await tester.tap(find.text('Food'));
+      await _tapChip(tester, 'Food', 80);
       await _pumpFrames(tester);
       expect(find.text('Jollof catering'), findsOneWidget);
       expect(find.text('Samsung TV'), findsNothing);
 
-      await tester.tap(find.text('All'));
+      await _tapChip(tester, 'All', -80);
       await _pumpFrames(tester);
       expect(find.byType(ListingCard), findsNWidgets(2));
     });
@@ -213,8 +230,10 @@ void main() {
       tester,
     ) async {
       final relays = FakeRelayClient();
+      // Tall viewport so the whole (lazy) form is built at once.
       await _pumpApp(
         tester,
+        physicalSize: const Size(1080, 7000),
         home: const CreateEditListingScreen(),
         service: MarketplaceService(
           relays: relays,

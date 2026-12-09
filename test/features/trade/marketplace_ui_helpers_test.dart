@@ -129,7 +129,7 @@ void main() {
   });
 
   group('fetchListingsByAuthor', () {
-    NostrListing(String d, {String status = 'active', int at = _t0}) =>
+    listingEvent(String d, {String status = 'active', int at = _t0}) =>
         signedEvent(
           priv: sellerKey,
           kind: 30402,
@@ -147,10 +147,10 @@ void main() {
       final pk = pubOf(sellerKey);
       final relays = FakeRelayClient(
         stored: [
-          NostrListing('a'),
-          NostrListing('b', status: 'sold', at: _t0 + 1),
+          listingEvent('a'),
+          listingEvent('b', status: 'sold', at: _t0 + 1),
           // Sold placeholder published one second after its deletion request.
-          NostrListing('c', status: 'sold', at: _t0 + 3),
+          listingEvent('c', status: 'sold', at: _t0 + 3),
           signedEvent(
             priv: sellerKey,
             kind: 5,

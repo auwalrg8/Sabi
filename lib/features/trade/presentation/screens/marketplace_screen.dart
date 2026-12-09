@@ -141,6 +141,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
             SizedBox(
               height: 38.h,
               child: ListView(
+                key: const ValueKey('marketplace_categories'),
                 scrollDirection: Axis.horizontal,
                 padding: EdgeInsets.symmetric(horizontal: 20.w),
                 children: [

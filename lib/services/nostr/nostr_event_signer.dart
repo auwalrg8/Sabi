@@ -24,10 +24,16 @@ class NostrEventSigner {
   }) {
     final pubKey = getPublicKey(privateKeyHex);
     final event = Event(pubKey, kind, tags, content);
-    event.sign(privateKeyHex);
-    if (event.sig.isEmpty || !event.isValid || !event.isSigned) {
-      throw StateError('Failed to sign Nostr event');
+    // nostr_dart's BIP-340 signer occasionally (~1-2% of calls) produces a
+    // signature that does not verify (it is 126 hex chars instead of 128).
+    // Signing again uses fresh aux randomness, so a few retries make this
+    // reliable; a bad key still fails every attempt and throws below.
+    for (var attempt = 0; attempt < 5; attempt++) {
+      event.sign(privateKeyHex);
+      if (event.sig.isNotEmpty && event.isValid && event.isSigned) {
+        return event.toJson();
+      }
     }
-    return event.toJson();
+    throw StateError('Failed to sign Nostr event');
   }
 }

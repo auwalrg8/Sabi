@@ -34,7 +34,13 @@ NostrEvent signedEvent({
             )
             .toString();
   }
-  ev.sign(priv);
+  // nostr_dart's BIP-340 signer occasionally (~1-2%) emits a signature
+  // that does not verify (126 hex chars). Re-sign (fresh aux randomness)
+  // until it verifies so tests stay deterministic.
+  for (var attempt = 0; attempt < 20; attempt++) {
+    ev.sign(priv);
+    if (ev.isValid && ev.isSigned) break;
+  }
   return NostrEvent.fromJson(ev.toJson());
 }
 

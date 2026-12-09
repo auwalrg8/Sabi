@@ -110,4 +110,18 @@ void main() {
       expect(json['content'], 'Great post ⚡');
     });
   });
+
+  test('signEventJson always returns a verifying signature', () {
+    // nostr_dart alone yields a non-verifying signature in ~1-2% of calls;
+    // the signer retries, so 300 signatures in a row must all verify.
+    for (var i = 0; i < 300; i++) {
+      final json = NostrEventSigner.signEventJson(
+        privateKeyHex: privKey,
+        kind: 1,
+        tags: const [],
+        content: 'probe $i',
+      );
+      _expectSigned(json, privKey, 1);
+    }
+  });
 }
