@@ -8,6 +8,7 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/identity_gate.dart';
@@ -17,15 +18,16 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import 'create_edit_listing_screen.dart';
 import 'listing_detail_screen.dart';
+import 'messages_view.dart';
 import 'my_listings_screen.dart';
 import 'saved_listings_view.dart';
 
 /// Sections of the Trade tab (the global SabiTabBar stays unchanged; this is
 /// a compact sub-navigation inside the marketplace body).
-enum MarketplaceSection { browse, saved, mine }
+enum MarketplaceSection { browse, saved, messages, mine }
 
 /// Trade tab: browse NIP-99 listings from the marketplace relays, saved
-/// listings, selling and the user's own listings.
+/// listings, selling, private messages (NIP-17) and the user's own listings.
 class MarketplaceScreen extends ConsumerStatefulWidget {
   const MarketplaceScreen({super.key});
 
@@ -78,8 +80,16 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
 
   Future<void> _select(MarketplaceSection section) async {
     if (section == _section) return;
-    if (section == MarketplaceSection.mine) {
-      final identity = await ensureSigningIdentity(context, ref);
+    if (section == MarketplaceSection.mine ||
+        section == MarketplaceSection.messages) {
+      final identity = await ensureSigningIdentity(
+        context,
+        ref,
+        purpose:
+            section == MarketplaceSection.messages
+                ? IdentityPurpose.chat
+                : IdentityPurpose.sell,
+      );
       if (identity == null || !mounted) return;
     }
     setState(() => _section = section);
@@ -124,6 +134,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                 selected: _section,
                 onSelect: _select,
                 onSell: _sell,
+                unreadMessages: ref.watch(chatUnreadCountProvider) > 0,
               ),
             ),
             Expanded(
@@ -133,6 +144,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                   onOpen: _openListing,
                 ),
                 MarketplaceSection.saved => const SavedListingsView(),
+                MarketplaceSection.messages => const MessagesView(),
                 MarketplaceSection.mine => MyListingsView(onCreate: _sell),
               },
             ),
@@ -143,29 +155,38 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
   }
 }
 
-/// Browse · Saved · (+ Sell) · My listings.
+/// Browse · Saved · (+ Sell) · Messages · My listings.
 class MarketplaceSubNav extends StatelessWidget {
   const MarketplaceSubNav({
     super.key,
     required this.selected,
     required this.onSelect,
     required this.onSell,
+    this.unreadMessages = false,
   });
 
   final MarketplaceSection selected;
   final ValueChanged<MarketplaceSection> onSelect;
   final VoidCallback onSell;
 
+  /// Shows a dot on Messages.
+  final bool unreadMessages;
+
   @override
   Widget build(BuildContext context) {
-    Widget item(MarketplaceSection s, IconData icon, String label) {
+    Widget item(
+      MarketplaceSection s,
+      IconData icon,
+      String label, {
+      bool dot = false,
+    }) {
       final active = s == selected;
       final color = active ? AppColors.primary : AppColors.textSecondary;
       return Expanded(
         child: Semantics(
           button: true,
           selected: active,
-          label: label,
+          label: dot ? '$label, unread' : label,
           excludeSemantics: true,
           child: InkWell(
             key: ValueKey('subnav_${s.name}'),
@@ -179,7 +200,30 @@ class MarketplaceSubNav extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 20.sp, color: color),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(icon, size: 20.sp, color: color),
+                      if (dot)
+                        Positioned(
+                          right: -3.w,
+                          top: -2.h,
+                          child: Container(
+                            key: const ValueKey('messages_unread_dot'),
+                            width: 8.w,
+                            height: 8.w,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.surfaceSoft,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   SizedBox(height: 3.h),
                   Text(
                     label,
@@ -251,6 +295,12 @@ class MarketplaceSubNav extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          item(
+            MarketplaceSection.messages,
+            Iconsax.messages_2,
+            'Messages',
+            dot: unreadMessages,
           ),
           item(MarketplaceSection.mine, Iconsax.box, 'My listings'),
         ],

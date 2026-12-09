@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_prefs.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/data/saved_listings_store.dart';
+import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/screens/chat_thread_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/create_edit_listing_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/listing_detail_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/marketplace_screen.dart';
@@ -15,6 +18,7 @@ import 'package:sabi_wallet/features/trade/presentation/widgets/marketplace_disc
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
 
+import 'fake_dm_service.dart';
 import 'marketplace_test_helpers.dart';
 
 const _t0 = 1700000000;
@@ -68,6 +72,7 @@ Future<void> _pumpApp(
   MarketplaceService? service,
   MarketplacePrefs? prefs,
   SavedListingsStore? saved,
+  FakeDmService? dm,
   Size physicalSize = const Size(1080, 2340),
 }) async {
   tester.view.physicalSize = physicalSize;
@@ -90,6 +95,9 @@ Future<void> _pumpApp(
           ),
         ),
         btcToNgnRateProvider.overrideWith((ref) async => 150000000.0),
+        dmServiceProvider.overrideWithValue(
+          dm ?? FakeDmService(myPubkey: pubOf(sellerKey)),
+        ),
       ],
       child: ScreenUtilInit(
         designSize: const Size(390, 844),
@@ -109,12 +117,14 @@ Future<void> _pumpBrowse(
   MarketplaceService? service,
   MarketplacePrefs? prefs,
   SavedListingsStore? saved,
+  FakeDmService? dm,
 }) => _pumpApp(
   tester,
   home: const MarketplaceScreen(),
   service: service ?? _service(events),
   prefs: prefs,
   saved: saved,
+  dm: dm,
   physicalSize: _tall,
 );
 
@@ -386,6 +396,55 @@ void main() {
       }
       expect(text, contains('cannot reverse or refund'));
     });
+
+    testWidgets('Messages tab lists conversations with an unread dot', (
+      tester,
+    ) async {
+      final peer = pubOf(otherKey);
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          ChatMessage(
+            id: 'r1',
+            peer: peer,
+            sender: peer,
+            content: 'Yes, still available',
+            createdAt: _t0,
+            outgoing: false,
+            status: ChatStatus.received,
+            listingAddress: '30402:$peer:spark',
+            listingTitle: 'Tecno Spark 10',
+          ),
+        ],
+      );
+      await _pumpBrowse(tester, dm: dm);
+      expect(find.byKey(const ValueKey('subnav_messages')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('messages_unread_dot')),
+        findsOneWidget,
+      );
+
+      await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
+      expect(dm.syncs, 1); // fetched on open
+      expect(find.byKey(ValueKey('conversation_$peer')), findsOneWidget);
+      expect(find.text('Yes, still available'), findsOneWidget);
+      expect(find.text('Tecno Spark 10'), findsOneWidget);
+      expect(find.byKey(const ValueKey('unread_dot')), findsOneWidget);
+
+      await _tap(tester, find.byKey(ValueKey('conversation_$peer')));
+      expect(find.byType(ChatThreadScreen), findsOneWidget);
+      expect(dm.read[peer], _t0);
+      Navigator.of(tester.element(find.byType(ChatThreadScreen))).pop();
+      await _pumpFrames(tester);
+      expect(find.byKey(const ValueKey('unread_dot')), findsNothing);
+      expect(find.byKey(const ValueKey('messages_unread_dot')), findsNothing);
+    });
+
+    testWidgets('Messages tab empty state', (tester) async {
+      await _pumpBrowse(tester);
+      await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
+      expect(find.text('No messages yet'), findsOneWidget);
+    });
   });
 
   group('ListingDetailScreen', () {
@@ -418,9 +477,8 @@ void main() {
       expect(find.text('Block seller'), findsOneWidget);
     });
 
-    testWidgets('quick reply chip prefills the message, Start chat uses it', (
-      tester,
-    ) async {
+    testWidgets('quick reply chip prefills the message; Share / copy keeps '
+        'the old contact sheet', (tester) async {
       await _pumpApp(
         tester,
         physicalSize: _tall,
@@ -447,7 +505,7 @@ void main() {
         'Hi! Is this still available?',
       );
 
-      await _tap(tester, find.byKey(const ValueKey('start_chat')));
+      await _tap(tester, find.byKey(const ValueKey('share_copy')));
       final sheetText =
           tester
               .widget<SelectableText>(
@@ -456,6 +514,69 @@ void main() {
               .data!;
       expect(sheetText, startsWith('Hi! Is this still available?'));
       expect(sheetText, contains('nostr:naddr1'));
+    });
+
+    testWidgets('Start chat sends a NIP-17 DM to the seller and opens the '
+        'thread', (tester) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey));
+      final listing = _parsed(event);
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        dm: dm,
+        home: ListingDetailScreen(listing: listing),
+      );
+
+      await _tap(tester, find.byKey(const ValueKey('quick_reply_Last price?')));
+      await _tap(tester, find.byKey(const ValueKey('start_chat')));
+
+      expect(dm.prepared, hasLength(1));
+      final sent = dm.prepared.single;
+      expect(sent.peer, listing.pubkey);
+      expect(sent.text, startsWith('Hi! What is your last price?'));
+      expect(sent.text, contains('nostr:naddr1'));
+      expect(sent.listing!.address, listing.activeAddress);
+      expect(sent.listing!.title, listing.title);
+      expect(dm.delivered, ['msg1']);
+
+      // Thread is open with the message, its status and the listing card.
+      expect(find.byType(ChatThreadScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_listing_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bubble_msg1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('status_sent')), findsOneWidget);
+
+      // Replies from the thread go to the same seller.
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('chat_compose')),
+          matching: find.byType(TextField),
+        ),
+        'Can you do 20k?',
+      );
+      await _tap(tester, find.byKey(const ValueKey('chat_send')));
+      expect(dm.prepared, hasLength(2));
+      expect(dm.prepared.last.peer, listing.pubkey);
+      expect(dm.prepared.last.text, 'Can you do 20k?');
+      expect(find.byKey(const ValueKey('status_sent')), findsNWidgets(2));
+    });
+
+    testWidgets('a failed message can be retried', (tester) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey), failDeliveries: 1);
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        dm: dm,
+        home: ListingDetailScreen(listing: _parsed(event)),
+      );
+      await _tap(tester, find.byKey(const ValueKey('start_chat')));
+      // Empty field: the default question is sent.
+      expect(dm.prepared.single.text, startsWith('Hi! I saw your listing'));
+      expect(find.text('Not sent · Tap to retry'), findsOneWidget);
+
+      await _tap(tester, find.byKey(const ValueKey('retry_msg1')));
+      expect(dm.delivered, ['msg1', 'msg1']);
+      expect(find.text('Not sent · Tap to retry'), findsNothing);
+      expect(find.byKey(const ValueKey('status_sent')), findsOneWidget);
     });
 
     testWidgets('owner sees edit actions instead of the chat box', (

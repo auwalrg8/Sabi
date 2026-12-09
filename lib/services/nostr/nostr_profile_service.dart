@@ -10,6 +10,7 @@ import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'nip44.dart';
 import 'nostr_event_signer.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
@@ -265,6 +266,7 @@ class NostrProfileService {
     await _secureStorage.delete(key: _quickCachePictureKey);
     _hexPrivateKey = null;
     _hexPublicKey = null;
+    _conversationKeys.clear();
     _currentProfile = null;
     _cachedDisplayName = null;
     _cachedPicture = null;
@@ -500,17 +502,63 @@ class NostrProfileService {
   /// created_at all set consistently). Returns null when there is no private
   /// key (read-only identity) or signing fails. The key never leaves this
   /// service.
+  ///
+  /// [createdAt] (unix seconds) overrides the timestamp, e.g. for NIP-59
+  /// seals, which use a randomized time in the past.
   Map<String, dynamic>? signEvent({
     required int kind,
     required String content,
     List<List<String>> tags = const [],
-  }) => _createSignedEvent(kind: kind, content: content, tags: tags);
+    int? createdAt,
+  }) => _createSignedEvent(
+    kind: kind,
+    content: content,
+    tags: tags,
+    createdAt: createdAt,
+  );
+
+  // NIP-44 conversation keys derived from the current private key, per peer
+  // pubkey. Kept in memory only and dropped whenever the keys change.
+  final Map<String, Uint8List> _conversationKeys = {};
+  String? _conversationKeysOwner;
+
+  Uint8List? _conversationKey(String peerPubkey) {
+    final priv = _hexPrivateKey;
+    if (priv == null) return null;
+    if (_conversationKeysOwner != _hexPublicKey) {
+      _conversationKeys.clear();
+      _conversationKeysOwner = _hexPublicKey;
+    }
+    if (_conversationKeys.length > 200) _conversationKeys.clear();
+    return _conversationKeys[peerPubkey] ??= Nip44.conversationKey(
+      priv,
+      peerPubkey,
+    );
+  }
+
+  /// NIP-44 v2 encrypts [plaintext] from the current identity to
+  /// [peerPubkey] (hex). Returns null without a private key. The key and the
+  /// derived conversation key never leave this service.
+  /// Throws [Nip44Exception] for an invalid peer key or plaintext.
+  String? nip44Encrypt(String peerPubkey, String plaintext) {
+    final key = _conversationKey(peerPubkey);
+    return key == null ? null : Nip44.encrypt(plaintext, key);
+  }
+
+  /// NIP-44 v2 decrypts [payload] sent between the current identity and
+  /// [peerPubkey]. Returns null without a private key; throws
+  /// [Nip44Exception] when the payload is invalid or not for us.
+  String? nip44Decrypt(String peerPubkey, String payload) {
+    final key = _conversationKey(peerPubkey);
+    return key == null ? null : Nip44.decrypt(payload, key);
+  }
 
   /// Create a signed Nostr event
   Map<String, dynamic>? _createSignedEvent({
     required int kind,
     required String content,
     required List<List<String>> tags,
+    int? createdAt,
   }) {
     if (_hexPrivateKey == null || _hexPublicKey == null) return null;
 
@@ -521,6 +569,7 @@ class NostrProfileService {
         kind: kind,
         tags: tags,
         content: content,
+        createdAt: createdAt,
       );
 
       LoggerService.info(

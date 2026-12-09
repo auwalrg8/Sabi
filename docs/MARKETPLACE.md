@@ -20,9 +20,15 @@ the app may claim otherwise.
 | Local prefs (disclaimer flag, blocked sellers, reports, grid/list choice) | `lib/features/trade/data/marketplace_prefs.dart` (Hive box `marketplace_prefs`) |
 | Saved listings (local bookmarks) | `lib/features/trade/data/saved_listings_store.dart` (Hive box `marketplace_saved`) |
 | Riverpod providers (browse, layout, saved, my listings, identity, seller profile) | `lib/features/trade/presentation/providers/marketplace_providers.dart` |
-| Screens | `lib/features/trade/presentation/screens/` (browse + sub-nav, saved, detail, create/edit, my listings) |
-| Sheets/widgets | `lib/features/trade/presentation/widgets/` (category grid, cards, save button, disclaimer, contact, pay, identity gate) |
-| Tests | `test/features/trade/` |
+| Chat providers (DM service, controller, conversations, unread) | `lib/features/trade/presentation/providers/chat_providers.dart` |
+| NIP-44 v2 encryption | `lib/services/nostr/nip44.dart` |
+| NIP-59 gift wrap, NIP-17 rumor, kind 10050 helpers | `lib/services/nostr/nip17_gift_wrap.dart` |
+| Chat model (message, conversation, listing ref) | `lib/features/trade/domain/chat_message.dart` |
+| DM send / sync / relay selection | `lib/features/trade/data/dm_service.dart` |
+| Local chat history | `lib/features/trade/data/chat_store.dart` (encrypted Hive box `trade_chat`) |
+| Screens | `lib/features/trade/presentation/screens/` (browse + sub-nav, saved, messages, chat thread, detail, create/edit, my listings) |
+| Sheets/widgets | `lib/features/trade/presentation/widgets/` (category grid, cards, save button, disclaimer, share/copy, pay, identity gate, peer avatar) |
+| Tests | `test/features/trade/`, `test/services/nostr/` (NIP-44 vectors in `test/fixtures/nip44.vectors.json`) |
 
 ## Event kinds
 
@@ -33,6 +39,10 @@ the app may claim otherwise.
 | 5 | NIP-09 deletion request (`a` + `e` tags) |
 | 0 | Seller profile (name, picture, NIP-05, `lud16`/`lud06`) |
 | 9734 | NIP-57 zap request, sent by `ZapService` when paying a seller |
+| 14 | NIP-17 chat message (unsigned rumor, only ever sent sealed and wrapped) |
+| 13 | NIP-59 seal (signed by the sender, NIP-44 encrypted rumor) |
+| 1059 | NIP-59 gift wrap (signed by a one-time random key) |
+| 10050 | NIP-17 DM relay list (`["relay", "wss://…"]` tags) |
 
 ## Tags Sabi publishes (kind 30402)
 
@@ -121,7 +131,9 @@ No third-party branding, colours or copy are used.
 
 - **Sub-navigation** inside the Trade tab (the global tab bar is unchanged):
   **Browse**, **Saved**, **+ Sell** (orange, opens the create form behind
-  the identity gate) and **My listings** (also behind the identity gate).
+  the identity gate), **Messages** (private chats, behind the identity gate,
+  with a dot when a conversation is unread) and **My listings** (also behind
+  the identity gate).
 - **Search bar** "What are you looking for?" (client-side, debounced) and a
   **location chip**: free text matched as a case-insensitive substring of the
   listing's `location` tag (e.g. "Kaduna", "Lagos"). There is no country
@@ -156,16 +168,17 @@ title, price (Naira + sats), and chips built only from real tags: condition,
 category, status (Active / Sold / Inactive) and any extra `t` tags. Then the
 description, seller card and, for buyers, a **Chat with the seller** box:
 quick-reply chips (Make an offer, Is this available?, Last price?) fill the
-message field, and **Start chat** opens the contact sheet with that message
-plus the `nostr:naddr` link (copy / share, as below). Pay / Zap, Report and
-Block stay below it. Owners see Edit, Mark sold and Delete instead.
+message field, and **Start chat** sends that message (or a default
+question) with the listing title and `nostr:naddr` link as a private NIP-17
+DM to the seller, then opens the thread (see Private messages). A smaller
+**Share / copy instead** link opens the old sheet (copy / share, as below).
+Pay / Zap, Report and Block stay below it. Owners see Edit, Mark sold and
+Delete instead, never the chat box.
 
 ### Intentionally omitted
 
 - **Call / Request call back**: listings carry no phone number, and Sabi will
   not ask sellers to publish one on public relays.
-- **Messages / inbox**: there are no in-app DMs yet (see Known gaps), so there
-  is no inbox tab or fake conversation list.
 - **Trending / popular / views / verified-seller badges**: Sabi has no such
   data; the "Latest" tile is simply newest first.
 - **Country picker**: location is free text.
@@ -203,12 +216,13 @@ the user is offered the existing Nostr onboarding (create or import keys).
 
 ## Contacting and paying a seller
 
-- **Contact:** Sabi has no working in-app DM yet. A sheet shows a prefilled
-  message (the buyer's text from the detail page's chat box, or a default
-  question) with the listing title and `nostr:naddr1...`, with **Copy
-  message**, **Copy seller npub** and **Share to another app** (system share
-  sheet; `url_launcher` is not a dependency, so there is no direct
-  `nostr:` link). The old NIP-04 code in the legacy service is not used.
+- **Contact:** in-app private chat (next section). The secondary **Share /
+  copy** sheet shows the same prefilled message (the buyer's text, or a
+  default question, with the listing title and `nostr:naddr1...`), with
+  **Copy message**, **Copy seller npub** and **Share to another app**
+  (system share sheet; `url_launcher` is not a dependency, so there is no
+  direct `nostr:` link). The old NIP-04 code in the legacy service is not
+  used anywhere.
 - **Pay / Zap:** if the seller's kind 0 profile has `lud16`/`lud06`, the user
   enters an amount in sats (prefilled from the listing price using the app's
   BTC/NGN rate) and an optional public note, reviews, confirms with the app
@@ -217,6 +231,87 @@ the user is offered the existing Nostr onboarding (create or import keys).
   shown. The confirm step says the payment is final and cannot be reversed.
   Without a Lightning address the user is told to ask the seller for an
   invoice and pay it from Send.
+
+## Private messages (NIP-17)
+
+### Crypto
+
+- **NIP-44 v2** is implemented in `nip44.dart` on `pointycastle` (secp256k1,
+  IETF ChaCha20) and `crypto` (HMAC-SHA256, HKDF): conversation key =
+  HKDF-extract(salt `nip44-v2`, shared x); per message HKDF-expand(nonce)
+  -> ChaCha20 key/nonce + HMAC key; NIP-44 padding; payload = base64(0x02 ||
+  nonce || ciphertext || MAC). The MAC is checked in constant time before
+  decrypting. It passes every official vector (`nip44.vectors.json` from
+  paulmillr/nip44, sha256 `269ed0f6…5040`, as listed in the NIP):
+  conversation keys, message keys, padded lengths, encrypt/decrypt, long
+  messages and all invalid cases.
+- **Why not a package:** `ndk` needs Dart >= 3.9 and pulls in a Rust
+  toolchain, sembast, rxdart and more; `nostr` 2.x and `dart_nostr` both
+  require `bip340` ^0.3 and `http` ^1.x, which conflict with `nostr_dart`
+  (`bip340` 0.0.4) and our `http` ^0.13. No new dependency was added.
+- **Keys:** `NostrProfileService` gained `nip44Encrypt` / `nip44Decrypt`
+  (conversation keys cached in memory per peer, cleared when keys change)
+  and an optional `createdAt` on `signEvent`. The private key never leaves
+  that service. Seals are signed through `NostrEventSigner` (with its retry
+  for the occasional bad `nostr_dart` signature).
+
+### Sending
+
+1. Kind 14 rumor, unsigned, id computed: `["p", seller]`, `["a",
+   "30402:<pubkey>:<d>"]` and `["subject", title]` when sent from a listing.
+   Content is the buyer's text plus the listing title and `nostr:naddr`.
+2. Kind 13 seal: rumor NIP-44 encrypted to the recipient, signed by the
+   user, empty tags, `created_at` randomized up to 2 days in the past.
+3. Kind 1059 gift wrap: seal NIP-44 encrypted with a fresh random key,
+   signed by that key, `["p", recipient]`, randomized `created_at`.
+4. One wrap goes to the recipient's kind 10050 relays (max 5, `wss://`
+   only), or to the marketplace relays when they have no list. A second
+   wrap of the same rumor goes to the user (own 10050 relays, else the
+   marketplace relays) so sent messages sync to other devices and survive a
+   reinstall.
+5. **Relay list:** after the user's first successfully sent DM, Sabi checks
+   for their own kind 10050 list; if they have none it publishes one with
+   the marketplace relays, so others can reach them. This happens once per
+   identity (flag in the chat store) and never replaces an existing list.
+
+A message is shown as *sending* right away, *sent* once at least one relay
+took the recipient's wrap, or *failed* (tap to retry; the rumor is kept so
+the retry has the same id).
+
+### Receiving
+
+One-shot REQ `{"kinds":[1059], "#p":[me], "since": last sync - 2 days,
+"limit": 500}` to the user's 10050 relays plus the marketplace relays, when
+Messages or a thread opens and on pull to refresh. There is no background
+fetch or push. Each wrap is opened with the user's key; the seal's id and
+signature are verified; the rumor's `pubkey` must equal the seal's
+`pubkey`; anything else is dropped. Only 1:1 kind 14 messages are shown
+(group chats and kind 15 file messages are ignored). Processed wrap ids are
+remembered (max 5000) so they are not decrypted again.
+
+### Storage
+
+Encrypted Hive box `trade_chat` (AES key generated with
+`Hive.generateSecureKey` and stored in `flutter_secure_storage`, the same
+pattern as `sabi_secure` and the Breez box). Data is scoped per own pubkey:
+messages keyed by rumor id (deduplicated), each with the counterparty
+pubkey, direction, status and the optional listing `a` tag and title; read
+marks per conversation; last sync time; processed wrap ids; the relay-list
+flag. Nothing is logged except counts and error types (no keys, no
+plaintext).
+
+### UI
+
+- **Messages** (Trade sub-nav): conversations newest first with the
+  counterparty's kind 0 avatar and name (else short npub), the listing
+  title, last message preview, relative time and an unread dot (local read
+  marks). Pull to refresh, offline notice, empty state. Conversations with
+  locally blocked sellers are hidden.
+- **Thread:** bubbles (plain text, links not tappable), time and
+  sending / sent / failed state, tap a failed bubble to retry; a listing
+  card at the top (most recent listing referenced in the conversation)
+  that opens the listing; a safety notice; compose field (max 2000
+  characters) and send button.
 
 ## Safety
 
@@ -231,7 +326,18 @@ the user is offered the existing Nostr onboarding (create or import keys).
 
 ## Known gaps
 
-- No in-app private messages. TODO: NIP-17 DMs (NIP-44 + NIP-59 gift wrap).
+- Chat: no background fetch or push notifications; new messages arrive
+  only when Messages or a thread is open (or refreshed).
+- Chat: unwrapping runs on the UI isolate (ECDH + Schnorr verification per
+  wrap); a first sync with hundreds of wraps can take a few seconds.
+- Chat: no NIP-42 relay auth, so inbox relays that require AUTH for reading
+  kind 1059 (some do) will not return messages.
+- Chat: 1:1 text only; group chats, kind 15 files, reactions and NIP-17
+  `e` reply threading are not supported. No editing or deleting messages.
+- Chat: no "delivered/read" receipts (Nostr has none); *sent* means a relay
+  took the event.
+- Chat: the read mark is a timestamp; a message that reaches the relays
+  late with an older `created_at` can appear as already read.
 - Reports are not published as NIP-56 and the mute list is not published as
   NIP-51.
 - No moderation or spam filtering beyond signatures, local block and report.

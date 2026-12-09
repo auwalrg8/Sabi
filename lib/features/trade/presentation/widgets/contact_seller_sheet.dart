@@ -33,14 +33,10 @@ String contactMessage(MarketplaceListing listing, {String? note}) {
       '${listingReference(listing)}';
 }
 
-/// Contact seller sheet.
-///
-/// Sabi has no working in-app DM screen yet, so this hands the user a
-/// prefilled message and the seller's npub to use in any Nostr app.
-/// It deliberately does not use the old NIP-04 code in the legacy
-/// NostrService (deprecated, leaks metadata).
-// TODO(#71): replace with an in-app NIP-17 private DM thread (NIP-44
-// encryption + NIP-59 gift wrap) prefilled with the listing's `a` tag.
+/// "Share / copy" sheet, the secondary option next to in-app chat: hands the
+/// user a prefilled message and the seller's npub to use in another Nostr
+/// app or to share. It deliberately does not use the old NIP-04 code in the
+/// legacy NostrService (deprecated, leaks metadata).
 Future<void> showContactSellerSheet(
   BuildContext context,
   MarketplaceListing listing, {
@@ -78,12 +74,11 @@ class ContactSellerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Contact seller', style: AppText.h2),
+            Text('Share or copy', style: AppText.h2),
             SizedBox(height: 8.h),
             Text(
-              'In-app chat is coming. For now, copy this message and send it '
-              'to the seller from a Nostr app (for example Primal, Damus or '
-              'Amethyst) using their npub.',
+              'Prefer another Nostr app? Copy this message and send it to '
+              'the seller using their npub, or share the listing.',
               style: AppText.body,
             ),
             SizedBox(height: 16.h),
