@@ -114,3 +114,7 @@ brand:
     @echo "⚡ Branding Grapha Splash Screen..."
     dart pub run flutter_native_splash:create
     @echo "⚡ Branding Done!"
+
+# 🦀 Add the Rust targets cargokit needs to build the ecash crate for iOS (device, Apple Silicon simulator, Intel simulator)
+ios-rust-targets:
+    ./scripts/ios_rust_targets.sh
