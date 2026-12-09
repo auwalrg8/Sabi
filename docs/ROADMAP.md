@@ -117,7 +117,7 @@ The grant window opens 1 Jan 2027. December is pre-grant groundwork: it builds p
 - `sako` 0.1 package: compact binary codec, GSM-7 checks, framing, segmentation, reassembly, checksum, raw `cashuB` fallback.
 - Public test vectors and property tests; round-trip must give a byte-for-byte-valid token or fall back to raw.
 - Spec v0.2 published openly (encoding, frames, error cases, security caveats).
-- Draft NUT-18 `sms` transport text. **SMS-transport outreach to the Cashu developers is being drafted for Auwal to post himself** (draft in `docs/SAKO_SPEC.md`, section 7.1; not posted).
+- Draft NUT-18 `sms` transport text. **Ask the Cashu developers:** started with Auwal's [GitHub discussion "Proposal: SMS transport for Cashu tokens (Sako)" on cashubtc (#1303)](https://github.com/orgs/cashubtc/discussions/1303); follow the replies and adjust the draft before a NUT pull request.
 - Shorguard: command-line tool and tagged `v0.1.0` release (section 2.1).
 - **Public proof:** `sako` v0.1.0 tagged release (and pub.dev if Auwal agrees), spec v0.2, **January progress report**.
 
@@ -200,4 +200,4 @@ These are goals to plan against. Reports will publish whatever the real numbers 
 3. Per-user ecash cap and which real mint (if any) for a later beta.
 4. How much of the application to give Shorguard as the companion track (the repo is now public).
 5. The user targets in section 5.
-6. SMS-transport outreach to the Cashu developers: the question is being drafted for Auwal to post himself (draft in `docs/SAKO_SPEC.md`, section 7.1; not posted).
+6. SMS-transport outreach to the Cashu developers: posted by Auwal as [cashubtc discussion #1303](https://github.com/orgs/cashubtc/discussions/1303).
