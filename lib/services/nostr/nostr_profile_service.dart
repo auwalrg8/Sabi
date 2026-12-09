@@ -5,16 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
-import 'package:http/http.dart' as http;
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'nip44.dart';
 import 'nostr_event_signer.dart';
+import 'media_upload_service.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
-/// Includes lud16 Lightning address and nostr.build image upload
+/// Includes lud16 Lightning address and photo upload (see MediaUploadService)
 class NostrProfileService {
   static final NostrProfileService _instance = NostrProfileService._internal();
   factory NostrProfileService() => _instance;
@@ -408,95 +408,48 @@ class NostrProfileService {
     return false;
   }
 
-  /// Upload image to nostr.build
-  /// Returns the URL of the uploaded image
+  MediaUploadService? _mediaUploader;
+
+  /// Media uploads (NIP-96 + NIP-98, Blossom fallback), signed with the
+  /// current identity. See [MediaUploadService].
+  MediaUploadService get mediaUploader =>
+      _mediaUploader ??= MediaUploadService(signer: signEvent);
+
+  /// Prepares (resize, JPEG, strip EXIF/GPS) and uploads a photo. Returns
+  /// the URL and server, or a typed error. Never throws.
+  /// [filename] is unused by the servers (the file is always re-encoded as
+  /// JPEG) and kept for the [uploadImageBytes] signature.
+  Future<MediaUploadResult> uploadMedia(
+    Uint8List bytes,
+    String filename, {
+    String? caption,
+  }) async {
+    if (!_initialized || _hexPrivateKey == null) {
+      try {
+        await init(force: true);
+      } catch (e) {
+        LoggerService.warn('Nostr init before upload failed: $e');
+      }
+    }
+    return mediaUploader.uploadImage(bytes, caption: caption);
+  }
+
+  /// Uploads an image file and returns its URL, or null on failure.
+  /// Prefer [uploadMedia] for the failure reason.
   Future<String?> uploadImage(File imageFile) async {
-    LoggerService.debug('Uploading image to nostr.build...');
-
     try {
-      final uri = Uri.parse('https://nostr.build/api/v2/upload/files');
-      final request = http.MultipartRequest('POST', uri);
-
-      // Add the file
-      request.files.add(
-        await http.MultipartFile.fromPath('file', imageFile.path),
-      );
-
-      // Send request
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 30),
-      );
-
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
-
-        // nostr.build response format
-        if (json['status'] == 'success' && json['data'] != null) {
-          final data = json['data'] as List<dynamic>;
-          if (data.isNotEmpty) {
-            final imageUrl = data[0]['url'] as String?;
-            if (imageUrl != null) {
-              LoggerService.info('Image uploaded: $imageUrl');
-              return imageUrl;
-            }
-          }
-        }
-      }
-
-      LoggerService.error(
-        'Upload failed: ${response.statusCode} ${response.body}',
-      );
-      return null;
+      final bytes = await imageFile.readAsBytes();
+      return (await uploadMedia(bytes, 'photo.jpg')).url;
     } catch (e) {
-      LoggerService.error('Upload error: $e');
+      LoggerService.error('Upload error: ${e.runtimeType}');
       return null;
     }
   }
 
-  /// Upload image from bytes (for picker results)
-  Future<String?> uploadImageBytes(Uint8List bytes, String filename) async {
-    LoggerService.debug('Uploading image bytes to nostr.build...');
-
-    try {
-      final uri = Uri.parse('https://nostr.build/api/v2/upload/files');
-      final request = http.MultipartRequest('POST', uri);
-
-      // Add the file
-      request.files.add(
-        http.MultipartFile.fromBytes('file', bytes, filename: filename),
-      );
-
-      // Send request
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 30),
-      );
-
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
-
-        if (json['status'] == 'success' && json['data'] != null) {
-          final data = json['data'] as List<dynamic>;
-          if (data.isNotEmpty) {
-            final imageUrl = data[0]['url'] as String?;
-            if (imageUrl != null) {
-              LoggerService.info('Image uploaded: $imageUrl');
-              return imageUrl;
-            }
-          }
-        }
-      }
-
-      LoggerService.error('Upload failed: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      LoggerService.error('Upload error: $e');
-      return null;
-    }
-  }
+  /// Uploads image bytes (picker results) and returns the URL, or null on
+  /// failure. Prefer [uploadMedia] for the failure reason.
+  Future<String?> uploadImageBytes(Uint8List bytes, String filename) async =>
+      (await uploadMedia(bytes, filename)).url;
 
   /// Builds and signs an event with the current identity (id, sig and
   /// created_at all set consistently). Returns null when there is no private

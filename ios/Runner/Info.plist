@@ -58,6 +58,10 @@
 		<!-- Enable Firebase Analytics collection (optional, set to false to disable) -->
 		<key>FirebaseAppDelegateProxyEnabled</key>
 		<false/>
+		<!-- image_picker (profile and listing photos). Required by App Store
+		     review for apps that link the photo picker. -->
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Choose photos for your profile and your marketplace listings.</string>
 		<!-- url_launcher (marketplace contact): WhatsApp, the dialer, web
 		     links and nostr: links. -->
 		<key>LSApplicationQueriesSchemes</key>

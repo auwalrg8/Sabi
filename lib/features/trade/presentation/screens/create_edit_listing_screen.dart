@@ -17,6 +17,7 @@ import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_pr
 import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_image.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
+import 'package:sabi_wallet/services/nostr/media_upload_service.dart';
 
 /// Field errors for the listing form; empty when valid.
 class ListingFormErrors {
@@ -118,6 +119,9 @@ class _ImageSlot {
   String? url;
   Uint8List? bytes;
   bool uploading;
+
+  /// Media server that stored the photo (from the upload, else the URL).
+  String? host;
 }
 
 /// Create a new listing, or edit [existing] (same `d` tag, so the new
@@ -307,42 +311,94 @@ class _CreateEditListingScreenState
     }
   }
 
-  // Images: picked with image_picker (already a dependency) and uploaded to
-  // nostr.build through NostrProfileService.uploadImageBytes, the helper the
-  // profile editor uses. Only the resulting https URL goes into the listing.
-  // Re-encoding with maxWidth/imageQuality normally drops EXIF (incl. GPS),
-  // but that is platform behaviour and not verified here.
+  // Images: picked with image_picker, then prepared (longest side <= 1600 px,
+  // JPEG, EXIF/GPS stripped) and uploaded by MediaUploadService through
+  // NostrProfileService.uploadMedia: nostr.build over NIP-96 with NIP-98
+  // auth, then Blossom fallbacks. Only the resulting https URL goes into the
+  // listing. The picker's own resize is a first pass that also converts
+  // HEIC to JPEG on iOS/Android and keeps memory down for huge photos.
+  bool _picking = false;
+
+  void _snack(String text) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(text)));
+
   Future<void> _addImage() async {
-    if (_images.length >= kMaxListingImages) return;
+    if (_picking || _images.length >= kMaxListingImages) return;
+    _picking = true;
     XFile? file;
+    Uint8List? bytes;
     try {
+      // Android 13+ uses the system Photo Picker (no storage permission);
+      // the plugin copies content:// URIs to a cache file, so reading the
+      // XFile's bytes works for gallery, cloud and SD-card photos alike.
       file = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         maxWidth: 1600,
         maxHeight: 1600,
-        imageQuality: 80,
+        imageQuality: 85,
+        requestFullMetadata: false,
       );
+      if (file != null) bytes = await file.readAsBytes();
+    } on PlatformException catch (e) {
+      LoggerService.warn('Image pick failed: ${e.code}');
+      if (mounted) {
+        _snack(
+          e.code.contains('access_denied')
+              ? 'Allow photo access in Settings to add photos.'
+              : 'Couldn\'t open that photo. Try another one.',
+        );
+      }
     } catch (e) {
-      LoggerService.warn('Image pick failed: $e');
+      LoggerService.warn('Image pick failed: ${e.runtimeType}');
+      if (mounted) _snack('Couldn\'t open that photo. Try another one.');
+    } finally {
+      _picking = false;
     }
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
+    // Cancelled, unreadable, or the form was closed meanwhile.
+    if (file == null || bytes == null || bytes.isEmpty || !mounted) return;
+    if (_images.length >= kMaxListingImages) return;
+
     final slot = _ImageSlot(bytes: bytes, uploading: true);
     setState(() => _images.add(slot));
     final upload = ref.read(listingImageUploaderProvider);
-    final url = await upload(bytes, file.name);
+    MediaUploadResult result;
+    try {
+      result = await upload(bytes, file.name);
+    } catch (e) {
+      LoggerService.warn('Photo upload threw: ${e.runtimeType}');
+      result = const MediaUploadResult.failure(
+        MediaUploadError(MediaUploadErrorReason.allServersFailed),
+      );
+    }
     if (!mounted) return;
+    final url = result.url;
     setState(() {
       slot.uploading = false;
       if (url == null || !url.startsWith('https://')) {
         _images.remove(slot);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo upload failed. Try again.')),
-        );
       } else {
-        slot.url = url;
+        slot
+          ..url = url
+          ..host = result.serverHost;
       }
     });
+    if (url == null || !url.startsWith('https://')) {
+      _snack(
+        'Photo upload failed: '
+        '${result.error?.label ?? MediaUploadErrorReason.badResponse.label}',
+      );
+    }
+  }
+
+  /// Where the photos live, for the caption under the photo grid.
+  String _photoHostsText() {
+    final hosts = <String>{
+      for (final i in _images)
+        if (i.url != null)
+          (i.host ?? Uri.tryParse(i.url!)?.host ?? '').trim(),
+    }..remove('');
+    return hosts.isEmpty ? 'an open media server' : hosts.join(' and ');
   }
 
   Future<void> _publish() async {
@@ -584,9 +640,9 @@ class _CreateEditListingScreenState
                   Padding(
                     padding: EdgeInsets.only(top: 6.h),
                     child: Text(
-                      'Photos are uploaded to nostr.build and are public. '
-                      'Avoid faces, documents and anything showing where '
-                      'you live.',
+                      'Photos are uploaded to ${_photoHostsText()} and are '
+                      'public (location data is removed first). Avoid faces, '
+                      'documents and anything showing where you live.',
                       style: AppText.caption,
                     ),
                   ),

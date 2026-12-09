@@ -24,6 +24,7 @@ the app may claim otherwise.
 | Saved listings (local bookmarks) | `lib/features/trade/data/saved_listings_store.dart` (Hive box `marketplace_saved`) |
 | Riverpod providers (browse, layout, saved, my listings, identity, seller profile) | `lib/features/trade/presentation/providers/marketplace_providers.dart` |
 | Chat providers (DM service, controller, conversations, unread) | `lib/features/trade/presentation/providers/chat_providers.dart` |
+| Photo prep + upload (NIP-96/98, Blossom) | `lib/services/nostr/image_prep.dart`, `lib/services/nostr/media_upload_service.dart` |
 | NIP-44 v2 encryption | `lib/services/nostr/nip44.dart` |
 | NIP-59 gift wrap, NIP-17 rumor, kind 10050 helpers | `lib/services/nostr/nip17_gift_wrap.dart` |
 | Chat model (message, conversation, listing ref) | `lib/features/trade/domain/chat_message.dart` |
@@ -211,9 +212,9 @@ used as hints in the `naddr` shared in the contact message.
   then a `status=sold` replacement with description and images removed, so
   clients that ignore deletions still hide it. The app warns that relays
   and other apps may not honour deletions.
-- **Photos:** picked with `image_picker` (resized to max 1600 px, quality 80)
-  and uploaded to nostr.build via `NostrProfileService.uploadImageBytes`.
-  Only the https URL is published. The form warns that photos are public.
+- **Photos:** picked with `image_picker`, prepared and uploaded by
+  `MediaUploadService` (see [Photo upload](#photo-upload)). Only the https
+  URL is published. The form warns that photos are public.
 
 Selling or "My listings" needs a Nostr identity that can sign. Without one,
 the user is offered the existing Nostr onboarding (create or import keys).
@@ -370,6 +371,69 @@ seller.
   `com.whatsapp` and `com.whatsapp.w4b`. iOS `LSApplicationQueriesSchemes`:
   `whatsapp`, `tel`, `https`, `nostr`.
 
+## Photo upload
+
+**Root cause of "Photo upload failed. Try again."** nostr.build now requires
+[NIP-98](https://github.com/nostr-protocol/nips/blob/master/98.md) HTTP auth
+for uploads. The app posted unauthenticated multipart requests to the old
+`/api/v2/upload/files` endpoint, which now answers
+`401 {"status":"error","message":"Unauthorized, please provide a valid nip-98 token"}`,
+so every listing photo (and every profile picture) upload failed. `main` has
+the same bug: it came in with the marketplace (PR #82) reusing
+`NostrProfileService.uploadImageBytes`, which the profile editor already
+used.
+
+**Flow** (`NostrProfileService.uploadMedia` -> `MediaUploadService`):
+
+1. **Prepare** (`ImagePrep`, on a background isolate via `compute`): decode
+   JPEG/PNG/WebP/GIF/BMP/TIFF with the pure Dart `image` package, apply the
+   EXIF orientation, flatten transparency onto white, downscale so the
+   longest side is <= 1600 px, re-encode as JPEG quality 82 and **drop all
+   EXIF/text metadata (incl. GPS)**. If the result is over 2 MB it retries
+   at quality 70, then 1280 px, then 1024 px / quality 60. Inputs over
+   40 MB or 50 megapixels are refused before decoding. **HEIC/HEIF cannot be
+   decoded** by the `image` package and is rejected with a clear message;
+   in practice the picker's own resize (`maxWidth`/`imageQuality`) already
+   hands us JPEG for HEIC on iOS and on Android 9+.
+2. **Upload**, trying `kDefaultMediaServers` in order and stopping at the
+   first success:
+   - `nostr.build` via [NIP-96](https://github.com/nostr-protocol/nips/blob/master/96.md):
+     `GET /.well-known/nostr/nip96.json` (cached for the session) gives
+     `api_url` (`https://nostr.build/api/v2/nip96/upload`), the free plan's
+     `max_byte_size` (20 MB) and `content_types`. Then a multipart `POST`
+     with field `file` (plus `content_type`, `size`, `no_transform=false`,
+     optional `caption`) and `Authorization: Nostr <base64(event)>`, where
+     the event is kind 27235 with `["u", <api_url>]`, `["method","POST"]`,
+     `created_at` now, signed with the user's key (`signEvent`, with the
+     usual retry). The `payload` tag (sha256 of the exact multipart body) is
+     supported but off by default because nostr.build does not require it.
+     Responses: NIP-96 `nip94_event` `url` tag, the older `data[0].url`
+     shape, and `202` / `"processing"` (polls `processing_url` up to 5
+     times).
+   - Fallbacks: [Blossom](https://github.com/hzrd149/blossom) `PUT /upload`
+     (BUD-02) on `blossom.primal.net`, then `nostr.download`, with a kind
+     24242 auth event (`["t","upload"]`, `["x", sha256]`,
+     `["expiration", now+300]`). The returned descriptor's `sha256` must
+     match the file.
+3. **Result**: `MediaUploadResult` with the URL and server host, or a
+   `MediaUploadError` reason shown in the snackbar, e.g. "Photo upload
+   failed: file too large" / "no network" / "server needs login" / "server
+   error 503" / "all servers failed". Server text is sanitized (tokens, keys
+   and long base64 runs removed); the `Authorization` header and the key are
+   never logged.
+
+The listing form says which host stored the photos ("an open media server"
+until one is uploaded). The profile editor now refuses to publish the
+profile if the new picture failed to upload, instead of silently dropping it.
+
+**Verified against live servers (2026-12-09):** nostr.build's
+`nip96.json`; a NIP-98 header built by this code passes nostr.build's auth
+(bad signature -> 401, our signature -> past auth to a 415 for a deliberate
+non-image, so nothing was stored); signed BUD-06 `HEAD /upload` preflights
+return 200 on `blossom.primal.net` and `nostr.download`. **Not verified:** a
+full end-to-end photo upload to any of them (nothing was uploaded from the
+dev box), and the picker on a real Android/iOS device.
+
 ## Safety
 
 - First-open disclaimer bottom sheet (must tap "I understand"; flag stored in
@@ -403,6 +467,10 @@ seller.
 - No geohash search; the location filter is a free-text substring match.
 - No pagination: one REQ with limit 100 per category.
 - Draft listings (kind 30403) are not created from the app.
+- Photo upload: HEIC/HEIF files that reach the uploader undecoded are
+  rejected (no HEIC decoder in pure Dart). Uploaded photos cannot be deleted
+  from the media server from the app. Android's `retrieveLostData` (photo
+  pick when the OS killed the activity) is not handled.
 - Strings are English only and inline (Hausa/Yoruba later).
 - `NostrEventSigner` retries signing because `nostr_dart` occasionally
   produces a signature that does not verify (about 1-2% of calls). Replacing
