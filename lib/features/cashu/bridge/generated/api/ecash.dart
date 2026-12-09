@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 /// The only mint the beta may use (`https://testnut.cashudevkit.org`).
 String defaultMintUrl() => RustLib.instance.api.crateApiEcashDefaultMintUrl();
@@ -19,6 +19,11 @@ bool isMintAllowed({required String mintUrl}) =>
 /// separate ecash seed. The caller must put it straight into secure storage.
 String generateMnemonic() =>
     RustLib.instance.api.crateApiEcashGenerateMnemonic();
+
+/// Decode a `cashuA`/`cashuB` token offline. Throws `invalidToken` for
+/// garbage or non-sat tokens.
+EcashTokenSummary decodeToken({required String token}) =>
+    RustLib.instance.api.crateApiEcashDecodeToken(token: token);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<EcashWallet>>
 abstract class EcashWallet implements RustOpaqueInterface {
@@ -184,3 +189,31 @@ class EcashMintQuote {
 
 /// Mirrors `sabi_cashu::MintQuoteState`.
 enum EcashMintQuoteState { unpaid, paid, issued }
+
+/// What a token claims, read offline (no mint contact, proofs unverified).
+class EcashTokenSummary {
+  final BigInt amountSats;
+  final String mintUrl;
+
+  /// False for mints outside the allow-list: do not auto-claim (spec D6).
+  final bool mintAllowed;
+
+  const EcashTokenSummary({
+    required this.amountSats,
+    required this.mintUrl,
+    required this.mintAllowed,
+  });
+
+  @override
+  int get hashCode =>
+      amountSats.hashCode ^ mintUrl.hashCode ^ mintAllowed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EcashTokenSummary &&
+          runtimeType == other.runtimeType &&
+          amountSats == other.amountSats &&
+          mintUrl == other.mintUrl &&
+          mintAllowed == other.mintAllowed;
+}

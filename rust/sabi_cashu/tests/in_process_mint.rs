@@ -147,6 +147,9 @@ async fn mint_send_receive_double_spend_melt_restore() {
 
     // --- send -> receive (second wallet) ---
     let token = alice.send_token(300).await.expect("send");
+    let summary = sabi_cashu::decode_token(&token).expect("decode own token");
+    assert_eq!(summary.amount_sats, 300);
+    assert!(!summary.mint_allowed, "local test mint is not allow-listed");
     assert!(token.starts_with("cashuB"), "V4 token expected");
     assert_eq!(alice.balance().await.unwrap(), 700);
 

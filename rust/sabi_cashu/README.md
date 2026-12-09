@@ -21,8 +21,9 @@ can expose it directly.
 ## Status
 
 Library only (`crate-type = ["rlib"]`). Standalone Cargo project with its own
-empty `[workspace]` table; `Cargo.lock` is committed. Nothing in the app uses
-it yet.
+empty `[workspace]` table; `Cargo.lock` is committed. The app reaches it
+through the flutter_rust_bridge crate `rust/sabi_cashu_ffi` (built by
+cargokit via `rust_builder/`); see `docs/CASHU.md`.
 
 ### Spec alignment
 
@@ -114,7 +115,10 @@ Return types:
 - `MeltResult { paid, amount_sats, fee_paid_sats, preimage: Option<String> }`
 
 Free functions: `generate_beta_mnemonic() -> Result<BetaMnemonic>`,
-`is_mint_allowed(url) -> bool`. Constants: `DEFAULT_MINT_URL`,
+`is_mint_allowed(url) -> bool`, `decode_token(token) -> TokenSummary
+{ amount_sats, mint_url, mint_allowed }` (offline parse, no proof check; the
+app uses it to enforce the balance cap and flag unknown mints before
+redeeming). Constants: `DEFAULT_MINT_URL`,
 `ALLOWED_MINT_URLS`, `SEED_LEN`, `BETA_MNEMONIC_WORDS`.
 
 `expiry_unix` is Unix seconds (`0` if the mint gave none); Dart's `DateTime`
@@ -273,8 +277,6 @@ the example config in the CDK repository for that tag, build with
 
 ## Not done yet
 
-- flutter_rust_bridge bindings and the Dart `CdkCashuWallet implements
-  CashuWallet` (plan items 2–3).
 - Android (`arm64-v8a`, 16 KB page alignment) and iOS cross builds via
   cargokit, and signed precompiled binaries.
 - APK size measurement of the added native library.

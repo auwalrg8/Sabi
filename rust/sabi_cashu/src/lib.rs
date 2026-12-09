@@ -71,7 +71,7 @@ use zeroize::Zeroizing;
 
 pub use error::{CashuError, CashuErrorCode};
 pub use mnemonic::{BETA_MNEMONIC_WORDS, BetaMnemonic, generate_beta_mnemonic};
-pub use types::{MeltQuote, MeltResult, MintQuote, MintQuoteState};
+pub use types::{MeltQuote, MeltResult, MintQuote, MintQuoteState, TokenSummary};
 
 use error::{Op, map_cdk_error};
 
@@ -100,6 +100,40 @@ pub fn is_mint_allowed(mint_url: &str) -> bool {
     ALLOWED_MINT_URLS
         .iter()
         .any(|allowed| normalise_mint_url(allowed) == wanted)
+}
+
+/// Read an encoded token (`cashuA...` / `cashuB...`) offline: its claimed
+/// amount and issuing mint. Does not contact the mint and does not verify the
+/// proofs. Used by the app to enforce the balance cap and to warn about
+/// unknown mints before redeeming.
+///
+/// Fails with `invalidToken` for unparsable tokens and for units other than
+/// `sat`.
+pub fn decode_token(token: &str) -> Result<TokenSummary, CashuError> {
+    let invalid = |msg: &str| CashuError::wallet(CashuErrorCode::InvalidToken, msg);
+    let token = token.trim();
+    if token.is_empty() {
+        return Err(invalid("token is empty"));
+    }
+    let parsed = cdk::nuts::Token::from_str(token)
+        .map_err(|_| invalid("token is not a valid Cashu token"))?;
+    match parsed.unit() {
+        None | Some(CurrencyUnit::Sat) => {}
+        Some(_) => return Err(invalid("token unit is not sat")),
+    }
+    let amount = parsed
+        .value()
+        .map_err(|_| invalid("token amount is invalid"))?;
+    let mint_url = parsed
+        .mint_url()
+        .map_err(|_| invalid("token has no single mint"))?
+        .to_string();
+    let mint_allowed = is_mint_allowed(&mint_url);
+    Ok(TokenSummary {
+        amount_sats: u64::from(amount),
+        mint_url,
+        mint_allowed,
+    })
 }
 
 /// A Cashu wallet bound to a single mint, unit `sat`.
@@ -454,6 +488,36 @@ fn convert_mint_quote(quote: &cdk::wallet::MintQuote, fallback_amount: u64) -> M
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Hand-built V3 token (2 + 8 sats) for the test mint. The proofs are not
+    // real; decode_token only parses.
+    const TEST_TOKEN_10: &str = "cashuAeyJ0b2tlbiI6W3sibWludCI6Imh0dHBzOi8vdGVzdG51dC5jYXNodWRldmtpdC5vcmciLCJwcm9vZnMiOlt7ImFtb3VudCI6MiwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiNDA3OTE1YmMyMTJiZTYxYTc3ZTNlNmQyYWViNGM3Mjc5ODBiZGE1MWNkMDZhNmFmYzI5ZTI4NjE3NjhhNzgzNyIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifSx7ImFtb3VudCI6OCwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiZmUxNTEwOTMxNGU2MWQ3NzU2YjBmOGVlMGYyM2E2MjRhY2FhM2Y0ZTA0MmY2MTQzM2M3MjhjNzA1N2I5MzFiZSIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifV19XSwidW5pdCI6InNhdCJ9";
+    // Same token with unit "usd".
+    const TEST_TOKEN_USD: &str = "cashuAeyJ0b2tlbiI6W3sibWludCI6Imh0dHBzOi8vdGVzdG51dC5jYXNodWRldmtpdC5vcmciLCJwcm9vZnMiOlt7ImFtb3VudCI6MiwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiNDA3OTE1YmMyMTJiZTYxYTc3ZTNlNmQyYWViNGM3Mjc5ODBiZGE1MWNkMDZhNmFmYzI5ZTI4NjE3NjhhNzgzNyIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifSx7ImFtb3VudCI6OCwiaWQiOiIwMDlhMWYyOTMyNTNlNDFlIiwic2VjcmV0IjoiZmUxNTEwOTMxNGU2MWQ3NzU2YjBmOGVlMGYyM2E2MjRhY2FhM2Y0ZTA0MmY2MTQzM2M3MjhjNzA1N2I5MzFiZSIsIkMiOiIwMjc5YmU2NjdlZjlkY2JiYWM1NWEwNjI5NWNlODcwYjA3MDI5YmZjZGIyZGNlMjhkOTU5ZjI4MTViMTZmODE3OTgifV19XSwidW5pdCI6InVzZCJ9";
+
+    #[test]
+    fn decode_token_reads_amount_and_mint_offline() {
+        let s = decode_token(&format!("  {TEST_TOKEN_10}\n"));
+        assert_eq!(
+            s,
+            Ok(TokenSummary {
+                amount_sats: 10,
+                mint_url: "https://testnut.cashudevkit.org".to_owned(),
+                mint_allowed: true,
+            })
+        );
+    }
+
+    #[test]
+    fn decode_token_rejects_garbage_and_non_sat_units() {
+        for t in ["", "  ", "hello", "cashuBnotbase64!!", TEST_TOKEN_USD] {
+            assert_eq!(
+                decode_token(t).err().and_then(|e| e.code()),
+                Some(CashuErrorCode::InvalidToken),
+                "{t}"
+            );
+        }
+    }
 
     const SEED: [u8; SEED_LEN] = [7u8; SEED_LEN];
     // Nothing listens here; tests below must fail before touching the network

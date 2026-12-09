@@ -129,6 +129,27 @@ pub fn generate_mnemonic() -> Result<String, EcashError> {
     Ok(m.expose_phrase().to_string())
 }
 
+/// What a token claims, read offline (no mint contact, proofs unverified).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EcashTokenSummary {
+    pub amount_sats: u64,
+    pub mint_url: String,
+    /// False for mints outside the allow-list: do not auto-claim (spec D6).
+    pub mint_allowed: bool,
+}
+
+/// Decode a `cashuA`/`cashuB` token offline. Throws `invalidToken` for
+/// garbage or non-sat tokens.
+#[frb(sync)]
+pub fn decode_token(token: String) -> Result<EcashTokenSummary, EcashError> {
+    let s = sabi_cashu::decode_token(&token)?;
+    Ok(EcashTokenSummary {
+        amount_sats: s.amount_sats,
+        mint_url: s.mint_url,
+        mint_allowed: s.mint_allowed,
+    })
+}
+
 /// Opaque handle to a `SabiCashu` wallet.
 #[frb(opaque)]
 pub struct EcashWallet {
@@ -226,7 +247,9 @@ mod tests {
     fn mint_allow_list_is_test_mint_only() {
         assert_eq!(default_mint_url(), "https://testnut.cashudevkit.org");
         assert!(is_mint_allowed("https://testnut.cashudevkit.org/".into()));
-        assert!(!is_mint_allowed("https://mint.minibits.cash/Bitcoin".into()));
+        assert!(!is_mint_allowed(
+            "https://mint.minibits.cash/Bitcoin".into()
+        ));
     }
 
     #[test]
@@ -235,6 +258,14 @@ mod tests {
         let b = generate_mnemonic().unwrap();
         assert_eq!(a.split_whitespace().count(), 12);
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn decode_token_rejects_garbage() {
+        assert_eq!(
+            decode_token("nope".into()).err().unwrap().code,
+            "invalidToken"
+        );
     }
 
     #[tokio::test]

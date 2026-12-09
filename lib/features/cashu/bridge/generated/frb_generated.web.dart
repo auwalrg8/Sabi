@@ -64,6 +64,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EcashMintQuoteState dco_decode_ecash_mint_quote_state(dynamic raw);
 
   @protected
+  EcashTokenSummary dco_decode_ecash_token_summary(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -122,6 +125,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EcashMintQuoteState sse_decode_ecash_mint_quote_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  EcashTokenSummary sse_decode_ecash_token_summary(
     SseDeserializer deserializer,
   );
 
@@ -197,6 +205,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ecash_mint_quote_state(
     EcashMintQuoteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ecash_token_summary(
+    EcashTokenSummary self,
     SseSerializer serializer,
   );
 

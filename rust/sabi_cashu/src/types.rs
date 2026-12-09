@@ -56,3 +56,17 @@ pub struct MeltResult {
     /// Lightning payment preimage (hex), if the mint returned one.
     pub preimage: Option<String>,
 }
+
+/// What an encoded token claims, read offline without contacting the mint
+/// (see [`crate::decode_token`]). The amount is *claimed*: only the mint can
+/// tell whether the proofs are valid and unspent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenSummary {
+    /// Sum of the token's proofs, in sats.
+    pub amount_sats: u64,
+    /// The mint that issued the token, as written in the token.
+    pub mint_url: String,
+    /// Whether that mint is in [`crate::ALLOWED_MINT_URLS`]. Tokens from
+    /// other mints must not be auto-claimed (spec D6).
+    pub mint_allowed: bool,
+}
