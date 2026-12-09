@@ -4,7 +4,7 @@ version = "0.1.0"
 # Edition 2024 implies the MSRV-aware resolver (v3), so Cargo.lock only picks
 # dependency versions that build on rust-version.
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 publish = false
 license = "MIT"
 description = "Thin Cashu ecash wallet wrapper over the Cashu Development Kit (CDK) for Sabi Wallet"

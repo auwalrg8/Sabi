@@ -77,14 +77,14 @@ crate; the app layer enforces the cap once it is decided.
 | dev: `cdk-axum` | `=0.18.7` | serves the test mint over HTTP |
 | dev: `axum`, `tokio` | `0.8`, `1` | test harness |
 
-MSRV is **Rust 1.85** (`rust-version = "1.85"`). The crate uses edition 2024,
+MSRV is **Rust 1.88** (`rust-version = "1.88"`). The crate uses edition 2024,
 which turns on Cargo's MSRV-aware resolver, and a few transitive crates are
 held back in `Cargo.lock` because their newest releases need a newer rustc:
-`cbor-diag 0.1.12`, `uuid 1.18.1`, `simple_asn1 0.6.3`, `time 0.3.41`. If
-you run `cargo update`, re-apply those pins (or raise the MSRV). `time` older
-than 0.3.47 may be covered by a RustSec advisory; check with `cargo audit`
-before release. It is a transitive dependency (via `jsonwebtoken`, which CDK
-uses for mint auth).
+`cbor-diag 0.1.12`, `uuid 1.18.1`, `simple_asn1 0.6.3`. If you run
+`cargo update`, re-apply those pins (or raise the MSRV). `time` was bumped to
+0.3.55 (`cargo update -p time`) to clear the RustSec advisory affecting
+`time` < 0.3.47; that release needs rustc 1.88, hence the MSRV. It is a
+transitive dependency (via `jsonwebtoken`, which CDK uses for mint auth).
 
 ## API
 
