@@ -95,7 +95,10 @@ async fn wallet(mint_url: &str, seed: &[u8]) -> SabiCashu {
 #[tokio::test]
 async fn allow_listed_constructor_refuses_the_local_mint() {
     let url = start_mint().await;
-    let err = SabiCashu::new(":memory:", &url, &ALICE_SEED).await.err();
+    // Even when the caller lists it: plain-http mints never match.
+    let err = SabiCashu::new(":memory:", &url, &ALICE_SEED, &[url.as_str()])
+        .await
+        .err();
     assert!(
         matches!(err, Some(CashuError::MintNotAllowed { .. })),
         "{err:?}"
@@ -147,7 +150,8 @@ async fn mint_send_receive_double_spend_melt_restore() {
 
     // --- send -> receive (second wallet) ---
     let token = alice.send_token(300).await.expect("send");
-    let summary = sabi_cashu::decode_token(&token).expect("decode own token");
+    let summary = sabi_cashu::decode_token(&token, &[sabi_cashu::DEFAULT_MINT_URL])
+        .expect("decode own token");
     assert_eq!(summary.amount_sats, 300);
     assert!(!summary.mint_allowed, "local test mint is not allow-listed");
     assert!(token.starts_with("cashuB"), "V4 token expected");
@@ -251,4 +255,66 @@ async fn token_for_unknown_mint_is_rejected() {
         code(bob_other_mint.receive_token(&token).await.err()),
         Some(CashuErrorCode::InvalidToken)
     );
+}
+
+/// One seed, one database, two mints: each mint keeps its own proofs and
+/// balance, a token from one is claimed through that mint's wallet, and a
+/// restore of the shared seed finds the ecash at each mint separately.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_mints_share_one_seed_and_database() {
+    let url_a = start_mint().await;
+    let url_b = start_mint().await;
+    let dir = std::env::temp_dir().join(format!(
+        "sabi-cashu-multi-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("wallet.sqlite");
+    let db = db.to_str().unwrap();
+
+    let at_a = wallet_at(db, &url_a, &ALICE_SEED).await;
+    let at_b = at_a.for_mint_unlisted(&url_b).expect("sibling");
+    assert_eq!(fund(&at_a, 100).await, 100);
+    assert_eq!(fund(&at_b, 40).await, 40);
+    assert_eq!(at_a.balance().await.unwrap(), 100);
+    assert_eq!(at_b.balance().await.unwrap(), 40);
+
+    // Bob pays Alice at mint B; only her mint-B balance changes.
+    let bob_b = wallet(&url_b, &BOB_SEED).await;
+    fund(&bob_b, 30).await;
+    let token = bob_b.send_token(25).await.unwrap();
+    assert_eq!(
+        code(at_a.receive_token(&token).await.err()),
+        Some(CashuErrorCode::InvalidToken)
+    );
+    assert_eq!(at_b.receive_token(&token).await.unwrap(), 25);
+    assert_eq!(at_b.balance().await.unwrap(), 65);
+    assert_eq!(at_a.balance().await.unwrap(), 100);
+    drop((at_a, at_b));
+
+    // Reopening the same file sees both balances.
+    let again_a = wallet_at(db, &url_a, &ALICE_SEED).await;
+    let again_b = again_a.for_mint_unlisted(&url_b).unwrap();
+    assert_eq!(again_a.balance().await.unwrap(), 100);
+    assert_eq!(again_b.balance().await.unwrap(), 65);
+    drop((again_a, again_b));
+
+    // Restore into a fresh database, mint by mint.
+    let fresh = dir.join("restored.sqlite");
+    let r_a = wallet_at(fresh.to_str().unwrap(), &url_a, &ALICE_SEED).await;
+    let r_b = r_a.for_mint_unlisted(&url_b).unwrap();
+    assert_eq!(r_a.restore().await.unwrap(), 100);
+    assert_eq!(r_b.restore().await.unwrap(), 65);
+    assert_eq!(r_b.balance().await.unwrap(), 65);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+async fn wallet_at(db_path: &str, mint_url: &str, seed: &[u8]) -> SabiCashu {
+    SabiCashu::new_unlisted(db_path, mint_url, seed)
+        .await
+        .expect("open wallet")
 }
