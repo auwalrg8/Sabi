@@ -26,11 +26,12 @@ class EcashRestoredWallet {
 /// `CdkEcashWalletRestorer`; tests use a fake.
 abstract class EcashWalletRestorer {
   /// Create a **new** wallet (new files, the active wallet is untouched) for
-  /// [mnemonic] at [mintUrl] and restore its proofs from the mint. On
-  /// failure nothing is left behind.
+  /// [mnemonic] and restore its proofs from every mint in [mintUrls] (the
+  /// user's list; the first is the test mint). On failure at any mint
+  /// nothing is left behind.
   Future<EcashRestoredWallet> restoreInto({
     required String mnemonic,
-    required String mintUrl,
+    required List<String> mintUrls,
   });
 
   /// Delete the files of wallet [walletId] (best effort).
@@ -69,11 +70,12 @@ class EcashRecovery {
     required EcashSeedStore seedStore,
     required EcashWalletStateStore stateStore,
     required EcashWalletRestorer restorer,
-    required this.mintUrl,
+    required List<String> Function() mintUrls,
     DateTime Function()? clock,
   }) : _seeds = seedStore,
        _state = stateStore,
        _restorer = restorer,
+       _mintUrls = mintUrls,
        _now = clock ?? DateTime.now;
 
   final EcashSeedStore _seeds;
@@ -81,8 +83,12 @@ class EcashRecovery {
   final EcashWalletRestorer _restorer;
   final DateTime Function() _now;
 
-  /// The mint restores are made against (the allow-listed mint).
-  final String mintUrl;
+  final List<String> Function() _mintUrls;
+
+  /// The mints restores are made at: the user's current mint list. A mint
+  /// that is not in the list is not searched; re-add it and restore again
+  /// (restoring the same words needs no confirmation).
+  List<String> get mintUrls => _mintUrls();
 
   /// The current recovery words. Only call after the user passed the device
   /// lock / PIN check.
@@ -183,7 +189,7 @@ class EcashRecovery {
     final oldId = await _state.readWalletId();
     final restored = await _restorer.restoreInto(
       mnemonic: mnemonic,
-      mintUrl: mintUrl,
+      mintUrls: mintUrls,
     );
     // Key first, then the files that go with it: if the app dies in
     // between, the new key opens the old files, whose proofs stay

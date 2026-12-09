@@ -1,11 +1,16 @@
-/// What the app knows about the mint the ecash wallet talks to.
+/// What the app knows about one mint, derived from its URL. Every mint in
+/// the user's list has its own profile; the active mint's profile decides
+/// how Add and Withdraw behave.
 ///
-/// The beta's only allowed mint, `https://testnut.cashudevkit.org`, is a CDK
+/// The beta's default mint, `https://testnut.cashudevkit.org`, is a CDK
 /// *FakeWallet* test mint: its BOLT11 invoices are fake (no real node can pay
 /// them) and each mint quote turns PAID by itself a few seconds after it is
 /// created. Its melt quotes "pay" any invoice without moving real sats. So
 /// on a test mint the app must never pay the mint's invoice from the main
 /// wallet, and must not offer withdrawals as if they were real.
+///
+/// Any other (user-added) mint is a real mint: Add pays its invoice from the
+/// main wallet and Withdraw moves real sats.
 ///
 /// This is the one place that decides whether a mint is a test mint.
 class EcashMintProfile {

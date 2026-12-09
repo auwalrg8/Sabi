@@ -2,19 +2,33 @@ import 'package:sabi_wallet/features/cashu/bridge/generated/api/ecash.dart'
     as ffi;
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 
-/// Decodes a token offline. Defaults to the Rust `decode_token`; tests can
-/// pass their own.
-typedef TokenDecoder = ffi.EcashTokenSummary Function(String token);
+/// Decodes a token offline, checking its mint against [allowedMints].
+/// Defaults to the Rust `decode_token`; tests can pass their own.
+typedef TokenDecoder =
+    ffi.EcashTokenSummary Function(String token, List<String> allowedMints);
 
 /// [CashuWallet] backed by CDK (`rust/sabi_cashu`) through
 /// flutter_rust_bridge. Converts FFI types and maps every Rust error to a
 /// [CashuException] via [mapEcashError].
+///
+/// [allowedMints] returns the user's current mint list; it is passed to the
+/// Rust `decode_token` (the same list the wallet was opened with).
 class CdkCashuWallet implements CashuWallet {
-  CdkCashuWallet(this._wallet, {TokenDecoder? decoder})
-    : _decode = decoder ?? ((t) => ffi.decodeToken(token: t));
+  CdkCashuWallet(
+    this._wallet, {
+    required List<String> Function() allowedMints,
+    TokenDecoder? decoder,
+  }) : _allowed = allowedMints,
+       _decode =
+           decoder ??
+           ((t, allowed) => ffi.decodeToken(token: t, allowedMints: allowed));
 
   final ffi.EcashWallet _wallet;
+  final List<String> Function() _allowed;
   final TokenDecoder _decode;
+
+  /// The underlying FFI wallet (to open sibling wallets for other mints).
+  ffi.EcashWallet get ffiWallet => _wallet;
 
   @override
   String get mintUrl => _wallet.mintUrl;
@@ -44,7 +58,7 @@ class CdkCashuWallet implements CashuWallet {
 
   @override
   Future<TokenInfo> decodeToken(String token) => _guard(() async {
-    final s = _decode(token);
+    final s = _decode(token, _allowed());
     return TokenInfo(
       amountSats: s.amountSats.toInt(),
       mintUrl: s.mintUrl,

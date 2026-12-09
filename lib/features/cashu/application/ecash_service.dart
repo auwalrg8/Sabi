@@ -1,11 +1,16 @@
 import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart' show sabiSats;
 import 'package:sabi_wallet/features/cashu/application/lightning_failure.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_history_store.dart';
+import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart'
+    show EcashMintStore;
 import 'package:sabi_wallet/features/cashu/data/lightning_payer.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_limits.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mint_info.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_mint_profile.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mint_url.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mints.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart'
     show PaymentPendingException;
 
@@ -19,15 +24,53 @@ enum EcashMintStage {
 
 /// What the ecash beta screen needs. The UI depends only on this interface,
 /// so widget tests can swap in a fake.
+///
+/// Several mints: the user's list ([mintList]) always holds the test mint
+/// and any mint the user added. One of them is *active*: Add, Send and
+/// Withdraw use it. Receive claims a token at whichever listed mint issued
+/// it. The beta cap applies to the total over all mints.
 abstract class EcashService {
+  /// URL of the active mint.
   String get mintUrl;
 
-  /// What kind of mint this is (test mint: free sats, no real payments).
+  /// What kind of mint the active one is (test mint: free sats, no real
+  /// payments). Derived from its URL.
   EcashMintProfile get mintProfile;
 
+  /// The user's mints (the allow-list) and which one is active.
+  EcashMintList get mintList;
+
+  /// Balance at the active mint.
   Future<int> balance();
 
-  /// Beta balance cap in sats (from [EcashLimits.betaCapNgn]).
+  /// Balance summed over all mints in [mintList]; what the cap applies to.
+  Future<int> totalBalance();
+
+  /// Balance per mint, in [mintList] order. `sats` is null when that mint's
+  /// wallet could not be read.
+  Future<List<EcashMintBalance>> mintBalances();
+
+  /// Make [url] (already in [mintList]) the active mint.
+  Future<void> setActiveMint(String url);
+
+  /// Check a mint URL typed by the user: validate it ([EcashMintUrl]) and
+  /// fetch `/v1/info`. Throws [EcashMintCheckException] with a message for
+  /// the user if the URL is bad, the mint can't be reached or is already
+  /// listed. A mint Sabi can't use is returned with
+  /// [EcashMintInfo.unsupportedReason] set.
+  Future<EcashMintInfo> checkMint(String input);
+
+  /// Add a checked mint to the list (and optionally make it active).
+  /// Refuses mints whose [EcashMintInfo.isSupported] is false.
+  Future<void> addMint(EcashMintInfo info, {bool makeActive = false});
+
+  /// Remove a user-added mint. If it still holds ecash, [confirmed] must be
+  /// true (the ecash stays at the mint and can be found again with the
+  /// recovery words after re-adding it). The test mint can't be removed.
+  Future<void> removeMint(String url, {bool confirmed = false});
+
+  /// Beta balance cap in sats (from [EcashLimits.betaCapNgn]), over all
+  /// mints.
   Future<int> capSats();
 
   /// Activity, newest first.
@@ -50,9 +93,10 @@ abstract class EcashService {
   Future<String> createToken(int amountSats);
 
   /// Read a token offline (amount, mint) without claiming it.
+  /// `mintAllowed` is whether its mint is in [mintList].
   Future<TokenInfo> inspectToken(String token);
 
-  /// Claim a token into the wallet. Returns sats received.
+  /// Claim a token at its (listed) mint. Returns sats received.
   Future<int> redeemToken(String token);
 
   /// Quote for paying [bolt11] with ecash.
@@ -66,28 +110,77 @@ abstract class EcashService {
   Future<MeltResult> melt(MeltQuote quote);
 }
 
+/// A mint and its balance, for the mint list.
+class EcashMintBalance {
+  const EcashMintBalance({
+    required this.mint,
+    required this.sats,
+    required this.active,
+  });
+
+  final EcashMint mint;
+
+  /// Null when the balance could not be read.
+  final int? sats;
+  final bool active;
+}
+
+/// Opens the wallet for a mint. All mints share the one ecash key and one
+/// database; [allowList] is the user's mint list, passed to the Rust
+/// allow-list check.
+abstract class EcashWalletOpener {
+  Future<CashuWallet> open(String mintUrl, List<String> allowList);
+}
+
 class EcashServiceImpl implements EcashService {
+  /// [wallet] is the already-open wallet of the active mint in [mints]
+  /// (default: a list with [wallet]'s mint, active). Other mints are opened
+  /// on demand with [opener]. The list is saved to [mintStore] when it
+  /// changes; [infoFetcher] fetches `/v1/info` when the user adds a mint.
   EcashServiceImpl({
     required CashuWallet wallet,
     required LightningPayer payer,
     required EcashHistoryStore historyStore,
     required Future<int> Function() capSats,
-    EcashMintProfile? mintProfile,
+    EcashMintList? mints,
+    EcashWalletOpener? opener,
+    EcashMintStore? mintStore,
+    EcashMintInfoFetcher? infoFetcher,
     this.pollInterval = const Duration(seconds: 2),
     this.maxPolls = 30,
     this.testMintPollInterval = const Duration(seconds: 1),
     this.testMintMaxPolls = 30,
     DateTime Function()? clock,
     Future<void> Function(Duration)? sleep,
-  }) : mintProfile = mintProfile ?? EcashMintProfile.forUrl(wallet.mintUrl),
-       _wallet = wallet,
+  }) : _mints = mints ?? _listFor(wallet.mintUrl),
+       _opener = opener,
+       _mintStore = mintStore,
+       _fetcher = infoFetcher,
        _payer = payer,
        _store = historyStore,
        _capSats = capSats,
        _now = clock ?? DateTime.now,
-       _sleep = sleep ?? Future<void>.delayed;
+       _sleep = sleep ?? Future<void>.delayed {
+    if (!_mints.contains(wallet.mintUrl)) {
+      throw ArgumentError.value(wallet.mintUrl, 'wallet', 'not in the list');
+    }
+    _wallets[_key(wallet.mintUrl)] = wallet;
+    if (_key(_mints.activeUrl) != _key(wallet.mintUrl)) {
+      _mints = _mints.withActive(wallet.mintUrl);
+    }
+  }
 
-  final CashuWallet _wallet;
+  static EcashMintList _listFor(String url) {
+    final initial = EcashMintList.initial();
+    if (initial.contains(url)) return initial;
+    return initial.withMint(EcashMint(url: url, name: url), makeActive: true);
+  }
+
+  EcashMintList _mints;
+  final EcashWalletOpener? _opener;
+  final EcashMintStore? _mintStore;
+  final EcashMintInfoFetcher? _fetcher;
+  final Map<String, CashuWallet> _wallets = {};
   final LightningPayer _payer;
   final EcashHistoryStore _store;
   final Future<int> Function() _capSats;
@@ -102,16 +195,142 @@ class EcashServiceImpl implements EcashService {
   final int testMintMaxPolls;
   int _ids = 0;
 
+  static String _key(String url) => EcashMintProfile.normalizeUrl(url);
+
+  CashuWallet get _wallet => _wallets[_key(_mints.activeUrl)]!;
+
   @override
-  final EcashMintProfile mintProfile;
+  EcashMintList get mintList => _mints;
+
+  @override
+  EcashMintProfile get mintProfile => EcashMintProfile.forUrl(mintUrl);
 
   bool get _isTestMint => mintProfile.isTestMint;
 
   @override
-  String get mintUrl => _wallet.mintUrl;
+  String get mintUrl => _mints.activeUrl;
+
+  /// The wallet for [url] (must be in the list), opened on first use.
+  Future<CashuWallet> _walletFor(String url) async {
+    final mint = _mints.find(url);
+    if (mint == null) {
+      throw CashuException(
+        CashuErrorCode.mintNotAllowed,
+        'Mint not in the list: $url',
+      );
+    }
+    final key = _key(mint.url);
+    final open = _wallets[key];
+    if (open != null) return open;
+    final opener = _opener;
+    if (opener == null) {
+      throw CashuException(
+        CashuErrorCode.mintNotAllowed,
+        'No wallet for mint ${mint.url}',
+      );
+    }
+    return _wallets[key] = await opener.open(mint.url, _mints.allowList);
+  }
+
+  Future<void> _saveMints() async => _mintStore?.write(_mints.encode());
 
   @override
   Future<int> balance() => _wallet.balance();
+
+  @override
+  Future<int> totalBalance() async {
+    var total = 0;
+    for (final m in _mints.mints) {
+      total += await (await _walletFor(m.url)).balance();
+    }
+    return total;
+  }
+
+  @override
+  Future<List<EcashMintBalance>> mintBalances() async => [
+    for (final m in _mints.mints)
+      EcashMintBalance(
+        mint: m,
+        sats: await _tryBalance(m.url),
+        active: _key(m.url) == _key(_mints.activeUrl),
+      ),
+  ];
+
+  Future<int?> _tryBalance(String url) async {
+    try {
+      return await (await _walletFor(url)).balance();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setActiveMint(String url) async {
+    await _walletFor(url);
+    _mints = _mints.withActive(url);
+    await _saveMints();
+  }
+
+  @override
+  Future<EcashMintInfo> checkMint(String input) async {
+    final parsed = EcashMintUrl.parse(input);
+    if (!parsed.isValid) throw EcashMintCheckException(parsed.error!);
+    final url = parsed.url!;
+    if (_mints.contains(url)) {
+      throw const EcashMintCheckException('This mint is already in your list.');
+    }
+    final fetcher = _fetcher;
+    if (fetcher == null) {
+      throw const EcashMintCheckException('Adding mints is not available.');
+    }
+    return EcashMintInfo.parse(url, await fetcher.fetchInfo(url));
+  }
+
+  @override
+  Future<void> addMint(EcashMintInfo info, {bool makeActive = false}) async {
+    final parsed = EcashMintUrl.parse(info.url);
+    if (!parsed.isValid) throw EcashMintCheckException(parsed.error!);
+    final reason = info.unsupportedReason;
+    if (reason != null) throw EcashMintCheckException(reason);
+    final before = _mints;
+    _mints = _mints.withMint(
+      EcashMint(url: parsed.url!, name: info.name, addedAt: _now()),
+      makeActive: makeActive,
+    );
+    try {
+      await _walletFor(parsed.url!);
+    } catch (_) {
+      _mints = before;
+      rethrow;
+    }
+    await _saveMints();
+  }
+
+  @override
+  Future<void> removeMint(String url, {bool confirmed = false}) async {
+    final mint = _mints.find(url);
+    if (mint == null) return;
+    if (_mints.isDefault(mint.url)) {
+      throw const EcashUserException(
+        CashuErrorCode.mintNotAllowed,
+        'The test mint cannot be removed.',
+      );
+    }
+    final sats = await _tryBalance(mint.url);
+    if ((sats == null || sats > 0) && !confirmed) {
+      throw EcashUserException(
+        CashuErrorCode.insufficientBalance,
+        sats == null
+            ? 'Could not read the balance at ${mint.host}. Confirm to remove '
+                'it anyway.'
+            : 'You still have ${sabiSats(sats)} at ${mint.host}. Confirm to '
+                'remove it anyway.',
+      );
+    }
+    _mints = _mints.withoutMint(mint.url);
+    _wallets.remove(_key(mint.url));
+    await _saveMints();
+  }
 
   @override
   Future<int> capSats() => _capSats();
@@ -125,12 +344,15 @@ class EcashServiceImpl implements EcashService {
     void Function(EcashMintStage stage)? onStage,
   }) async {
     _requirePositive(amountSats);
+    // The whole flow stays on the mint that was active when it started.
+    final wallet = _wallet;
+    final url = mintUrl;
     await _requireUnderCap(amountSats);
-    if (_isTestMint) return _mintFree(amountSats, onStage);
+    if (_isTestMint) return _mintFree(wallet, url, amountSats, onStage);
     await _requireMainWalletFunds(amountSats);
 
     onStage?.call(EcashMintStage.requestingInvoice);
-    final quote = await _wallet.mintQuote(amountSats);
+    final quote = await wallet.mintQuote(amountSats);
     var entry = EcashHistoryEntry(
       id: _newId(),
       type: EcashTxType.mint,
@@ -140,6 +362,7 @@ class EcashServiceImpl implements EcashService {
       quoteId: quote.id,
       note: 'Paying the mint',
       testMint: false,
+      mintUrl: url,
     );
     await _upsert(entry);
 
@@ -173,7 +396,7 @@ class EcashServiceImpl implements EcashService {
     onStage?.call(EcashMintStage.waitingForMint);
     entry = entry.copyWith(note: 'Paid, waiting for the mint');
     await _upsert(entry);
-    final paid = await _waitUntilPaid(quote.id, pollInterval, maxPolls);
+    final paid = await _waitUntilPaid(wallet, quote.id, pollInterval, maxPolls);
     if (!paid) {
       throw const EcashUserException(
         CashuErrorCode.network,
@@ -183,17 +406,19 @@ class EcashServiceImpl implements EcashService {
     }
 
     onStage?.call(EcashMintStage.minting);
-    return _finishMint(entry, quote.id, quote.amountSats);
+    return _finishMint(entry, quote.id, quote.amountSats, wallet: wallet);
   }
 
   /// Test mint: ask for a quote and wait for the mint to mark it paid by
   /// itself. Nothing is paid from the main wallet.
   Future<int> _mintFree(
+    CashuWallet wallet,
+    String url,
     int amountSats,
     void Function(EcashMintStage stage)? onStage,
   ) async {
     onStage?.call(EcashMintStage.requestingInvoice);
-    final quote = await _wallet.mintQuote(amountSats);
+    final quote = await wallet.mintQuote(amountSats);
     final entry = EcashHistoryEntry(
       id: _newId(),
       type: EcashTxType.mint,
@@ -203,11 +428,13 @@ class EcashServiceImpl implements EcashService {
       quoteId: quote.id,
       note: 'Waiting for the test mint',
       testMint: true,
+      mintUrl: url,
     );
     await _upsert(entry);
 
     onStage?.call(EcashMintStage.waitingForMint);
     final paid = await _waitUntilPaid(
+      wallet,
       quote.id,
       testMintPollInterval,
       testMintMaxPolls,
@@ -221,7 +448,7 @@ class EcashServiceImpl implements EcashService {
     }
 
     onStage?.call(EcashMintStage.minting);
-    return _finishMint(entry, quote.id, quote.amountSats);
+    return _finishMint(entry, quote.id, quote.amountSats, wallet: wallet);
   }
 
   /// Real mint: refuse before asking for a quote if the main wallet cannot
@@ -255,11 +482,21 @@ class EcashServiceImpl implements EcashService {
           e.quoteId != null,
     );
     for (final entry in pending) {
+      // Entries from before several mints were supported are test-mint ones.
+      final url = entry.mintUrl ?? EcashMintList.defaultMintUrl;
+      // A removed mint is skipped; re-adding it resumes the entry.
+      if (!_mints.contains(url)) continue;
       try {
-        final quote = await _wallet.checkMintQuote(entry.quoteId!);
+        final wallet = await _walletFor(url);
+        final quote = await wallet.checkMintQuote(entry.quoteId!);
         switch (quote.state) {
           case MintQuoteState.paid:
-            total += await _finishMint(entry, quote.id, quote.amountSats);
+            total += await _finishMint(
+              entry,
+              quote.id,
+              quote.amountSats,
+              wallet: wallet,
+            );
           case MintQuoteState.issued:
             await _upsert(
               entry.copyWith(status: EcashTxStatus.completed, note: ''),
@@ -301,28 +538,44 @@ class EcashServiceImpl implements EcashService {
         time: _now(),
         status: EcashTxStatus.completed,
         testMint: _isTestMint,
+        mintUrl: mintUrl,
       ),
     );
     return token;
   }
 
   @override
-  Future<TokenInfo> inspectToken(String token) =>
-      _wallet.decodeToken(token.trim());
+  Future<TokenInfo> inspectToken(String token) => _decode(token.trim());
+
+  /// Decode offline; the token's mint counts as allowed only if the wallet
+  /// (Rust, same list) and [mintList] both say so.
+  Future<TokenInfo> _decode(String token) async {
+    final info = await _wallet.decodeToken(token);
+    final listed = _mints.contains(info.mintUrl);
+    if (info.mintAllowed == listed) return info;
+    return TokenInfo(
+      amountSats: info.amountSats,
+      mintUrl: info.mintUrl,
+      mintAllowed: false,
+    );
+  }
 
   @override
   Future<int> redeemToken(String token) async {
     final trimmed = token.trim();
-    final info = await _wallet.decodeToken(trimmed);
+    final info = await _decode(trimmed);
     if (!info.mintAllowed) {
       throw EcashUserException(
         CashuErrorCode.mintNotAllowed,
-        'This token is from a mint Sabi does not support '
-        '(${info.mintUrl}). Its value is unknown, so it was not claimed.',
+        'This token is from a mint that is not in your list '
+        '(${info.mintUrl}). It was not claimed. Add the mint first if you '
+        'trust it.',
       );
     }
     await _requireUnderCap(info.amountSats);
-    final received = await _wallet.receiveToken(trimmed);
+    final mint = _mints.find(info.mintUrl)!;
+    final wallet = await _walletFor(mint.url);
+    final received = await wallet.receiveToken(trimmed);
     await _upsert(
       EcashHistoryEntry(
         id: _newId(),
@@ -331,7 +584,8 @@ class EcashServiceImpl implements EcashService {
         feeSats: info.amountSats > received ? info.amountSats - received : 0,
         time: _now(),
         status: EcashTxStatus.completed,
-        testMint: _isTestMint,
+        testMint: mint.profile.isTestMint,
+        mintUrl: mint.url,
       ),
     );
     return received;
@@ -375,6 +629,7 @@ class EcashServiceImpl implements EcashService {
                   ? (_isTestMint ? 'Test mint: no real sats moved' : null)
                   : 'Mint is still paying the invoice',
           testMint: _isTestMint,
+          mintUrl: mintUrl,
         ),
       );
       return result;
@@ -391,6 +646,7 @@ class EcashServiceImpl implements EcashService {
             status: EcashTxStatus.pending,
             note: 'Outcome unknown, check your balances',
             testMint: _isTestMint,
+            mintUrl: mintUrl,
           ),
         );
       }
@@ -401,11 +657,12 @@ class EcashServiceImpl implements EcashService {
   Future<int> _finishMint(
     EcashHistoryEntry entry,
     String quoteId,
-    int amountSats,
-  ) async {
+    int amountSats, {
+    CashuWallet? wallet,
+  }) async {
     int minted;
     try {
-      minted = await _wallet.mint(quoteId);
+      minted = await (wallet ?? _wallet).mint(quoteId);
     } on CashuException catch (e) {
       if (e.code != CashuErrorCode.quoteAlreadyIssued) rethrow;
       minted = amountSats;
@@ -421,13 +678,14 @@ class EcashServiceImpl implements EcashService {
   }
 
   Future<bool> _waitUntilPaid(
+    CashuWallet wallet,
     String quoteId,
     Duration interval,
     int maxPolls,
   ) async {
     for (var i = 0; i < maxPolls; i++) {
       try {
-        final q = await _wallet.checkMintQuote(quoteId);
+        final q = await wallet.checkMintQuote(quoteId);
         if (q.state != MintQuoteState.unpaid) return true;
       } on CashuException catch (e) {
         if (e.code != CashuErrorCode.network) rethrow;
@@ -437,15 +695,16 @@ class EcashServiceImpl implements EcashService {
     return false;
   }
 
+  /// The cap is on the total over **all** mints, not per mint.
   Future<void> _requireUnderCap(int addSats) async {
     final cap = await _capSats();
-    final current = await _wallet.balance();
+    final current = await totalBalance();
     if (current + addSats > cap) {
       final room = cap > current ? cap - current : 0;
       throw EcashUserException(
         CashuErrorCode.balanceCapExceeded,
-        'Beta limit: your ecash balance can be at most ${sabiSats(cap)} '
-        '(about ${EcashLimits.betaCapNgnLabel}). '
+        'Beta limit: your ecash across all mints can be at most '
+        '${sabiSats(cap)} (about ${EcashLimits.betaCapNgnLabel}). '
         '${room > 0 ? 'You can add up to ${sabiSats(room)} now.' : 'Spend or withdraw some ecash first.'}',
       );
     }
@@ -483,6 +742,7 @@ class EcashUserException extends CashuException {
 /// A short message for the user. Never includes tokens or keys.
 String ecashErrorMessage(Object error) {
   if (error is EcashUserException) return error.message;
+  if (error is EcashMintCheckException) return error.message;
   if (error is! CashuException) {
     return 'Something went wrong. Please try again.';
   }
@@ -501,8 +761,7 @@ String ecashErrorMessage(Object error) {
       'This token was already claimed (by you or someone else).',
     CashuErrorCode.invalidInvoice =>
       'That is not a valid Lightning invoice with an amount.',
-    CashuErrorCode.mintNotAllowed =>
-      'This mint is not supported. The beta only works with the test mint.',
+    CashuErrorCode.mintNotAllowed => 'This mint is not in your mint list.',
     CashuErrorCode.network =>
       'Could not reach the mint. Check your connection and try again.',
     CashuErrorCode.balanceCapExceeded =>

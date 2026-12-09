@@ -12,6 +12,7 @@ const vectorB =
 const testMint = 'https://testnut.cashudevkit.org';
 
 class FakeRestorer implements EcashWalletRestorer {
+  /// (words, mint URLs joined with ",").
   final List<(String, String)> calls = [];
   final List<String?> deleted = [];
   int sats = 0;
@@ -20,9 +21,9 @@ class FakeRestorer implements EcashWalletRestorer {
   @override
   Future<EcashRestoredWallet> restoreInto({
     required String mnemonic,
-    required String mintUrl,
+    required List<String> mintUrls,
   }) async {
-    calls.add((mnemonic, mintUrl));
+    calls.add((mnemonic, mintUrls.join(',')));
     if (failWith != null) throw failWith!;
     return EcashRestoredWallet(
       walletId: 'restored-${calls.length}',
@@ -40,11 +41,12 @@ class RecoveryHarness {
       seedStore: seeds,
       stateStore: state,
       restorer: restorer,
-      mintUrl: testMint,
+      mintUrls: () => mints,
       clock: () => now,
     );
   }
 
+  List<String> mints = [testMint];
   final InMemoryEcashSeedStore seeds;
   final InMemoryEcashWalletStateStore state = InMemoryEcashWalletStateStore();
   final FakeRestorer restorer = FakeRestorer();

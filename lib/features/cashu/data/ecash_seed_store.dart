@@ -130,3 +130,38 @@ class InMemoryEcashWalletStateStore implements EcashWalletStateStore {
     walletId == null
         ? (db: 'wallet.sqlite', history: 'history.json')
         : (db: 'wallet-$walletId.sqlite', history: 'history-$walletId.json');
+
+/// Where the user's mint list (user-added mints and the active mint) is
+/// kept: secure storage, next to the key. Holds no secrets, but keeping it
+/// out of plain prefs stops other apps/backups from swapping a mint in.
+abstract class EcashMintStore {
+  Future<String?> read();
+  Future<void> write(String json);
+}
+
+class SecureEcashMintStore implements EcashMintStore {
+  SecureEcashMintStore([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const key = 'sabi_ecash_beta_mints_v1';
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read() => _storage.read(key: key);
+
+  @override
+  Future<void> write(String json) => _storage.write(key: key, value: json);
+}
+
+class InMemoryEcashMintStore implements EcashMintStore {
+  InMemoryEcashMintStore([this.value]);
+
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String json) async => value = json;
+}
