@@ -1,9 +1,11 @@
 import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart' show sabiSats;
+import 'package:sabi_wallet/features/cashu/application/lightning_failure.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_history_store.dart';
 import 'package:sabi_wallet/features/cashu/data/lightning_payer.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_limits.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mint_profile.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart'
     show PaymentPendingException;
 
@@ -20,6 +22,9 @@ enum EcashMintStage {
 abstract class EcashService {
   String get mintUrl;
 
+  /// What kind of mint this is (test mint: free sats, no real payments).
+  EcashMintProfile get mintProfile;
+
   Future<int> balance();
 
   /// Beta balance cap in sats (from [EcashLimits.betaCapNgn]).
@@ -28,8 +33,10 @@ abstract class EcashService {
   /// Activity, newest first.
   Future<List<EcashHistoryEntry>> history();
 
-  /// Mint [amountSats] of ecash by paying the mint's invoice from the main
-  /// Lightning wallet. Returns the sats minted.
+  /// Mint [amountSats] of ecash. On a real mint this pays the mint's invoice
+  /// from the main Lightning wallet; on a test mint
+  /// ([EcashMintProfile.isTestMint]) nothing is paid: the mint marks the
+  /// quote paid by itself. Returns the sats minted.
   Future<int> mintFromLightning(
     int amountSats, {
     void Function(EcashMintStage stage)? onStage,
@@ -52,6 +59,7 @@ abstract class EcashService {
   Future<MeltQuote> meltQuote(String bolt11);
 
   /// An invoice from the main Lightning wallet, to withdraw ecash into.
+  /// Refused on a test mint: test sats can't become real bitcoin.
   Future<String> withdrawInvoice(int amountSats);
 
   /// Pay a melt quote with ecash.
@@ -64,11 +72,15 @@ class EcashServiceImpl implements EcashService {
     required LightningPayer payer,
     required EcashHistoryStore historyStore,
     required Future<int> Function() capSats,
+    EcashMintProfile? mintProfile,
     this.pollInterval = const Duration(seconds: 2),
     this.maxPolls = 30,
+    this.testMintPollInterval = const Duration(seconds: 1),
+    this.testMintMaxPolls = 30,
     DateTime Function()? clock,
     Future<void> Function(Duration)? sleep,
-  }) : _wallet = wallet,
+  }) : mintProfile = mintProfile ?? EcashMintProfile.forUrl(wallet.mintUrl),
+       _wallet = wallet,
        _payer = payer,
        _store = historyStore,
        _capSats = capSats,
@@ -83,7 +95,17 @@ class EcashServiceImpl implements EcashService {
   final Future<void> Function(Duration) _sleep;
   final Duration pollInterval;
   final int maxPolls;
+
+  /// How often / how many times to check a test-mint quote (it turns PAID by
+  /// itself after a few seconds).
+  final Duration testMintPollInterval;
+  final int testMintMaxPolls;
   int _ids = 0;
+
+  @override
+  final EcashMintProfile mintProfile;
+
+  bool get _isTestMint => mintProfile.isTestMint;
 
   @override
   String get mintUrl => _wallet.mintUrl;
@@ -104,6 +126,8 @@ class EcashServiceImpl implements EcashService {
   }) async {
     _requirePositive(amountSats);
     await _requireUnderCap(amountSats);
+    if (_isTestMint) return _mintFree(amountSats, onStage);
+    await _requireMainWalletFunds(amountSats);
 
     onStage?.call(EcashMintStage.requestingInvoice);
     final quote = await _wallet.mintQuote(amountSats);
@@ -115,6 +139,7 @@ class EcashServiceImpl implements EcashService {
       status: EcashTxStatus.pending,
       quoteId: quote.id,
       note: 'Paying the mint',
+      testMint: false,
     );
     await _upsert(entry);
 
@@ -128,24 +153,27 @@ class EcashServiceImpl implements EcashService {
         'Your Lightning payment is still pending. The ecash will be added '
         'once it completes; check back in a few minutes.',
       );
-    } catch (_) {
+    } catch (e) {
+      // The mint quote stays unpaid; the entry is closed as failed so it is
+      // not resumed. Only the redacted reason is kept (never the invoice).
+      final reason = lightningFailureReason(e);
       await _upsert(
         entry.copyWith(
           status: EcashTxStatus.failed,
-          note: 'Lightning payment failed',
+          note: 'Lightning payment failed: $reason',
         ),
       );
-      throw const EcashUserException(
+      throw EcashUserException(
         CashuErrorCode.lightningPaymentFailed,
-        'The Lightning payment to the mint failed, so no ecash was minted. '
-        'Check your main wallet balance and try again.',
+        'The Lightning payment to the mint failed ($reason), so no ecash was '
+        'minted and nothing left your main wallet.',
       );
     }
 
     onStage?.call(EcashMintStage.waitingForMint);
     entry = entry.copyWith(note: 'Paid, waiting for the mint');
     await _upsert(entry);
-    final paid = await _waitUntilPaid(quote.id);
+    final paid = await _waitUntilPaid(quote.id, pollInterval, maxPolls);
     if (!paid) {
       throw const EcashUserException(
         CashuErrorCode.network,
@@ -156,6 +184,65 @@ class EcashServiceImpl implements EcashService {
 
     onStage?.call(EcashMintStage.minting);
     return _finishMint(entry, quote.id, quote.amountSats);
+  }
+
+  /// Test mint: ask for a quote and wait for the mint to mark it paid by
+  /// itself. Nothing is paid from the main wallet.
+  Future<int> _mintFree(
+    int amountSats,
+    void Function(EcashMintStage stage)? onStage,
+  ) async {
+    onStage?.call(EcashMintStage.requestingInvoice);
+    final quote = await _wallet.mintQuote(amountSats);
+    final entry = EcashHistoryEntry(
+      id: _newId(),
+      type: EcashTxType.mint,
+      amountSats: amountSats,
+      time: _now(),
+      status: EcashTxStatus.pending,
+      quoteId: quote.id,
+      note: 'Waiting for the test mint',
+      testMint: true,
+    );
+    await _upsert(entry);
+
+    onStage?.call(EcashMintStage.waitingForMint);
+    final paid = await _waitUntilPaid(
+      quote.id,
+      testMintPollInterval,
+      testMintMaxPolls,
+    );
+    if (!paid) {
+      throw const EcashUserException(
+        CashuErrorCode.network,
+        'The test mint has not released the sats yet. They will be added '
+        'automatically next time you open this screen.',
+      );
+    }
+
+    onStage?.call(EcashMintStage.minting);
+    return _finishMint(entry, quote.id, quote.amountSats);
+  }
+
+  /// Real mint: refuse before asking for a quote if the main wallet cannot
+  /// cover the amount plus a routing fee reserve.
+  Future<void> _requireMainWalletFunds(int amountSats) async {
+    final int available;
+    try {
+      available = await _payer.availableSats();
+    } catch (_) {
+      // Balance unknown: let the payment itself report what went wrong.
+      return;
+    }
+    final needed = amountSats + EcashLimits.lightningFeeReserveSats(amountSats);
+    if (available < needed) {
+      throw EcashUserException(
+        CashuErrorCode.insufficientBalance,
+        'You have ${sabiSats(available)} in your main wallet. Adding '
+        '${sabiSats(amountSats)} needs about ${sabiSats(needed)} including '
+        'the Lightning fee. Enter a smaller amount.',
+      );
+    }
   }
 
   @override
@@ -213,6 +300,7 @@ class EcashServiceImpl implements EcashService {
         amountSats: amountSats,
         time: _now(),
         status: EcashTxStatus.completed,
+        testMint: _isTestMint,
       ),
     );
     return token;
@@ -243,6 +331,7 @@ class EcashServiceImpl implements EcashService {
         feeSats: info.amountSats > received ? info.amountSats - received : 0,
         time: _now(),
         status: EcashTxStatus.completed,
+        testMint: _isTestMint,
       ),
     );
     return received;
@@ -260,6 +349,12 @@ class EcashServiceImpl implements EcashService {
   @override
   Future<String> withdrawInvoice(int amountSats) {
     _requirePositive(amountSats);
+    if (_isTestMint) {
+      throw const EcashUserException(
+        CashuErrorCode.mintNotAllowed,
+        "Test sats can't be withdrawn to real Bitcoin.",
+      );
+    }
     return _payer.createInvoice(amountSats, memo: 'Sabi ecash withdrawal');
   }
 
@@ -275,7 +370,11 @@ class EcashServiceImpl implements EcashService {
           feeSats: result.feePaidSats,
           time: _now(),
           status: result.paid ? EcashTxStatus.completed : EcashTxStatus.pending,
-          note: result.paid ? null : 'Mint is still paying the invoice',
+          note:
+              result.paid
+                  ? (_isTestMint ? 'Test mint: no real sats moved' : null)
+                  : 'Mint is still paying the invoice',
+          testMint: _isTestMint,
         ),
       );
       return result;
@@ -291,6 +390,7 @@ class EcashServiceImpl implements EcashService {
             time: _now(),
             status: EcashTxStatus.pending,
             note: 'Outcome unknown, check your balances',
+            testMint: _isTestMint,
           ),
         );
       }
@@ -320,7 +420,11 @@ class EcashServiceImpl implements EcashService {
     return minted;
   }
 
-  Future<bool> _waitUntilPaid(String quoteId) async {
+  Future<bool> _waitUntilPaid(
+    String quoteId,
+    Duration interval,
+    int maxPolls,
+  ) async {
     for (var i = 0; i < maxPolls; i++) {
       try {
         final q = await _wallet.checkMintQuote(quoteId);
@@ -328,7 +432,7 @@ class EcashServiceImpl implements EcashService {
       } on CashuException catch (e) {
         if (e.code != CashuErrorCode.network) rethrow;
       }
-      if (i < maxPolls - 1) await _sleep(pollInterval);
+      if (i < maxPolls - 1) await _sleep(interval);
     }
     return false;
   }
@@ -341,7 +445,7 @@ class EcashServiceImpl implements EcashService {
       throw EcashUserException(
         CashuErrorCode.balanceCapExceeded,
         'Beta limit: your ecash balance can be at most ${sabiSats(cap)} '
-        '(about N${EcashLimits.betaCapNgn}). '
+        '(about ${EcashLimits.betaCapNgnLabel}). '
         '${room > 0 ? 'You can add up to ${sabiSats(room)} now.' : 'Spend or withdraw some ecash first.'}',
       );
     }

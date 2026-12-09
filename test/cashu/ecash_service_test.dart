@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
+import 'package:sabi_wallet/features/cashu/application/lightning_failure.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_history_store.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 import 'package:sabi_wallet/features/cashu/data/fake_cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_limits.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mint_profile.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart'
     show PaymentPendingException;
 
@@ -43,7 +45,9 @@ void main() {
         throwsA(
           isA<EcashUserException>()
               .having((e) => e.code, 'code', CashuErrorCode.balanceCapExceeded)
-              .having((e) => e.message, 'message', contains('500 sats')),
+              .having((e) => e.message, 'message', contains('500 sats'))
+              .having((e) => e.message, 'naira', contains('about ₦20,000'))
+              .having((e) => e.message, 'no N', isNot(contains('N20'))),
         ),
       );
       expect(h.payer.paid, hasLength(1), reason: 'second invoice not paid');
@@ -63,10 +67,104 @@ void main() {
       final h = EcashHarness()..payer.failWith = Exception('no route');
       await expectLater(
         h.service.mintFromLightning(100),
-        throwsCode(CashuErrorCode.lightningPaymentFailed),
+        throwsA(
+          isA<EcashUserException>()
+              .having(
+                (e) => e.code,
+                'code',
+                CashuErrorCode.lightningPaymentFailed,
+              )
+              .having(
+                (e) => e.message,
+                'message',
+                contains('no Lightning route'),
+              ),
+        ),
       );
-      expect((await h.service.history()).single.status, EcashTxStatus.failed);
+      final entry = (await h.service.history()).single;
+      expect(entry.status, EcashTxStatus.failed);
+      expect(
+        entry.note,
+        'Lightning payment failed: no Lightning route to the '
+        'mint was found',
+      );
+      expect(entry.testMint, isFalse);
       expect(await h.service.balance(), 0);
+      // The failed entry is closed: it is not resumed later.
+      h.wallet.simulatePayment(entry.quoteId!);
+      expect(await h.service.resumePendingMints(), 0);
+    });
+
+    test('an unknown payment error is stored redacted and trimmed', () async {
+      const invoice =
+          'lnbc150n1pjexampleqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4js';
+      final h =
+          EcashHarness()
+            ..payer.failWith = Exception(
+              'Peer said nope while paying $invoice '
+              '${'and then something else happened ' * 6}',
+            );
+      Object? thrown;
+      try {
+        await h.service.mintFromLightning(15);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown, isA<EcashUserException>());
+      final message = (thrown! as EcashUserException).message;
+      final note = (await h.service.history()).single.note!;
+      for (final text in [message, note]) {
+        expect(text, contains('Peer said nope'));
+        expect(text, contains('[redacted]'));
+        expect(text, isNot(contains('lnbc150')));
+      }
+      final reason = note.substring('Lightning payment failed: '.length);
+      expect(reason.length, lessThanOrEqualTo(120));
+      expect(reason, endsWith('…'));
+    });
+
+    test(
+      'amount above the main wallet balance is refused before any quote',
+      () async {
+        final h = EcashHarness()..payer.available = 25;
+        await expectLater(
+          h.service.mintFromLightning(2000),
+          throwsA(
+            isA<EcashUserException>()
+                .having(
+                  (e) => e.code,
+                  'code',
+                  CashuErrorCode.insufficientBalance,
+                )
+                .having(
+                  (e) => e.message,
+                  'message',
+                  allOf(
+                    contains('You have 25 sats in your main wallet'),
+                    contains('2,000 sats'),
+                    contains('about 2,020 sats'),
+                    contains('Enter a smaller amount'),
+                  ),
+                ),
+          ),
+        );
+        // 21 + 5 fee reserve > 25.
+        await expectLater(
+          h.service.mintFromLightning(21),
+          throwsCode(CashuErrorCode.insufficientBalance),
+        );
+        expect(h.wallet.mintQuoteCalls, 0);
+        expect(h.payer.payInvoiceCalls, 0);
+        expect(await h.service.history(), isEmpty);
+        // 20 + 5 fits in 25.
+        expect(await h.service.mintFromLightning(20), 20);
+      },
+    );
+
+    test('an unreadable balance does not block; the payment decides', () async {
+      final h = EcashHarness()..payer.balanceError = StateError('x');
+      expect(await h.service.mintFromLightning(100), 100);
+      expect(h.payer.payInvoiceCalls, 1);
     });
 
     test('a pending payment stays pending and is resumed later', () async {
@@ -102,6 +200,171 @@ void main() {
         ),
       );
       expect((await h.service.history()).single.status, EcashTxStatus.pending);
+    });
+  });
+
+  group('test mint (FakeWallet)', () {
+    test(
+      'never pays from the main wallet; polls until PAID, then mints',
+      () async {
+        final h = EcashHarness(testMint: true, autoPayAfterChecks: 3);
+        final stages = <EcashMintStage>[];
+        expect(h.service.mintProfile.isTestMint, isTrue);
+        final minted = await h.service.mintFromLightning(
+          15,
+          onStage: stages.add,
+        );
+        expect(minted, 15);
+        expect(await h.service.balance(), 15);
+        expect(h.payer.payInvoiceCalls, 0);
+        expect(h.payer.availableSatsCalls, 0, reason: 'no main-wallet check');
+        expect(h.wallet.checkMintQuoteCalls, 3);
+        expect(h.sleeps, [
+          const Duration(seconds: 1),
+          const Duration(seconds: 1),
+        ]);
+        expect(stages, [
+          EcashMintStage.requestingInvoice,
+          EcashMintStage.waitingForMint,
+          EcashMintStage.minting,
+        ]);
+        final entry = (await h.service.history()).single;
+        expect(entry.status, EcashTxStatus.completed);
+        expect(entry.testMint, isTrue);
+      },
+    );
+
+    test('works even when the main wallet is empty', () async {
+      final h = EcashHarness(testMint: true)..payer.available = 0;
+      expect(await h.service.mintFromLightning(2000), 2000);
+      expect(h.payer.payInvoiceCalls, 0);
+    });
+
+    test('slow test mint leaves a pending entry that resumes later', () async {
+      final h = EcashHarness(
+        testMint: true,
+        autoPayAfterChecks: 100,
+        testMintMaxPolls: 4,
+      );
+      await expectLater(
+        h.service.mintFromLightning(10),
+        throwsA(
+          isA<EcashUserException>().having(
+            (e) => e.message,
+            'message',
+            contains('test mint has not released'),
+          ),
+        ),
+      );
+      expect(h.wallet.checkMintQuoteCalls, 4);
+      final pending = (await h.service.history()).single;
+      expect(pending.status, EcashTxStatus.pending);
+      h.wallet.simulatePayment(pending.quoteId!);
+      expect(await h.service.resumePendingMints(), 10);
+      expect(h.payer.payInvoiceCalls, 0);
+    });
+
+    test('withdraw to the main wallet is refused', () async {
+      final h = EcashHarness(testMint: true);
+      await h.service.mintFromLightning(100);
+      expect(
+        () => h.service.withdrawInvoice(50),
+        throwsA(
+          isA<EcashUserException>().having(
+            (e) => e.message,
+            'message',
+            "Test sats can't be withdrawn to real Bitcoin.",
+          ),
+        ),
+      );
+    });
+
+    test('paying a pasted invoice is labelled as a test withdraw', () async {
+      final h = EcashHarness(testMint: true);
+      await h.service.mintFromLightning(500);
+      final quote = await h.service.meltQuote('lnbc1u1pasted');
+      final result = await h.service.melt(quote);
+      expect(result.paid, isTrue);
+      final entry = (await h.service.history()).first;
+      expect(entry.type, EcashTxType.melt);
+      expect(entry.testMint, isTrue);
+      expect(entry.note, 'Test mint: no real sats moved');
+    });
+
+    test('profile is derived from the allowed mint URL', () {
+      expect(
+        EcashMintProfile.forUrl('https://testnut.cashudevkit.org').isTestMint,
+        isTrue,
+      );
+      expect(
+        EcashMintProfile.forUrl(
+          ' https://TestNut.cashudevkit.org/ ',
+        ).isTestMint,
+        isTrue,
+      );
+      expect(
+        EcashMintProfile.forUrl('https://mint.example.com').isTestMint,
+        isFalse,
+      );
+      expect(
+        EcashMintProfile.forUrl('https://testnut.cashudevkit.org').host,
+        'testnut.cashudevkit.org',
+      );
+    });
+  });
+
+  group('lightningFailureReason', () {
+    test('maps known cases', () {
+      expect(
+        lightningFailureReason(Exception('Insufficient funds: need 30')),
+        contains('not enough sats'),
+      );
+      expect(
+        lightningFailureReason(Exception('RouteNotFound')),
+        contains('no Lightning route'),
+      );
+      expect(
+        lightningFailureReason(Exception('Request timed out')),
+        'the payment timed out',
+      );
+      expect(
+        lightningFailureReason(Exception('Invalid invoice: bad checksum')),
+        contains('could not be read'),
+      );
+      expect(
+        lightningFailureReason(Exception('Payment failed')),
+        'the Lightning payment failed',
+      );
+      expect(
+        lightningFailureReason(Exception('SDK not initialized')),
+        contains('not ready'),
+      );
+    });
+
+    test('redacts invoices, tokens, hex and mnemonic-like runs', () {
+      final secret = [
+        'abandon',
+        'ability',
+        'able',
+        'about',
+        'above',
+        'absent',
+        'absorb',
+        'abstract',
+        'absurd',
+        'abuse',
+        'access',
+        'accident',
+      ].join(' ');
+      final out = redactSecrets(
+        'x lightning:lnbc1500n1pxyzxyzxyz y cashuBo2FteCJodHRwczovL '
+        '${'ab' * 20} z $secret',
+      );
+      expect(out, isNot(contains('lnbc')));
+      expect(out, isNot(contains('cashuB')));
+      expect(out, isNot(contains('abab')));
+      expect(out, isNot(contains('abandon')));
+      expect(out, startsWith('x [redacted] y [redacted]'));
     });
   });
 
@@ -210,8 +473,11 @@ void main() {
   });
 
   group('limits', () {
-    test('cap is N20,000 converted at the given rate', () {
+    test('cap is ₦20,000 converted at the given rate', () {
       expect(EcashLimits.betaCapNgn, 20000);
+      expect(EcashLimits.betaCapNgnLabel, '₦20,000');
+      expect(EcashLimits.lightningFeeReserveSats(15), 5);
+      expect(EcashLimits.lightningFeeReserveSats(2000), 20);
       // 150,000,000 NGN per BTC -> 20,000 NGN = 13,333.33 sats.
       expect(EcashLimits.capSats(150000000), 13333);
       expect(() => EcashLimits.capSats(0), throwsArgumentError);
@@ -253,10 +519,12 @@ void main() {
         status: EcashTxStatus.pending,
         quoteId: 'q',
         note: 'n',
+        testMint: true,
       );
       await store.save([entry]);
       final loaded = (await store.load()).single;
       expect(loaded.toJson(), entry.toJson());
+      expect(loaded.testMint, isTrue);
 
       await store.file.writeAsString('{not json');
       expect(await store.load(), isEmpty);

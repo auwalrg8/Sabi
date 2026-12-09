@@ -20,6 +20,10 @@ class EcashHistoryEntry {
   /// Short user-facing note (e.g. why it failed).
   final String? note;
 
+  /// Whether this happened on a test mint (free test sats, no real
+  /// Lightning payment). Null for entries written before this was recorded.
+  final bool? testMint;
+
   const EcashHistoryEntry({
     required this.id,
     required this.type,
@@ -29,6 +33,7 @@ class EcashHistoryEntry {
     this.feeSats = 0,
     this.quoteId,
     this.note,
+    this.testMint,
   });
 
   EcashHistoryEntry copyWith({
@@ -45,6 +50,7 @@ class EcashHistoryEntry {
     status: status ?? this.status,
     quoteId: quoteId,
     note: note ?? this.note,
+    testMint: testMint,
   );
 
   Map<String, Object?> toJson() => {
@@ -56,6 +62,7 @@ class EcashHistoryEntry {
     'status': status.name,
     if (quoteId != null) 'quoteId': quoteId,
     if (note != null) 'note': note,
+    if (testMint != null) 'testMint': testMint,
   };
 
   static EcashHistoryEntry fromJson(Map<String, Object?> j) =>
@@ -68,5 +75,6 @@ class EcashHistoryEntry {
         status: EcashTxStatus.values.byName(j['status'] as String),
         quoteId: j['quoteId'] as String?,
         note: j['note'] as String?,
+        testMint: j['testMint'] as bool?,
       );
 }
