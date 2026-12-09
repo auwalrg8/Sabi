@@ -74,7 +74,11 @@ used when no local key or `--dart-define` is set.
     the profile screens and onboarding;
   - `lib/services/nostr/` (`nostr_service.dart`, `relay_pool_manager.dart`,
     `zap_service.dart`, `nostr_profile_service.dart`, `feed_aggregator.dart`,
-    `social_interaction_service.dart`, `nip99_marketplace_service.dart`).
+    `nostr_event_signer.dart`).
+- The NIP-99 marketplace (issue #71) lives in `lib/features/trade/`
+  (`domain/marketplace_listing.dart`, `data/marketplace_service.dart`) and is
+  built on `lib/services/nostr/` (relay pool, profile service for signing,
+  event cache). It reads and writes a small curated relay set.
 - The app connects to public relays such as `relay.damus.io`,
   `relay.primal.net`, `relay.nostr.band` and `nostr.wine`.
 - Profile images are uploaded to nostr.build.
