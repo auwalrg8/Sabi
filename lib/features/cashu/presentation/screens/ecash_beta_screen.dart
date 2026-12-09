@@ -12,12 +12,13 @@ import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_limits.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_flow_screens.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_mint_screens.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_recovery_screens.dart';
 
 /// Label required on every ecash beta screen.
 const ecashBetaLabel =
-    'Beta – test mint only, ecash is custodial to the mint. '
-    'Test sats are not real money.';
+    'Beta – ecash is custodial to the mint: the mint holds the sats. '
+    'Test-mint sats are not real money.';
 
 /// "Ecash (beta)" home: balance, actions and activity. Only reachable when
 /// `FeatureFlags.ecashBeta` is on.
@@ -121,6 +122,7 @@ class EcashHome extends StatefulWidget {
 
 class _EcashHomeState extends State<EcashHome> {
   int? _balance;
+  int? _total;
   int? _cap;
   List<EcashHistoryEntry> _history = const [];
   String? _error;
@@ -229,6 +231,7 @@ class _EcashHomeState extends State<EcashHome> {
     try {
       if (resume) await _service.resumePendingMints();
       final balance = await _service.balance();
+      final total = await _service.totalBalance();
       final history = await _service.history();
       int? cap;
       try {
@@ -240,6 +243,7 @@ class _EcashHomeState extends State<EcashHome> {
       if (!mounted) return;
       setState(() {
         _balance = balance;
+        _total = total;
         _history = history;
         _cap = cap;
         _error = null;
@@ -259,6 +263,7 @@ class _EcashHomeState extends State<EcashHome> {
   @override
   Widget build(BuildContext context) {
     final profile = _service.mintProfile;
+    final manyMints = _service.mintList.mints.length > 1;
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => _load(resume: true),
@@ -304,21 +309,54 @@ class _EcashHomeState extends State<EcashHome> {
                   suffix: profile.isTestMint ? ' test sats' : ' sats',
                   size: 32.sp,
                 ),
+                if (manyMints && _total != null) ...[
+                  SizedBox(height: 4.h),
+                  Text(
+                    'All mints: ${sabiSats(_total!)}',
+                    key: const Key('ecash-total-balance'),
+                    style: AppText.caption,
+                  ),
+                ],
                 SizedBox(height: 10.h),
                 Text(
                   _cap == null
-                      ? 'Beta limit: about ${EcashLimits.betaCapNgnLabel}'
-                      : 'Beta limit: ${sabiSats(_cap!)} '
+                      ? 'Beta limit (all mints): about '
+                          '${EcashLimits.betaCapNgnLabel}'
+                      : 'Beta limit (all mints): ${sabiSats(_cap!)} '
                           '(about ${EcashLimits.betaCapNgnLabel})',
                   key: const Key('ecash-cap'),
                   style: AppText.caption,
                 ),
-                SizedBox(height: 2.h),
-                Text(
-                  profile.isTestMint
-                      ? 'Mint: ${profile.host} (test mint)'
-                      : 'Mint: ${profile.host}',
-                  style: AppText.caption,
+                SizedBox(height: 8.h),
+                InkWell(
+                  key: const Key('ecash-mints'),
+                  onTap: () => _open(EcashMintsScreen(service: _service)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          profile.isTestMint
+                              ? 'Mint: ${profile.host} (test mint)'
+                              : 'Mint: ${profile.host}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption,
+                        ),
+                      ),
+                      Text(
+                        'Change',
+                        style: AppText.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        Iconsax.arrow_right_3,
+                        size: 14.sp,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -375,7 +413,8 @@ class _EcashHomeState extends State<EcashHome> {
                 padding: EdgeInsets.only(bottom: 8.h),
                 child: EcashHistoryRow(
                   entry: e,
-                  testMint: e.testMint ?? profile.isTestMint,
+                  // Old rows without a flag were all on the test mint.
+                  testMint: e.testMint ?? true,
                 ),
               ),
         ],
@@ -635,7 +674,18 @@ class EcashHistoryRow extends StatelessWidget {
                         'Time',
                         DateFormat('d MMM yyyy, HH:mm').format(entry.time),
                       ),
-                      if (testMint) const SabiDetail('Mint', 'Test mint'),
+                      if (entry.mintUrl != null)
+                        SabiDetail(
+                          'Mint',
+                          testMint
+                              ? 'Test mint'
+                              : entry.mintUrl!.replaceFirst(
+                                RegExp(r'^https://'),
+                                '',
+                              ),
+                        )
+                      else if (testMint)
+                        const SabiDetail('Mint', 'Test mint'),
                     ],
                   ),
                   if (_note != null) ...[

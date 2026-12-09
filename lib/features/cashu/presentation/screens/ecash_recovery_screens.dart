@@ -395,7 +395,8 @@ class _EcashRestoreScreenState extends State<EcashRestoreScreen> {
 
   Future<void> _loadGate() async {
     try {
-      final balance = await widget.service.balance();
+      // Restoring replaces the wallet at every mint, so gate on the total.
+      final balance = await widget.service.totalBalance();
       final gate = await widget.recovery.restoreGate(balance);
       if (!mounted) return;
       setState(() {
