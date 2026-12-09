@@ -78,6 +78,13 @@ flutter_rust_bridge_codegen generate
 The FRB Dart package, the Rust crate and the codegen must all stay on the
 same version (2.13.0, which is also what Breez SDK Spark resolves).
 
+Verified on Linux (2026-12-09, rustup stable 1.100.1, NDK 27.0.12077973):
+`flutter build apk --debug --target-platform android-arm64
+--dart-define=SABI_ECASH_BETA=true` builds and packages
+`libsabi_cashu_ffi.so` (16 KB-aligned LOAD segments). Note that cargokit
+still compiles the crate for every Android ABI Gradle asks for (debug builds
+also built i686 and x86_64), roughly 1.5 min per ABI from a clean cache.
+
 ## Known gaps
 
 - No backup/restore UI for the ecash mnemonic (NUT-09 `restore()` exists in
@@ -89,3 +96,5 @@ same version (2.13.0, which is also what Breez SDK Spark resolves).
   built from source by cargokit (adds Rust to every app build, and ~10 MB to
   the arm64 APK before compression).
 - iOS build not tried.
+- Not yet run on a device or emulator; only the build and the Dart/Rust
+  tests are verified.
