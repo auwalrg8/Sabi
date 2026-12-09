@@ -1,12 +1,16 @@
 # Ecash (Cashu) beta
 
-Status: **beta, test mint only, off by default.** Plan and history:
+Status: **beta, off by default.** The test mint is the default; users can
+add real mints themselves. Plan and history:
 [`CASHU_PLAN.md`](CASHU_PLAN.md); product spec: [`SAKO_SPEC.md`](SAKO_SPEC.md).
 
-> **Beta – test mint only, ecash is custodial to the mint.** The mint holds
-> the bitcoin behind the ecash; if it disappears the ecash is lost. Tokens are
-> bearer money: anyone holding a token string can claim it. The only allowed
-> mint is `https://testnut.cashudevkit.org`, whose sats are not real.
+> **Beta – ecash is custodial to the mint.** The mint holds the bitcoin
+> behind the ecash; if it disappears the ecash is lost. Tokens are bearer
+> money: anyone holding a token string can claim it. The default mint is
+> `https://testnut.cashudevkit.org`, whose sats are not real. Any other mint
+> is one the user added and moves real sats. Sabi does not run, recommend or
+> vouch for any mint, and no third-party mint is listed anywhere in the app
+> or these docs.
 
 ## The test mint is a FakeWallet (free test sats, no real payments)
 
@@ -23,7 +27,8 @@ not real sats for testing only"). Checked with curl on 2026-12-09:
 
 So the app treats it as a **test mint** (`EcashMintProfile.isTestMint`,
 `lib/features/cashu/domain/ecash_mint_profile.dart`, the one place that
-decides this; derived from the mint URL):
+decides this; derived from each mint's URL, so it is per mint). The rules
+below apply when the **active** mint is the test mint:
 
 - **Add** is "Get free test sats": request the quote, poll it every 1 s for
   up to 30 s until PAID, then mint. `LightningPayer.payInvoice` is never
@@ -36,9 +41,11 @@ decides this; derived from the mint URL):
   payment is made and no real sats move", and the row reads "Test withdraw".
 - The balance card shows a "Test sats" chip.
 
-### What changes for a real mint
+### Real (user-added) mints
 
-For any mint not in `EcashMintProfile.testMintUrls` (`isTestMint == false`):
+For any mint not in `EcashMintProfile.testMintUrls` (`isTestMint == false`),
+i.e. every mint the user added (see "Real mints" below), when it is the
+active mint:
 
 - **Add** pays the mint's invoice from the main Breez wallet. Before asking
   for a quote, the service checks `LightningPayer.availableSats()` (Breez
@@ -54,9 +61,94 @@ For any mint not in `EcashMintProfile.testMintUrls` (`isTestMint == false`):
   The entry is closed as failed (never resumed); the mint quote just stays
   unpaid. A *pending* payment keeps the entry pending and it is finished the
   next time the screen opens.
-- Withdraw to the main wallet and paying invoices move real sats.
-- The allow-list in Rust (`sabi_cashu::ALLOWED_MINT_URLS`) must be changed
-  too; a real mint also needs a real cap decision (spec D7).
+- Withdraw to the main wallet and paying invoices move real sats (real
+  melt); the confirm step shows the mint's fee reserve and the total.
+- The Add screen shows the custodial risk copy (below).
+
+## Real mints
+
+### Risk copy
+
+Shown when adding a mint and on the Add screen of a real mint
+(`ecashMintRiskCopy`, `ecash_mint_screens.dart`):
+
+> This mint holds your sats. If it goes offline, disappears or is hacked you
+> can lose them. Only add mints you trust and keep amounts small. Sabi does
+> not run or vouch for any mint.
+
+There is no list of suggested mints and no example mint URL; the URL field
+hint is a neutral `https://…`.
+
+### Adding a mint
+
+**Profile → Wallet → Ecash (beta) → "Mint: … Change" → Add a mint**, or
+"Add this mint?" on a token from an unknown mint.
+
+1. The URL is checked offline by `EcashMintUrl.parse`
+   (`lib/features/cashu/domain/ecash_mint_url.dart`): `https://` only (a
+   missing scheme gets `https://`; `http://` and other schemes are refused),
+   no user name/password, no `?`/`#`, no `localhost`, `.local`,
+   `.internal` and similar names, no single-label hosts, no private,
+   loopback, link-local, CGNAT, multicast or documentation IPv4/IPv6
+   addresses (incl. IPv4-mapped IPv6 and numeric forms like `2130706433`).
+   It is normalised: lower-case scheme and host, default port and trailing
+   slashes dropped, path kept.
+2. `GET <url>/v1/info` (NUT-06) is fetched by `HttpEcashMintInfoFetcher`
+   (`lib/features/cashu/data/http_mint_info_fetcher.dart`, Dart `http`,
+   behind the injectable `EcashMintInfoFetcher`): 10 s timeout, redirects
+   not followed, body limited to 256 KB, and the host's resolved addresses
+   must all be public.
+3. `EcashMintInfo.parse` (`ecash_mint_info.dart`) reads name, description
+   (cleaned of control/bidi characters and truncated to 160 characters),
+   version, the NUTs it supports (shown as chips such as "NUT-04 Mint",
+   "NUT-09 Restore", "NUT-12 DLEQ proofs") and its units.
+4. The confirmation card shows all of that with the risk copy. A mint
+   without unit `sat`, or without NUT-04 **and** NUT-05 `bolt11`/`sat`
+   (or with them disabled), is shown with the reason and **cannot be
+   added** ("This mint does not use sats (units: usd). Sabi only supports
+   sat mints."). A mint without NUT-09 can be added but gets a warning that
+   the recovery words may not bring its ecash back.
+5. "Add mint" stores it (not active yet).
+
+### Mint list and the allow-list model
+
+- The list (`EcashMintList`, `ecash_mints.dart`) is: the test mint, always
+  first, never removable and active by default, then user-added mints. It
+  is stored in secure storage as JSON (`sabi_ecash_beta_mints_v1`,
+  `SecureEcashMintStore`) with the active mint. Stored URLs are re-checked
+  with `EcashMintUrl` on load; anything invalid is dropped.
+- **This list is the allow-list.** Rust no longer has a built-in list:
+  `EcashWallet.open`, `EcashWallet.forMint`, `decode_token` and
+  `is_mint_allowed` take `allowed_mints` from Dart and still reject any
+  mint not in it (`MintNotAllowed` → `CashuErrorCode.mintNotAllowed`); only
+  `https://` entries can match, and an empty list allows nothing.
+- The **Mints** screen (`EcashMintsScreen`) lists every mint with its
+  balance; tapping one makes it active. Add, Send and Withdraw use the
+  active mint; the balance card shows the active mint's balance, "All
+  mints: N sats" when there are several, and the cap for all mints.
+- **Remove**: allowed straight away at 0 sats. With a balance (or if it
+  can't be read) a dialog warns that the ecash is not moved or deleted, it
+  stays with the mint and can be recovered by adding the mint again and
+  restoring with the recovery words. The test mint can't be removed;
+  removing the active mint makes the test mint active.
+
+### One key, one database, one CDK wallet per mint
+
+All mints share the one ecash key and one SQLite file. The Rust crate
+opens the test-mint wallet (`EcashWallet.open`) and a sibling per other
+mint (`EcashWallet.forMint`, same seed and DB; CDK keeps proofs, quotes and
+NUT-13 counters per mint and keyset). `EcashServiceImpl` holds one
+`CashuWallet` per mint, opened on demand by `CdkEcashWalletOpener`.
+History rows record their mint (`mintUrl`; older rows count as test mint),
+so a pending mint is finished at its own mint even after switching.
+
+### Receiving from other mints
+
+A token from a listed mint is claimed **at that mint** (not necessarily the
+active one). A token from a mint not in the list is still never claimed
+(spec D6): the Receive screen says its value is unknown and offers **"Add
+this mint?"**, which opens the same add-mint check, card and risk copy with
+the token's mint filled in; after adding, the token can be claimed.
 
 ## Turning it on
 
@@ -76,15 +168,18 @@ off, the native library is never loaded and no ecash key is created.
 |---|---|
 | **Add** (mint) | Test mint: amount → mint quote → poll until the mint marks it paid by itself → mint proofs; nothing is paid. Real mint: amount → main-wallet balance check → mint quote → the mint's BOLT11 invoice is paid from the main Breez wallet (`BreezSparkService.sendPayment`) → poll quote → mint proofs. If the payment is pending or the mint is slow, the entry stays *pending* and is finished automatically next time the screen opens. |
 | **Send** | amount → `cashuB…` token shown as QR, with copy and share. |
-| **Receive** | paste or scan a token → shows amount and mint (decoded offline) → claim. Tokens from mints not on the allow-list are shown as unknown and are **not** claimed (spec D6). |
+| **Receive** | paste or scan a token → shows amount and mint (decoded offline) → claim at the token's mint. Tokens from mints not in the user's list are shown as unknown and are **not** claimed (spec D6); "Add this mint?" offers to add it. |
 | **Withdraw / pay** | either "To my wallet" (creates an invoice in the Breez wallet for an amount; real mints only) or "Pay invoice" (paste/scan BOLT11) → melt quote with fee reserve → confirm → melt. On the test mint only "Pay invoice" is offered, labelled as a test. |
-| Balance + activity | balance, cap ("Beta limit: N sats (about ₦20,000)"), and a persisted list of mint/send/receive/melt. Completed rows are signed (+ green / − ); failed rows are red with a "Failed" chip, no sign and a struck-through amount; pending rows have a "Pending" chip. The reason wraps under the row and tapping a row opens its details (status, amount, fee, time, full note). |
+| **Mints** | list with per-mint balance, choose the active mint, add (URL → `/v1/info` → confirm card), remove. |
+| Balance + activity | active-mint balance, total over all mints, cap ("Beta limit (all mints): N sats (about ₦20,000)"), and a persisted list of mint/send/receive/melt. Completed rows are signed (+ green / − ); failed rows are red with a "Failed" chip, no sign and a struck-through amount; pending rows have a "Pending" chip. The reason wraps under the row and tapping a row opens its details (status, amount, fee, time, full note). |
 
 ## Rules
 
-- **Mint allow-list:** only `https://testnut.cashudevkit.org`. Enforced in
-  Rust (`sabi_cashu::ALLOWED_MINT_URLS`; any other mint → `MintNotAllowed`,
-  mapped to `CashuErrorCode.mintNotAllowed`).
+- **Mint allow-list:** the user's mint list (test mint + mints the user
+  added after the checks above), passed from Dart and enforced in Rust (any
+  other mint → `MintNotAllowed`, mapped to
+  `CashuErrorCode.mintNotAllowed`). See "Mint list and the allow-list
+  model".
 - **Key:** a separate 12-word BIP-39 mnemonic generated from OS randomness on
   first use and stored with `flutter_secure_storage`
   (`sabi_ecash_beta_mnemonic_v1`). It is not derived from, and never equal
@@ -93,8 +188,13 @@ off, the native library is never loaded and no ecash key is created.
 - **Balance cap:** the spec (D7) leaves the number open, so the beta uses one
   constant, `EcashLimits.betaCapNgn = 20000` (₦20,000, the CASHU_PLAN
   proposal) in `lib/features/cashu/domain/ecash_limits.dart`, converted to
-  sats with `RateService.getBtcToNgnRate()`. Minting or receiving that would
-  push the balance over it is refused before any money moves.
+  sats with `RateService.getBtcToNgnRate()`. It applies to the **total over
+  all mints** (test and real together): `EcashServiceImpl._requireUnderCap`
+  sums every listed mint's balance, so minting or receiving at any mint
+  that would push the total over the cap is refused before any money moves
+  (e.g. 600 + 300 sats at two mints with a 1,000-sat cap: adding 200 at
+  either is refused, 100 is fine). A removed mint's ecash no longer
+  counts.
 
 ## Recovery words: backup and restore
 
@@ -140,6 +240,12 @@ generated key clears the flag.
   **blocked** if the current words were never backed up ("Back up current
   words" opens the backup). Restoring the same words as the current wallet
   needs neither.
+- Restore runs at **every mint in the user's list** (one new SQLite file,
+  one CDK wallet per mint, totals added up). A mint that is not in the list
+  is not searched: on a new phone, add the mints first, then restore (or
+  restore again with the same words, which needs no confirmation). If any
+  listed mint fails, the whole restore fails and nothing changes. The
+  replace gate uses the total balance over all mints.
 - The words open a new CDK wallet in **new files**
   (`wallet-<id>.sqlite`, `history-<id>.json`; the original install uses
   `wallet.sqlite` / `history.json`) and run CDK's NUT-09 restore of the
@@ -156,15 +262,16 @@ generated key clears the flag.
 
 | Path | What |
 |---|---|
-| `rust/sabi_cashu/` | CDK 0.18.7 wallet wrapper (SQLite), allow-list, mnemonic, offline `decode_token`. See its README. |
+| `rust/sabi_cashu/` | CDK 0.18.7 wallet wrapper (SQLite), caller-supplied allow-list, per-mint sibling wallets (`for_mint`), mnemonic, offline `decode_token`. See its README. |
 | `rust/sabi_cashu_ffi/` | flutter_rust_bridge 2.13.0 API (`src/api/ecash.rs`) + generated glue. |
 | `rust_builder/` | Standard FRB v2 cargokit plugin (`sabi_cashu_ffi`); `flutter build` compiles the crate from source. |
 | `flutter_rust_bridge.yaml` | Codegen config. |
 | `lib/features/cashu/bridge/generated/` | Generated Dart bindings (committed). |
-| `lib/features/cashu/data/` | `CdkCashuWallet` (FFI → `CashuWallet`), seed + wallet-state store, history store, Lightning payer, bootstrap (incl. `CdkEcashWalletRestorer`). `FakeCashuWallet` for tests. |
+| `lib/features/cashu/domain/` | `EcashMintUrl` (URL rules), `EcashMintInfo` (NUT-06 parsing, sat/bolt11 check), `EcashMintList` (user's mints = allow-list), `EcashMintProfile` (test vs real per URL), `EcashLimits` (cap). |
+| `lib/features/cashu/data/` | `CdkCashuWallet` (FFI → `CashuWallet`), seed + wallet-state + mint-list stores, history store, Lightning payer, `HttpEcashMintInfoFetcher`, bootstrap (`CdkEcashWalletOpener`, `CdkEcashWalletRestorer`). `FakeCashuWallet` for tests. |
 | `lib/features/cashu/application/ecash_recovery.dart` | Backup flag, word validation and restore (`EcashRecovery`). |
-| `lib/features/cashu/application/ecash_service.dart` | `EcashService` interface + implementation (cap, allow-list, mint/melt flows, history, user messages). |
-| `lib/features/cashu/presentation/` | Provider and screens. |
+| `lib/features/cashu/application/ecash_service.dart` | `EcashService` interface + implementation (mint list, active mint, add/remove, cap over all mints, mint/melt flows, history, user messages). |
+| `lib/features/cashu/presentation/` | Provider and screens (`ecash_mint_screens.dart`: mint list, add a mint, risk copy). |
 | `test/cashu/` | Service, mapping and widget tests (no network, no native lib). |
 
 ## Building and regenerating
@@ -192,6 +299,58 @@ Verified on Linux (2026-12-09, rustup stable 1.100.1, NDK 27.0.12077973):
 still compiles the crate for every Android ABI Gradle asks for (debug builds
 also built i686 and x86_64), roughly 1.5 min per ABI from a clean cache.
 
+## iOS
+
+> **iOS has not been built or tested.** There is no Mac in the environment
+> this was written in. Everything below is set up in code only and must be
+> verified on a Mac before anyone relies on it.
+
+What is in place:
+
+- `rust_builder/ios/sabi_cashu_ffi.podspec`: cargokit script phase builds
+  `rust/sabi_cashu_ffi` (crate-type includes `staticlib`) for the Xcode
+  platform/archs (`aarch64-apple-ios` for devices, `aarch64-apple-ios-sim`
+  and `x86_64-apple-ios` for simulators), lipos them into
+  `libsabi_cashu_ffi.a` and links it with `-force_load` (Dart looks the
+  symbols up at runtime, nothing else references them). `STRIP_STYLE =
+  non-global` keeps the exported symbols in release builds. Deployment
+  target 15.0, the same as `ios/Podfile` and the Runner target (raised
+  from 13.0, which was below what the Podfile already required).
+- With `use_frameworks!` the pod is a dynamic framework; flutter_rust_bridge
+  opens `sabi_cashu_ffi.framework/sabi_cashu_ffi` on iOS.
+- `cargokit_options.yaml` (repo root): this crate has no precompiled
+  binaries, so cargokit always builds it from source with rustup.
+- Recovery-words screen protection: `SeedPhraseSecurity.enableSecureScreen`
+  now also calls `setSecureScreen` on `com.sabi.app/background` on iOS
+  (`AppDelegate.swift`). `SecureScreenShield` covers the app with an opaque
+  view while the screen is recorded/mirrored (`UIScreen.isCaptured`) and
+  whenever the app is not active (so the app-switcher snapshot is blank).
+  iOS cannot block a screenshot of the visible screen; the "secure text
+  field layer" trick was not used because it re-parents the whole Flutter
+  view for the rest of the session and relies on undocumented behaviour.
+  Other platforms: no-op. This also applies to the main wallet's seed
+  screens, which use the same call.
+
+Build on a Mac (Xcode with an iOS 15+ SDK, CocoaPods, Flutter, rustup ≥
+1.88):
+
+```sh
+just ios-rust-targets          # rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+flutter pub get
+(cd ios && pod install)
+flutter build ios --dart-define=SABI_ECASH_BETA=true            # device, needs signing
+flutter build ios --simulator --dart-define=SABI_ECASH_BETA=true
+```
+
+Code signing: open `ios/Runner.xcworkspace` in Xcode, select the Runner
+target → Signing & Capabilities, choose the team and a provisioning
+profile for `com.sabi.app` (or pass `--no-codesign` for a build-only
+check). Firebase needs `ios/Runner/GoogleService-Info.plist` (see the
+`.example`). Things to check on the first real build: the cargokit phase
+finds `rustup`, the Rust build succeeds for each arch, the app starts and
+the Ecash screen opens (native library loads), and the shield appears in
+the app switcher and during screen recording on the backup screen.
+
 ## Known gaps
 
 - Restore was only tested with a fake restorer; it has not been run
@@ -200,12 +359,21 @@ also built i686 and x86_64), roughly 1.5 min per ABI from a clean cache.
 - No automated live test against the test mint (spec A3); tests use fakes
   and an in-process mint. The FakeWallet behaviour above was checked by hand
   with curl.
-- The real-mint pay path (balance check, error reasons) is only unit-tested
-  with fakes; no real mint is allowed yet.
+- Real mints are only tested with fakes (Dart) and in-process CDK mints
+  (Rust, incl. two mints sharing one database). No real third-party mint
+  was added or used from the app, and the HTTP `/v1/info` fetch was only
+  tested with a mock client.
+- The private-address check resolves DNS before fetching `/v1/info`, but
+  the HTTP client resolves again (DNS rebinding is not fully excluded), and
+  CDK's own requests to an added mint are not re-checked.
+- The cap counts only mints in the list: ecash at a removed mint is not
+  counted (it is also not usable until the mint is added again).
+- Restore covers only the mints in the list at the time; mints must be
+  re-added before restoring on a new phone.
 - English only; no Hausa/Yoruba strings yet.
 - Precompiled/signed binaries for the ecash crate are not published; it is
   built from source by cargokit (adds Rust to every app build, and ~10 MB to
   the arm64 APK before compression).
-- iOS build not tried.
+- iOS: set up in code only, **never built or tested** (see "iOS").
 - Not yet run on a device or emulator; only the build and the Dart/Rust
   tests are verified.

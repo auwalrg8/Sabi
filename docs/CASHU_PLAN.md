@@ -1,7 +1,8 @@
 # Cashu ecash in Sabi Wallet: plan
 
 Audience: Sabi Wallet contributors. Status: **phase 1 done; phase 2 beta
-(CDK via flutter_rust_bridge, test mint only, behind the flag) implemented,
+(CDK via flutter_rust_bridge, behind the flag; test mint by default, user-added
+mints since round 4B) implemented,
 see [`CASHU.md`](CASHU.md).** Item 4 (derive the seed from the main wallet)
 was superseded by SAKO_SPEC A4: the beta uses a separate generated mnemonic.
 

@@ -119,11 +119,11 @@ Return types:
 - `MeltResult { paid, amount_sats, fee_paid_sats, preimage: Option<String> }`
 
 Free functions: `generate_beta_mnemonic() -> Result<BetaMnemonic>`,
-`is_mint_allowed(url) -> bool`, `decode_token(token) -> TokenSummary
-{ amount_sats, mint_url, mint_allowed }` (offline parse, no proof check; the
-app uses it to enforce the balance cap and flag unknown mints before
-redeeming). Constants: `DEFAULT_MINT_URL`,
-`ALLOWED_MINT_URLS`, `SEED_LEN`, `BETA_MNEMONIC_WORDS`.
+`is_mint_allowed(url, allowed) -> bool`, `normalise_mint_url(url)`,
+`decode_token(token, allowed) -> TokenSummary { amount_sats, mint_url,
+mint_allowed }` (offline parse, no proof check; the app uses it to enforce
+the balance cap and flag unknown mints before redeeming). Constants:
+`DEFAULT_MINT_URL`, `SEED_LEN`, `BETA_MNEMONIC_WORDS`.
 
 `expiry_unix` is Unix seconds (`0` if the mint gave none); Dart's `DateTime`
 conversion belongs in the bridge layer.
@@ -138,8 +138,8 @@ conversion belongs in the bridge layer.
   `tokenAlreadySpent`, `invalidInvoice`; `CashuErrorCode::dart_name()` gives
   the Dart name);
 - `Network { message }`: no HTTP response, HTTP 5xx, timeouts;
-- `MintNotAllowed { mint_url }`: the mint is not in `ALLOWED_MINT_URLS`
-  (no Dart code yet; the bridge must map it, see above);
+- `MintNotAllowed { mint_url }`: the mint is not in the caller's
+  allow-list (Dart maps it to `CashuErrorCode.mintNotAllowed`);
 - `Internal { message }`: storage errors, bad configuration (wrong seed
   length, invalid mnemonic, unparsable mint URL), unexpected mint responses.
   Mnemonic errors say *why* (word count, checksum, unknown word) but never
