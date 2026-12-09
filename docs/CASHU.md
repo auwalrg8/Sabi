@@ -88,13 +88,69 @@ off, the native library is never loaded and no ecash key is created.
 - **Key:** a separate 12-word BIP-39 mnemonic generated from OS randomness on
   first use and stored with `flutter_secure_storage`
   (`sabi_ecash_beta_mnemonic_v1`). It is not derived from, and never equal
-  to, the main wallet seed (spec A4). It is never logged. There is no backup
-  UI for it yet (see gaps).
+  to, the main wallet seed (spec A4). It is never logged. It can be backed
+  up and restored from the Ecash screen (see below).
 - **Balance cap:** the spec (D7) leaves the number open, so the beta uses one
   constant, `EcashLimits.betaCapNgn = 20000` (₦20,000, the CASHU_PLAN
   proposal) in `lib/features/cashu/domain/ecash_limits.dart`, converted to
   sats with `RateService.getBtcToNgnRate()`. Minting or receiving that would
   push the balance over it is refused before any money moves.
+
+## Recovery words: backup and restore
+
+The ecash key's own 12 words (not the main wallet's) can be written down and
+used to get the ecash back. Both are under the **⋯** button on the balance
+card of the Ecash screen.
+
+**Back up recovery words** (`EcashBackupScreen`,
+`lib/features/cashu/presentation/screens/ecash_recovery_screens.dart`):
+
+1. Warning: "These words control your ecash. Anyone with them can take it.
+   Sabi cannot recover them. Never share them or type them anywhere else."
+2. "Show my words" asks for the device lock (biometric/PIN/pattern), falling
+   back to the app PIN, via the main wallet's
+   `SeedPhraseSecurity.authenticate`.
+3. The 12 words are shown numbered (`SeedWordGrid`, same as the main
+   wallet). FLAG_SECURE (`SeedPhraseSecurity.enableSecureScreen`, the
+   `setSecureScreen` call on `com.sabi.app/background` in `MainActivity.kt`)
+   is on from the reveal until the screen closes. If the app goes to the
+   background the words are dropped and need a new unlock; the flag is
+   deliberately kept on until the screen closes so the recent-apps preview
+   never shows them.
+4. The user types 3 words at random positions. A wrong answer asks the same
+   positions again; after 3 wrong answers new positions are picked. The
+   logic is `EcashBackupQuiz` (`lib/features/cashu/domain/ecash_backup_quiz.dart`,
+   injectable `Random`).
+5. On success the time is stored in secure storage
+   (`sabi_ecash_beta_backed_up_at_v1`, `SecureEcashWalletStateStore`), not
+   in the activity history.
+
+Until then the Ecash screen shows an **"Ecash not backed up"** banner
+(always, whatever the balance); tapping it opens the backup. A newly
+generated key clears the flag.
+
+**Restore from recovery words** (`EcashRestoreScreen`, logic in
+`EcashRecovery`, `lib/features/cashu/application/ecash_recovery.dart`):
+
+- Input: 12 words separated by spaces, checked against the BIP-39 English
+  list and checksum (the app's `bip39` package). Errors name word positions,
+  never the words.
+- It **replaces** the ecash wallet on this device. With a zero balance it
+  just goes ahead. With a balance it needs a confirm box, and it is
+  **blocked** if the current words were never backed up ("Back up current
+  words" opens the backup). Restoring the same words as the current wallet
+  needs neither.
+- The words open a new CDK wallet in **new files**
+  (`wallet-<id>.sqlite`, `history-<id>.json`; the original install uses
+  `wallet.sqlite` / `history.json`) and run CDK's NUT-09 restore of the
+  NUT-13 deterministic secrets (`EcashWallet.restore()`, already in the FFI;
+  no Rust change was needed). Only after that succeeds are the words stored,
+  then the wallet id (`sabi_ecash_beta_wallet_id_v1`), the wallet is marked
+  backed up, and the old files are deleted. A failure leaves the current
+  wallet untouched. The screen then shows "Restored N sats" and the Ecash
+  screen reopens the wallet.
+- Activity history starts empty for the restored wallet (old rows, such as
+  pending mints, belonged to the old key).
 
 ## Code map
 
@@ -105,7 +161,8 @@ off, the native library is never loaded and no ecash key is created.
 | `rust_builder/` | Standard FRB v2 cargokit plugin (`sabi_cashu_ffi`); `flutter build` compiles the crate from source. |
 | `flutter_rust_bridge.yaml` | Codegen config. |
 | `lib/features/cashu/bridge/generated/` | Generated Dart bindings (committed). |
-| `lib/features/cashu/data/` | `CdkCashuWallet` (FFI → `CashuWallet`), seed store, history store, Lightning payer, bootstrap. `FakeCashuWallet` for tests. |
+| `lib/features/cashu/data/` | `CdkCashuWallet` (FFI → `CashuWallet`), seed + wallet-state store, history store, Lightning payer, bootstrap (incl. `CdkEcashWalletRestorer`). `FakeCashuWallet` for tests. |
+| `lib/features/cashu/application/ecash_recovery.dart` | Backup flag, word validation and restore (`EcashRecovery`). |
 | `lib/features/cashu/application/ecash_service.dart` | `EcashService` interface + implementation (cap, allow-list, mint/melt flows, history, user messages). |
 | `lib/features/cashu/presentation/` | Provider and screens. |
 | `test/cashu/` | Service, mapping and widget tests (no network, no native lib). |
@@ -137,8 +194,9 @@ also built i686 and x86_64), roughly 1.5 min per ABI from a clean cache.
 
 ## Known gaps
 
-- No backup/restore UI for the ecash mnemonic (NUT-09 `restore()` exists in
-  Rust but is not wired to a screen).
+- Restore was only tested with a fake restorer; it has not been run
+  against the test mint from the app (the Rust `restore()` is covered by the
+  in-process mint tests).
 - No automated live test against the test mint (spec A3); tests use fakes
   and an in-process mint. The FakeWallet behaviour above was checked by hand
   with curl.
