@@ -7,7 +7,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
-import 'package:sabi_wallet/features/trade/presentation/screens/marketplace_coming_soon_screen.dart';
+import 'package:sabi_wallet/features/trade/presentation/screens/marketplace_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/profile_screen.dart';
 import 'package:sabi_wallet/core/widgets/cards/balance_card.dart';
 
@@ -416,7 +416,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!_visitedTabs.contains(index)) return const SizedBox.shrink();
     switch (index) {
       case 1:
-        return const MarketplaceComingSoonScreen();
+        return const MarketplaceScreen();
       case _activityTab:
         return const TransactionsScreen(showBackButton: false);
       case _profileTab:

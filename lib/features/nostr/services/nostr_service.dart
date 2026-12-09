@@ -560,42 +560,6 @@ class NostrService {
     }
   }
 
-  /// Publish a zap event
-  static Future<String?> publishZapEvent({
-    required String targetNpub,
-    required int satoshis,
-    String? message,
-  }) async {
-    try {
-      if (_nostr == null) {
-        throw Exception('Nostr not initialized');
-      }
-
-      // Create zap event using Event constructor: (pubkey, kind, tags, content)
-      final event = Event(
-        '', // pubkey will be set by the Nostr instance
-        9735, // Zap kind
-        [
-          ['p', targetNpub],
-        ], // Tags: recipient pubkey
-        message ?? 'Zapped with Sabi Wallet ⚡ - $satoshis sats',
-      );
-
-      // Publish to all relays
-      _nostr!.sendEvent(event);
-
-      _debug.success(
-        'NOSTR',
-        'Zap event published',
-        '$satoshis sats to ${LoggerService.mask(targetNpub)}',
-      );
-      return event.id;
-    } catch (e) {
-      _debug.error('NOSTR', 'Error publishing zap', e.toString());
-      rethrow;
-    }
-  }
-
   /// Send an encrypted DM using NIP-04 style encryption (kind 4)
   /// Used for private messages
   static Future<String?> sendEncryptedDM({
@@ -685,7 +649,7 @@ class NostrService {
       final eventJson = {
         'id': event.id,
         'pubkey': myHexPubkey,
-        'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'created_at': event.createdAt,
         'kind': 4,
         'tags': [
           ['p', targetHexPubkey],

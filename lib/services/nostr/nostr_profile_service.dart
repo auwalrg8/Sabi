@@ -6,11 +6,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
 import 'package:http/http.dart' as http;
-import 'package:crypto/crypto.dart';
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'nostr_event_signer.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
 /// Includes lud16 Lightning address and nostr.build image upload
@@ -496,6 +496,16 @@ class NostrProfileService {
     }
   }
 
+  /// Builds and signs an event with the current identity (id, sig and
+  /// created_at all set consistently). Returns null when there is no private
+  /// key (read-only identity) or signing fails. The key never leaves this
+  /// service.
+  Map<String, dynamic>? signEvent({
+    required int kind,
+    required String content,
+    List<List<String>> tags = const [],
+  }) => _createSignedEvent(kind: kind, content: content, tags: tags);
+
   /// Create a signed Nostr event
   Map<String, dynamic>? _createSignedEvent({
     required int kind,
@@ -505,41 +515,19 @@ class NostrProfileService {
     if (_hexPrivateKey == null || _hexPublicKey == null) return null;
 
     try {
-      final createdAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
-      // Build event for signing
-      final eventData = [
-        0, // Reserved for signature
-        _hexPublicKey!,
-        createdAt,
-        kind,
-        tags,
-        content,
-      ];
-
-      // Calculate event ID (SHA256 of serialized event)
-      final serialized = jsonEncode(eventData);
-      final hash = sha256.convert(utf8.encode(serialized));
-      LoggerService.debug('Event hash: ${hash.toString().substring(0, 16)}...');
-
-      // Sign with nostr_dart - Event class handles ID and signature
-      // ignore: unused_local_variable
-      final nostrInstance = Nostr(privateKey: _hexPrivateKey!);
-      final event = Event(_hexPublicKey!, kind, tags, content);
+      // Compute id + Schnorr signature (NIP-01) with the user's key.
+      final event = NostrEventSigner.signEventJson(
+        privateKeyHex: _hexPrivateKey!,
+        kind: kind,
+        tags: tags,
+        content: content,
+      );
 
       LoggerService.info(
         'Event signed with pubkey: ${LoggerService.mask(_hexPublicKey)}',
       );
 
-      return {
-        'id': event.id,
-        'pubkey': _hexPublicKey!,
-        'created_at': createdAt,
-        'kind': kind,
-        'tags': tags,
-        'content': content,
-        'sig': event.sig,
-      };
+      return event;
     } catch (e) {
       LoggerService.error('Failed to sign event: $e');
       return null;

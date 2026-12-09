@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:nostr_dart/nostr_dart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:bech32/bech32.dart';
 import 'package:http/http.dart' as http;
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
+import 'nostr_event_signer.dart';
 import 'nostr_profile_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
@@ -252,6 +253,21 @@ class ZapService {
     }
   }
 
+  /// Build a signed NIP-57 zap request (kind 9734) JSON map.
+  @visibleForTesting
+  static Map<String, dynamic> buildSignedZapRequest({
+    required String privateKeyHex,
+    required List<List<String>> tags,
+    required String comment,
+  }) {
+    return NostrEventSigner.signEventJson(
+      privateKeyHex: privateKeyHex,
+      kind: 9734,
+      tags: tags,
+      content: comment,
+    );
+  }
+
   /// Create a zap request event (kind 9734)
   Future<Map<String, dynamic>?> _createZapRequestEvent({
     required String recipientPubkey,
@@ -278,8 +294,6 @@ class ZapService {
       tags.add(['e', eventId]);
     }
 
-    final createdAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
     try {
       // Get nsec for signing
       final nsec = await _profileService.getNsec();
@@ -293,26 +307,17 @@ class ZapService {
       final hexPrivKey = _nsecToHex(nsec);
       if (hexPrivKey == null) return null;
 
-      // Create Nostr instance for event signing
-      // ignore: unused_local_variable
-      final nostrInstance = Nostr(privateKey: hexPrivKey);
-      final event = Event(senderPubkey, 9734, tags, comment);
+      final event = buildSignedZapRequest(
+        privateKeyHex: hexPrivKey,
+        tags: tags,
+        comment: comment,
+      );
 
-      // The nostr instance is used to initialize with the key
-      // Event signing happens automatically via nostr_dart
       LoggerService.debug(
         'Zap request created with pubkey: ${LoggerService.mask(senderPubkey)}',
       );
 
-      return {
-        'id': event.id,
-        'pubkey': senderPubkey,
-        'created_at': createdAt,
-        'kind': 9734,
-        'tags': tags,
-        'content': comment,
-        'sig': event.sig,
-      };
+      return event;
     } catch (e) {
       LoggerService.error('Error creating zap request: $e');
       return null;
