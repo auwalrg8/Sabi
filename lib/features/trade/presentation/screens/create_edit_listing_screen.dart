@@ -8,11 +8,11 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_image.dart';
 
 /// Field errors for the listing form; empty when valid.
@@ -43,6 +43,13 @@ const int kMaxListingImages = 4;
 const int kMaxTitleInput = 100;
 const int kMaxDescriptionInput = 5000;
 const List<int> kExpiryDays = [30, 60, 90];
+
+/// Condition choices in the form; null = "Not applicable" (no tag).
+const List<(ListingCondition?, String)> kConditionChoices = [
+  (ListingCondition.newItem, 'New'),
+  (ListingCondition.used, 'Used'),
+  (null, 'Not applicable'),
+];
 
 /// Parses "25,000" / "25000.5" into a number; null when not a number.
 num? parsePriceInput(String raw) =>
@@ -112,6 +119,7 @@ class _CreateEditListingScreenState
   final _location = TextEditingController();
   bool _inSats = false;
   String? _category;
+  ListingCondition? _condition;
   int _expiryDays = 60;
   final List<_ImageSlot> _images = [];
   ListingFormErrors _errors = const ListingFormErrors();
@@ -132,6 +140,7 @@ class _CreateEditListingScreenState
     _category = MarketplaceCategory.isValid(e.primaryCategory)
         ? e.primaryCategory
         : null;
+    _condition = e.condition;
     if (e.price.isNaira) {
       _price.text = e.price.amountString;
     } else if (e.price.amountInSats != null) {
@@ -172,13 +181,75 @@ class _CreateEditListingScreenState
   }
 
   Future<void> _pickCategory() async {
-    final picked = await showSabiChoiceSheet<String?>(
+    final picked = await showModalBottomSheet<String>(
       context: context,
-      title: 'Category',
-      options: [
-        for (final c in MarketplaceCategory.all) (c, categoryLabel(c), null),
-      ],
-      selected: _category,
+      isScrollControlled: true,
+      builder:
+          (ctx) => SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 12.h),
+                    child: Text('Category', style: AppText.h2),
+                  ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 12.h),
+                      children: [
+                        for (final c in MarketplaceCategory.all)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: 8.h),
+                            child: SabiCard(
+                              key: ValueKey('category_option_$c'),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 14.w,
+                                vertical: 12.h,
+                              ),
+                              borderColor:
+                                  c == _category
+                                      ? AppColors.primary.withValues(
+                                        alpha: 0.6,
+                                      )
+                                      : null,
+                              onTap: () => Navigator.pop(ctx, c),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    categoryIcon(c),
+                                    size: 20.sp,
+                                    color: AppColors.primary,
+                                  ),
+                                  SizedBox(width: 12.w),
+                                  Expanded(
+                                    child: Text(
+                                      categoryLabel(c),
+                                      style: AppText.title,
+                                    ),
+                                  ),
+                                  if (c == _category)
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 20.sp,
+                                      color: AppColors.primary,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
     );
     if (picked != null) {
       setState(() => _category = picked);
@@ -257,6 +328,8 @@ class _CreateEditListingScreenState
       ),
       location: _location.text.trim(),
       categories: [_category!],
+      condition: _condition,
+      clearCondition: _condition == null,
       images: [
         for (final i in _images)
           if (i.url != null) i.url!,
@@ -391,6 +464,40 @@ class _CreateEditListingScreenState
                     ),
                   ),
                   _error(_errors.category),
+                  _label('Condition (optional)'),
+                  Wrap(
+                    key: const ValueKey('listing_condition'),
+                    spacing: 8.w,
+                    runSpacing: 8.h,
+                    children: [
+                      for (final (value, label) in kConditionChoices)
+                        ChoiceChip(
+                          key: ValueKey('condition_$label'),
+                          label: Text(label),
+                          selected: _condition == value,
+                          showCheckmark: false,
+                          selectedColor: AppColors.primary,
+                          backgroundColor: AppColors.surface,
+                          side: BorderSide(
+                            color:
+                                _condition == value
+                                    ? AppColors.primary
+                                    : AppColors.lineStrong,
+                          ),
+                          shape: const StadiumBorder(),
+                          labelStyle: TextStyle(
+                            color:
+                                _condition == value
+                                    ? AppColors.onPrimary
+                                    : AppColors.textPrimary,
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected:
+                              (_) => setState(() => _condition = value),
+                        ),
+                    ],
+                  ),
                   _label('Location'),
                   SabiTextField(
                     key: const ValueKey('listing_location'),

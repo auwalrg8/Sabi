@@ -17,10 +17,11 @@ the app may claim otherwise.
 | Model, tags, categories | `lib/features/trade/domain/marketplace_listing.dart` |
 | `naddr` encoder (NIP-19) | `lib/features/trade/domain/naddr.dart` |
 | Relay reads/writes, cache, deletions | `lib/features/trade/data/marketplace_service.dart` |
-| Local prefs (disclaimer flag, blocked sellers, reports) | `lib/features/trade/data/marketplace_prefs.dart` (Hive box `marketplace_prefs`) |
-| Riverpod providers (browse, my listings, identity, seller profile) | `lib/features/trade/presentation/providers/marketplace_providers.dart` |
-| Screens | `lib/features/trade/presentation/screens/` (browse, detail, create/edit, my listings) |
-| Sheets/widgets | `lib/features/trade/presentation/widgets/` (disclaimer, contact, pay, identity gate, cards) |
+| Local prefs (disclaimer flag, blocked sellers, reports, grid/list choice) | `lib/features/trade/data/marketplace_prefs.dart` (Hive box `marketplace_prefs`) |
+| Saved listings (local bookmarks) | `lib/features/trade/data/saved_listings_store.dart` (Hive box `marketplace_saved`) |
+| Riverpod providers (browse, layout, saved, my listings, identity, seller profile) | `lib/features/trade/presentation/providers/marketplace_providers.dart` |
+| Screens | `lib/features/trade/presentation/screens/` (browse + sub-nav, saved, detail, create/edit, my listings) |
+| Sheets/widgets | `lib/features/trade/presentation/widgets/` (category grid, cards, save button, disclaimer, contact, pay, identity gate) |
 | Tests | `test/features/trade/` |
 
 ## Event kinds
@@ -46,6 +47,7 @@ the app may claim otherwise.
 ["t", "<category>"]                // one of the Sabi categories below
 ["t", "sabi"]                      // marker: posted from Sabi
 ["image", "https://..."]           // 0-4 from the Sabi form
+["condition", "new" | "used"]      // optional; omitted for "Not applicable"
 ["status", "active" | "sold"]
 ["expiration", "<unix secs>"]      // NIP-40; 30/60/90 days, default 60
 ```
@@ -55,9 +57,42 @@ text: headings, lists, quotes, bold, italic and code are styled; links are
 shown as `text (url)` and are not tappable; images become `[image: alt]`;
 HTML tags are stripped and never rendered.
 
-Categories (`t` tag): `electronics`, `fashion`, `food`, `services`, `jobs`,
-`housing`, `vehicles`, `digital`, `other`. Listings from other clients with
-unknown categories show under **All** as "Other".
+### Categories (`t` tag)
+
+Sabi publishes exactly one category `t` tag (the canonical value below) plus
+the `sabi` marker. When filtering, aliases used by other clients are accepted
+too (the relay REQ asks for all of them with `#t`).
+
+| Label in the app | Published `t` | Also accepted when reading |
+| --- | --- | --- |
+| Vehicles | `vehicles` | |
+| Property | `housing` | `property`, `real-estate` |
+| Phones & Tablets | `phones` | |
+| Electronics | `electronics` | |
+| Home & Appliances | `home` | |
+| Fashion | `fashion` | |
+| Beauty & Personal Care | `beauty` | |
+| Services | `services` | |
+| Repair & Construction | `repair` | |
+| Commercial Equipment | `equipment` | |
+| Leisure & Activities | `leisure` | |
+| Babies & Kids | `kids` | |
+| Food & Farming | `food` | `agriculture`, `farming` |
+| Animals & Pets | `pets` | |
+| Jobs | `jobs` | |
+| Seeking Work | `seeking-work` | |
+| Business & Industry | `business` | |
+| Digital | `digital` | |
+| Other | `other` | |
+
+The original Sabi tags (`electronics`, `fashion`, `food`, `services`, `jobs`,
+`housing`, `vehicles`, `digital`, `other`) are unchanged, so older listings
+keep their category. Listings from other clients with unknown tags show
+under **Latest** (all categories) and as "Other" on the detail page; their
+extra `t` tags are shown as small `#tag` chips.
+
+`condition` is optional and parsed leniently (`new`, `brand new`, `used`,
+`second-hand`, `pre-owned`, any case); unknown values are ignored.
 
 Parsing is lenient for other clients: missing `status` means active, prices
 like `₦25,000` or `25 000` are cleaned up, `SATS`/`BTC` currencies are
@@ -72,11 +107,68 @@ understood. Unknown statuses are treated as not available.
 - Hidden: `status` other than active, expired (NIP-40), empty title, and
   listings with a matching kind 5 deletion from the same author.
 - Search is client-side over title, summary, description, location and
-  category, debounced 350 ms.
+  category, debounced 350 ms. The location filter is client-side too.
 - Blocked sellers and reported listings are removed locally.
 - Visible listings are cached (max 300) in the existing `EventCacheService`
   Hive box. The cache is shown instantly on open and used when no relay
   answers (the UI shows an offline notice).
+
+## Browse UX
+
+The layout takes cues from classifieds apps (category grid on the home,
+price-first cards), using Sabi's own dark theme, colours and components.
+No third-party branding, colours or copy are used.
+
+- **Sub-navigation** inside the Trade tab (the global tab bar is unchanged):
+  **Browse**, **Saved**, **+ Sell** (orange, opens the create form behind
+  the identity gate) and **My listings** (also behind the identity gate).
+- **Search bar** "What are you looking for?" (client-side, debounced) and a
+  **location chip**: free text matched as a case-insensitive substring of the
+  listing's `location` tag (e.g. "Kaduna", "Lagos"). There is no country
+  picker and no geohash search.
+- **Category grid**: 4 columns, an icon and short label per category, plus a
+  **Latest** tile, which means newest first across all categories. Sabi has
+  no view or popularity data, so nothing is called "trending" or "popular".
+  Tapping a tile filters the list and replaces the grid with a chip for the
+  selected category; tapping the chip (or its clear icon) goes back. The grid
+  is also hidden while a search is active.
+- **Latest section** with a grid / list toggle; the choice is stored in
+  `marketplace_prefs`. Grid cards: photo, bold price in Naira (green accent
+  from the app palette), sats amount below, title, then location and
+  "condition · x hours ago" lines, each only when present. Sats-priced
+  listings show "≈ ₦…" first and the exact sats below. Time comes from
+  `published_at`, else `created_at`.
+- Pull to refresh, skeleton loading on the first load, the offline / cached
+  notice, and empty states ("No listings yet. Be the first to sell." or "No
+  listings found" when a filter is active). No placeholder or sample
+  listings are ever shown.
+- **Saved**: heart button on cards and on the detail page. Only the listing
+  key (`pubkey:d`) is stored, on this device, in the Hive box
+  `marketplace_saved`; nothing is published. The Saved screen resolves keys
+  from the listing cache first, then asks the relays (falling back to the
+  cache when offline). A bookmark that cannot be found is shown as "no
+  longer available" with a Remove button.
+
+### Listing detail
+
+Photo header (swipe, with an `n/total` counter), location and relative time,
+title, price (Naira + sats), and chips built only from real tags: condition,
+category, status (Active / Sold / Inactive) and any extra `t` tags. Then the
+description, seller card and, for buyers, a **Chat with the seller** box:
+quick-reply chips (Make an offer, Is this available?, Last price?) fill the
+message field, and **Start chat** opens the contact sheet with that message
+plus the `nostr:naddr` link (copy / share, as below). Pay / Zap, Report and
+Block stay below it. Owners see Edit, Mark sold and Delete instead.
+
+### Intentionally omitted
+
+- **Call / Request call back**: listings carry no phone number, and Sabi will
+  not ask sellers to publish one on public relays.
+- **Messages / inbox**: there are no in-app DMs yet (see Known gaps), so there
+  is no inbox tab or fake conversation list.
+- **Trending / popular / views / verified-seller badges**: Sabi has no such
+  data; the "Latest" tile is simply newest first.
+- **Country picker**: location is free text.
 
 ## Relays
 
@@ -112,7 +204,8 @@ the user is offered the existing Nostr onboarding (create or import keys).
 ## Contacting and paying a seller
 
 - **Contact:** Sabi has no working in-app DM yet. A sheet shows a prefilled
-  message with the listing title and `nostr:naddr1...`, with **Copy
+  message (the buyer's text from the detail page's chat box, or a default
+  question) with the listing title and `nostr:naddr1...`, with **Copy
   message**, **Copy seller npub** and **Share to another app** (system share
   sheet; `url_launcher` is not a dependency, so there is no direct
   `nostr:` link). The old NIP-04 code in the legacy service is not used.
@@ -142,7 +235,7 @@ the user is offered the existing Nostr onboarding (create or import keys).
 - Reports are not published as NIP-56 and the mute list is not published as
   NIP-51.
 - No moderation or spam filtering beyond signatures, local block and report.
-- No geohash/location search; location is free text.
+- No geohash search; the location filter is a free-text substring match.
 - No pagination: one REQ with limit 100 per category.
 - Draft listings (kind 30403) are not created from the app.
 - Strings are English only and inline (Hausa/Yoruba later).

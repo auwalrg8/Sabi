@@ -18,6 +18,10 @@ abstract class MarketplacePrefs {
   /// `pubkey:d` keys ([MarketplaceListing.dedupeKey]) of reported listings.
   Future<Set<String>> reportedListings();
   Future<void> reportListing(String dedupeKey);
+
+  /// Browse layout: true for the 2-column grid (default), false for list.
+  Future<bool> gridView();
+  Future<void> setGridView(bool grid);
 }
 
 /// [MarketplacePrefs] stored in a Hive box (Hive is initialised in main()).
@@ -26,6 +30,7 @@ class HiveMarketplacePrefs implements MarketplacePrefs {
   static const String _disclaimerKey = 'disclaimer_accepted_v1';
   static const String _blockedKey = 'blocked_sellers';
   static const String _reportedKey = 'reported_listings';
+  static const String _gridKey = 'browse_grid_view';
 
   Box? _box;
 
@@ -75,16 +80,32 @@ class HiveMarketplacePrefs implements MarketplacePrefs {
   @override
   Future<void> reportListing(String dedupeKey) async =>
       _writeSet(_reportedKey, (await reportedListings())..add(dedupeKey));
+
+  @override
+  Future<bool> gridView() async {
+    try {
+      return (await _open()).get(_gridKey, defaultValue: true) != false;
+    } catch (e) {
+      LoggerService.warn('Marketplace prefs unreadable: $e');
+      return true;
+    }
+  }
+
+  @override
+  Future<void> setGridView(bool grid) async =>
+      (await _open()).put(_gridKey, grid);
 }
 
 /// In-memory [MarketplacePrefs] (tests).
 class MemoryMarketplacePrefs implements MarketplacePrefs {
   bool accepted;
+  bool grid;
   final Set<String> blocked;
   final Set<String> reported;
 
   MemoryMarketplacePrefs({
     this.accepted = false,
+    this.grid = true,
     Set<String>? blocked,
     Set<String>? reported,
   }) : blocked = blocked ?? <String>{},
@@ -104,4 +125,8 @@ class MemoryMarketplacePrefs implements MarketplacePrefs {
   Future<Set<String>> reportedListings() async => {...reported};
   @override
   Future<void> reportListing(String dedupeKey) async => reported.add(dedupeKey);
+  @override
+  Future<bool> gridView() async => grid;
+  @override
+  Future<void> setGridView(bool grid) async => this.grid = grid;
 }
