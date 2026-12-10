@@ -8,6 +8,7 @@ import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/data/saved_listings_store.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
+import 'package:sabi_wallet/services/nostr/media_upload_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// The marketplace data layer. Overridden with fakes in tests.
@@ -59,13 +60,15 @@ final sellerProfileProvider = FutureProvider.family<NostrProfile?, String>((
   }
 });
 
-/// Uploads a listing photo and returns its public https URL (null on
-/// failure). Default: nostr.build via [NostrProfileService.uploadImageBytes].
+/// Prepares and uploads a listing photo: the result has the public https
+/// URL and server host, or a typed error. Default:
+/// [NostrProfileService.uploadMedia] (nostr.build over NIP-96 + NIP-98, then
+/// Blossom fallbacks; see `kDefaultMediaServers`).
 typedef ListingImageUploader =
-    Future<String?> Function(Uint8List bytes, String filename);
+    Future<MediaUploadResult> Function(Uint8List bytes, String filename);
 
 final listingImageUploaderProvider = Provider<ListingImageUploader>(
-  (ref) => NostrProfileService().uploadImageBytes,
+  (ref) => NostrProfileService().uploadMedia,
 );
 
 // ---------------------------------------------------------------------------

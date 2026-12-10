@@ -1,10 +1,7 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-import 'package:nostr_dart/nostr_dart.dart' as nostr;
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
 import 'package:sabi_wallet/services/nostr/nostr_event_signer.dart';
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
 
 /// Fixed test-only keys (never real user keys).
 const sellerKey =
@@ -12,37 +9,25 @@ const sellerKey =
 const otherKey =
     '7f7ff03d123792d6ac594bfa67bf6d0c0ab55b6b1fdb6249303fe861f1ccba9a';
 
-String pubOf(String priv) => nostr.getPublicKey(priv);
+String pubOf(String priv) => NostrKeys.publicKey(priv);
 
-/// Signs an event with an explicit created_at (for dedupe/expiry tests).
+/// Signs an event (optionally with an explicit created_at, for dedupe/expiry
+/// tests) with the app's own BIP-340 implementation.
 NostrEvent signedEvent({
   required String priv,
   required int kind,
   required List<List<String>> tags,
   String content = '',
   int? createdAt,
-}) {
-  final ev = nostr.Event(pubOf(priv), kind, tags, content);
-  if (createdAt != null) {
-    ev.createdAt = createdAt;
-    ev.id =
-        sha256
-            .convert(
-              utf8.encode(
-                jsonEncode([0, ev.pubKey, createdAt, kind, tags, content]),
-              ),
-            )
-            .toString();
-  }
-  // nostr_dart's BIP-340 signer occasionally (~1-2%) emits a signature
-  // that does not verify (126 hex chars). Re-sign (fresh aux randomness)
-  // until it verifies so tests stay deterministic.
-  for (var attempt = 0; attempt < 20; attempt++) {
-    ev.sign(priv);
-    if (ev.isValid && ev.isSigned) break;
-  }
-  return NostrEvent.fromJson(ev.toJson());
-}
+}) => NostrEvent.fromJson(
+  NostrEventSigner.signEventJson(
+    privateKeyHex: priv,
+    kind: kind,
+    tags: tags,
+    content: content,
+    createdAt: createdAt,
+  ),
+);
 
 /// Fake transport: answers REQs from an in-memory event list, applying the
 /// subset of NIP-01 filter semantics the service uses.

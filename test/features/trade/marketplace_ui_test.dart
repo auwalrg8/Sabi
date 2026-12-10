@@ -1,20 +1,34 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_prefs.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/data/saved_listings_store.dart';
+import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/screens/chat_thread_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/create_edit_listing_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/listing_detail_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/marketplace_screen.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/contact_seller_sheet.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_card.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/marketplace_disclaimer.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
 
+import 'package:sabi_wallet/features/trade/data/chat_settings.dart';
+
+import 'fake_dm_service.dart';
 import 'marketplace_test_helpers.dart';
 
 const _t0 = 1700000000;
@@ -28,6 +42,7 @@ NostrEvent _listing(
   String location = 'Kaduna, Nigeria',
   String? condition,
   List<String> extraTags = const [],
+  String? phone,
 }) => signedEvent(
   priv: otherKey,
   kind: 30402,
@@ -43,6 +58,7 @@ NostrEvent _listing(
     ['t', 'sabi'],
     if (condition != null) ['condition', condition],
     ['status', 'active'],
+    if (phone != null) ['phone', phone],
   ],
 );
 
@@ -68,6 +84,10 @@ Future<void> _pumpApp(
   MarketplaceService? service,
   MarketplacePrefs? prefs,
   SavedListingsStore? saved,
+  FakeDmService? dm,
+  ExternalLauncher? launcher,
+  ChatSettingsStore? chatSettings,
+  FakeChatScheduler? scheduler,
   Size physicalSize = const Size(1080, 2340),
 }) async {
   tester.view.physicalSize = physicalSize;
@@ -84,16 +104,32 @@ Future<void> _pumpApp(
           saved ?? MemorySavedListingsStore(),
         ),
         marketplaceIdentityProvider.overrideWith(
-          (ref) async => MarketplaceIdentity(
-            pubkey: pubOf(sellerKey),
-            canSign: true,
-          ),
+          (ref) async =>
+              MarketplaceIdentity(pubkey: pubOf(sellerKey), canSign: true),
         ),
         btcToNgnRateProvider.overrideWith((ref) async => 150000000.0),
+        dmServiceProvider.overrideWithValue(
+          dm ?? FakeDmService(myPubkey: pubOf(sellerKey)),
+        ),
+        chatSettingsStoreProvider.overrideWithValue(
+          chatSettings ?? MemoryChatSettingsStore(),
+        ),
+        chatBackgroundSchedulerProvider.overrideWithValue(
+          scheduler ?? FakeChatScheduler(),
+        ),
+        externalLauncherProvider.overrideWithValue(
+          launcher ?? (_) async => false,
+        ),
       ],
       child: ScreenUtilInit(
         designSize: const Size(390, 844),
-        builder: (_, __) => MaterialApp(home: home),
+        builder:
+            (_, __) => MaterialApp(
+              // Settings (opened from the Messages gear) is localized.
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: home,
+            ),
       ),
     ),
   );
@@ -109,12 +145,18 @@ Future<void> _pumpBrowse(
   MarketplaceService? service,
   MarketplacePrefs? prefs,
   SavedListingsStore? saved,
+  FakeDmService? dm,
+  ChatSettingsStore? chatSettings,
+  FakeChatScheduler? scheduler,
 }) => _pumpApp(
   tester,
   home: const MarketplaceScreen(),
   service: service ?? _service(events),
   prefs: prefs,
   saved: saved,
+  dm: dm,
+  chatSettings: chatSettings,
+  scheduler: scheduler,
   physicalSize: _tall,
 );
 
@@ -193,7 +235,10 @@ void main() {
       expect(find.text('Samsung TV'), findsNothing);
       expect(find.text('Mystery box'), findsNothing);
       // The grid is replaced by the selected-category chip.
-      expect(find.byKey(const ValueKey('marketplace_categories')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('marketplace_categories')),
+        findsNothing,
+      );
       final chip = find.byKey(const ValueKey('selected_category_chip'));
       expect(
         find.descendant(of: chip, matching: find.text('Food & Farming')),
@@ -201,13 +246,13 @@ void main() {
       );
 
       await _tap(tester, chip);
-      expect(find.byKey(const ValueKey('selected_category_chip')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('selected_category_chip')),
+        findsNothing,
+      );
       expect(find.byType(ListingGridCard), findsNWidgets(4));
 
-      await _tap(
-        tester,
-        find.byKey(const ValueKey('category_tile_latest')),
-      );
+      await _tap(tester, find.byKey(const ValueKey('category_tile_latest')));
       expect(find.text('Mystery box'), findsOneWidget);
     });
 
@@ -386,6 +431,55 @@ void main() {
       }
       expect(text, contains('cannot reverse or refund'));
     });
+
+    testWidgets('Messages tab lists conversations with an unread dot', (
+      tester,
+    ) async {
+      final peer = pubOf(otherKey);
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          ChatMessage(
+            id: 'r1',
+            peer: peer,
+            sender: peer,
+            content: 'Yes, still available',
+            createdAt: _t0,
+            outgoing: false,
+            status: ChatStatus.received,
+            listingAddress: '30402:$peer:spark',
+            listingTitle: 'Tecno Spark 10',
+          ),
+        ],
+      );
+      await _pumpBrowse(tester, dm: dm);
+      expect(find.byKey(const ValueKey('subnav_messages')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('messages_unread_badge')),
+        findsOneWidget,
+      );
+
+      await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
+      expect(dm.syncs, 1); // fetched on open
+      expect(find.byKey(ValueKey('conversation_$peer')), findsOneWidget);
+      expect(find.text('Yes, still available'), findsOneWidget);
+      expect(find.text('Tecno Spark 10'), findsOneWidget);
+      expect(find.byKey(const ValueKey('unread_dot')), findsOneWidget);
+
+      await _tap(tester, find.byKey(ValueKey('conversation_$peer')));
+      expect(find.byType(ChatThreadScreen), findsOneWidget);
+      expect(dm.read[peer], 1); // local sequence number of r1
+      Navigator.of(tester.element(find.byType(ChatThreadScreen))).pop();
+      await _pumpFrames(tester);
+      expect(find.byKey(const ValueKey('unread_dot')), findsNothing);
+      expect(find.byKey(const ValueKey('messages_unread_badge')), findsNothing);
+    });
+
+    testWidgets('Messages tab empty state', (tester) async {
+      await _pumpBrowse(tester);
+      await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
+      expect(find.text('No messages yet'), findsOneWidget);
+    });
   });
 
   group('ListingDetailScreen', () {
@@ -418,9 +512,8 @@ void main() {
       expect(find.text('Block seller'), findsOneWidget);
     });
 
-    testWidgets('quick reply chip prefills the message, Start chat uses it', (
-      tester,
-    ) async {
+    testWidgets('quick reply chip prefills the message; Share / copy keeps '
+        'the old contact sheet', (tester) async {
       await _pumpApp(
         tester,
         physicalSize: _tall,
@@ -447,7 +540,7 @@ void main() {
         'Hi! Is this still available?',
       );
 
-      await _tap(tester, find.byKey(const ValueKey('start_chat')));
+      await _tap(tester, find.byKey(const ValueKey('share_copy')));
       final sheetText =
           tester
               .widget<SelectableText>(
@@ -456,6 +549,69 @@ void main() {
               .data!;
       expect(sheetText, startsWith('Hi! Is this still available?'));
       expect(sheetText, contains('nostr:naddr1'));
+    });
+
+    testWidgets('Start chat sends a NIP-17 DM to the seller and opens the '
+        'thread', (tester) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey));
+      final listing = _parsed(event);
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        dm: dm,
+        home: ListingDetailScreen(listing: listing),
+      );
+
+      await _tap(tester, find.byKey(const ValueKey('quick_reply_Last price?')));
+      await _tap(tester, find.byKey(const ValueKey('start_chat')));
+
+      expect(dm.prepared, hasLength(1));
+      final sent = dm.prepared.single;
+      expect(sent.peer, listing.pubkey);
+      expect(sent.text, startsWith('Hi! What is your last price?'));
+      expect(sent.text, contains('nostr:naddr1'));
+      expect(sent.listing!.address, listing.activeAddress);
+      expect(sent.listing!.title, listing.title);
+      expect(dm.delivered, ['msg1']);
+
+      // Thread is open with the message, its status and the listing card.
+      expect(find.byType(ChatThreadScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_listing_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bubble_msg1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('status_sent')), findsOneWidget);
+
+      // Replies from the thread go to the same seller.
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('chat_compose')),
+          matching: find.byType(TextField),
+        ),
+        'Can you do 20k?',
+      );
+      await _tap(tester, find.byKey(const ValueKey('chat_send')));
+      expect(dm.prepared, hasLength(2));
+      expect(dm.prepared.last.peer, listing.pubkey);
+      expect(dm.prepared.last.text, 'Can you do 20k?');
+      expect(find.byKey(const ValueKey('status_sent')), findsNWidgets(2));
+    });
+
+    testWidgets('a failed message can be retried', (tester) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey), failDeliveries: 1);
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        dm: dm,
+        home: ListingDetailScreen(listing: _parsed(event)),
+      );
+      await _tap(tester, find.byKey(const ValueKey('start_chat')));
+      // Empty field: the default question is sent.
+      expect(dm.prepared.single.text, startsWith('Hi! I saw your listing'));
+      expect(find.text('Not sent · Tap to retry'), findsOneWidget);
+
+      await _tap(tester, find.byKey(const ValueKey('retry_msg1')));
+      expect(dm.delivered, ['msg1', 'msg1']);
+      expect(find.text('Not sent · Tap to retry'), findsNothing);
+      expect(find.byKey(const ValueKey('status_sent')), findsOneWidget);
     });
 
     testWidgets('owner sees edit actions instead of the chat box', (
@@ -496,17 +652,216 @@ void main() {
       await _tap(tester, find.byKey(ValueKey('save_${listing.dedupeKey}')));
       expect(store.keys, [listing.dedupeKey]);
     });
+
+    testWidgets('WhatsApp seller / Call shown only with a phone tag', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      final withPhone = _parsed(
+        _listing('p', 'Tecno Spark 10', 'phones', phone: '0803 123 4567'),
+      );
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        launcher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: ListingDetailScreen(listing: withPhone),
+      );
+      expect(withPhone.phone, '+2348031234567');
+      expect(find.text('WhatsApp seller'), findsOneWidget);
+      expect(find.text('Call'), findsOneWidget);
+      // Next to the chat box, which is still there.
+      expect(find.text('Chat with the seller'), findsOneWidget);
+
+      await _tap(tester, find.byKey(const ValueKey('phone_whatsapp')));
+      final wa = launched.single;
+      expect(wa.host, 'wa.me');
+      expect(wa.path, '/2348031234567');
+      final ref = listingReference(withPhone);
+      expect(ref, startsWith('nostr:naddr1'));
+      expect(
+        wa.queryParameters['text'],
+        'Hi, I\'m interested in your listing "Tecno Spark 10" on Sabi '
+        'Wallet: $ref',
+      );
+
+      await _tap(tester, find.byKey(const ValueKey('phone_call')));
+      expect(launched.last.toString(), 'tel:+2348031234567');
+    });
+
+    testWidgets('Share / copy sheet opens the nostr: link in another app', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      final listing = _parsed(event);
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        launcher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: ListingDetailScreen(listing: listing),
+      );
+      await _tap(tester, find.byKey(const ValueKey('share_copy')));
+      await _tap(tester, find.byKey(const ValueKey('open_nostr_app')));
+      expect(launched.single.toString(), listingReference(listing));
+      expect(launched.single.scheme, 'nostr');
+    });
+
+    testWidgets('no WhatsApp / Call for an invalid phone tag', (tester) async {
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        home: ListingDetailScreen(
+          listing: _parsed(_listing('p', 'Fridge', 'home', phone: 'call me')),
+        ),
+      );
+      expect(find.byKey(const ValueKey('phone_whatsapp')), findsNothing);
+      expect(find.byKey(const ValueKey('phone_call')), findsNothing);
+      expect(find.text('Chat with the seller'), findsOneWidget);
+    });
+
+    testWidgets('a failed launch shows a snackbar', (tester) async {
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        launcher: (_) async => false,
+        home: ListingDetailScreen(
+          listing: _parsed(
+            _listing('p', 'Fridge', 'home', phone: '+2348031234567'),
+          ),
+        ),
+      );
+      await _tap(tester, find.byKey(const ValueKey('phone_whatsapp')));
+      expect(
+        find.text('Could not open WhatsApp. Is it installed?'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('ChatThreadScreen phone sharing', () {
+    final peer = pubOf(otherKey);
+
+    testWidgets('Share my phone number sends the saved number after '
+        'confirmation', (tester) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey));
+      await _pumpApp(
+        tester,
+        dm: dm,
+        prefs: MemoryMarketplacePrefs(accepted: true, phone: '+2348031234567'),
+        home: ChatThreadScreen(peer: peer),
+      );
+      await _tap(tester, find.byKey(const ValueKey('share_phone')));
+      expect(find.textContaining('will see this'), findsOneWidget);
+      expect(find.textContaining('+234 803 123 4567'), findsOneWidget);
+      expect(dm.prepared, isEmpty, reason: 'nothing sent before confirming');
+
+      await _tap(tester, find.byKey(const ValueKey('share_phone_confirm')));
+      expect(dm.prepared, hasLength(1));
+      expect(dm.prepared.single.peer, peer);
+      expect(dm.prepared.single.text, 'My phone / WhatsApp: +2348031234567');
+      expect(dm.delivered, ['msg1']);
+      // Own messages get no WhatsApp / Call chips.
+      expect(find.byKey(const ValueKey('chat_phone_whatsapp')), findsNothing);
+    });
+
+    testWidgets('cancelling the confirmation sends nothing', (tester) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey));
+      await _pumpApp(
+        tester,
+        dm: dm,
+        prefs: MemoryMarketplacePrefs(accepted: true, phone: '+2348031234567'),
+        home: ChatThreadScreen(peer: peer),
+      );
+      await _tap(tester, find.byKey(const ValueKey('share_phone')));
+      await _tap(tester, find.text('Cancel'));
+      expect(dm.prepared, isEmpty);
+    });
+
+    testWidgets('without a saved number it asks for one and remembers it', (
+      tester,
+    ) async {
+      final dm = FakeDmService(myPubkey: pubOf(sellerKey));
+      final prefs = MemoryMarketplacePrefs(accepted: true);
+      await _pumpApp(
+        tester,
+        dm: dm,
+        prefs: prefs,
+        home: ChatThreadScreen(peer: peer),
+      );
+      await _tap(tester, find.byKey(const ValueKey('share_phone')));
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('phone_prompt_field')),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, '12345');
+      await _tap(tester, find.byKey(const ValueKey('phone_prompt_ok')));
+      expect(find.textContaining('Enter a valid number'), findsOneWidget);
+
+      await tester.enterText(field, '0803-123-4567');
+      await _tap(tester, find.byKey(const ValueKey('phone_prompt_ok')));
+      expect(prefs.phone, '+2348031234567');
+      await _tap(tester, find.byKey(const ValueKey('share_phone_confirm')));
+      expect(dm.prepared.single.text, 'My phone / WhatsApp: +2348031234567');
+    });
+
+    testWidgets('a received number shows WhatsApp / Call chips', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          ChatMessage(
+            id: 'in1',
+            peer: peer,
+            sender: peer,
+            content: 'My phone / WhatsApp: +447700900123',
+            createdAt: _t0,
+            outgoing: false,
+            status: ChatStatus.received,
+          ),
+          ChatMessage(
+            id: 'in2',
+            peer: peer,
+            sender: peer,
+            content: 'Call me on 0803 123 4567',
+            createdAt: _t0 + 1,
+            outgoing: false,
+            status: ChatStatus.received,
+          ),
+        ],
+      );
+      await _pumpApp(
+        tester,
+        dm: dm,
+        launcher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: ChatThreadScreen(peer: peer),
+      );
+      // Only the recognised "My phone / WhatsApp:" message gets chips.
+      expect(find.byKey(const ValueKey('chat_phone_whatsapp')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_phone_call')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('chat_phone_whatsapp')));
+      expect(launched.single.toString(), 'https://wa.me/447700900123');
+      await _tap(tester, find.byKey(const ValueKey('chat_phone_call')));
+      expect(launched.last.toString(), 'tel:+447700900123');
+    });
   });
 
   group('CreateEditListingScreen', () {
-    testWidgets('shows validation errors and does not publish', (
-      tester,
-    ) async {
+    testWidgets('shows validation errors and does not publish', (tester) async {
       final relays = FakeRelayClient();
       // Tall viewport so the whole (lazy) form is built at once.
       await _pumpApp(
         tester,
-        physicalSize: const Size(1080, 7000),
+        physicalSize: const Size(1080, 9000),
         home: const CreateEditListingScreen(),
         service: MarketplaceService(
           relays: relays,
@@ -543,7 +898,7 @@ void main() {
       final relays = FakeRelayClient();
       await _pumpApp(
         tester,
-        physicalSize: const Size(1080, 7000),
+        physicalSize: const Size(1080, 9000),
         home: const CreateEditListingScreen(),
         service: MarketplaceService(
           relays: relays,
@@ -569,11 +924,138 @@ void main() {
       await _tap(tester, find.byKey(const ValueKey('listing_publish')));
 
       expect(relays.published, hasLength(1));
-      final tags = (relays.published.single['tags'] as List)
-          .map((t) => (t as List).cast<String>())
-          .toList();
+      final tags =
+          (relays.published.single['tags'] as List)
+              .map((t) => (t as List).cast<String>())
+              .toList();
       expect(tags, contains(equals(['condition', 'used'])));
       expect(tags, contains(equals(['t', 'equipment'])));
+    });
+
+    Future<FakeRelayClient> pumpForm(
+      WidgetTester tester, {
+      MarketplacePrefs? prefs,
+      MarketplaceListing? existing,
+    }) async {
+      final relays = FakeRelayClient();
+      await _pumpApp(
+        tester,
+        physicalSize: const Size(1080, 9000),
+        prefs: prefs,
+        home: CreateEditListingScreen(existing: existing),
+        service: MarketplaceService(
+          relays: relays,
+          signer: KeySigner(sellerKey),
+          cache: MemoryCache(),
+          fetchProfile: (_) async => null,
+        ),
+      );
+      return relays;
+    }
+
+    Finder formField(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(TextField),
+    );
+
+    Future<void> fillRequired(WidgetTester tester) async {
+      await tester.enterText(formField('listing_title'), 'Generator 2.5kVA');
+      await tester.enterText(formField('listing_price'), '250000');
+      await tester.enterText(formField('listing_location'), 'Kaduna');
+      await _tap(tester, find.byKey(const ValueKey('listing_category')));
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('category_option_equipment')),
+      );
+    }
+
+    List<List<String>> publishedTags(FakeRelayClient relays) =>
+        (relays.published.single['tags'] as List)
+            .map((t) => (t as List).cast<String>())
+            .toList();
+
+    testWidgets('phone: prefilled from the saved number, not published '
+        'unless opted in', (tester) async {
+      final relays = await pumpForm(
+        tester,
+        prefs: MemoryMarketplacePrefs(accepted: true, phone: '+2348031234567'),
+      );
+      expect(find.text('+234 803 123 4567'), findsOneWidget);
+      expect(find.textContaining(kPhonePublicWarning), findsOneWidget);
+      final toggle = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey('listing_show_phone')),
+      );
+      expect(toggle.value, isFalse, reason: 'off by default');
+
+      await fillRequired(tester);
+      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
+      expect(publishedTags(relays).where((t) => t[0] == 'phone'), isEmpty);
+    });
+
+    testWidgets('opted in: publishes the phone tag and can save it as '
+        'default', (tester) async {
+      final prefs = MemoryMarketplacePrefs(accepted: true);
+      final relays = await pumpForm(tester, prefs: prefs);
+      await fillRequired(tester);
+      await tester.enterText(formField('listing_phone'), '0803-123-4567');
+      await tester.pump();
+      await _tap(tester, find.byKey(const ValueKey('listing_show_phone')));
+      await _tap(tester, find.byKey(const ValueKey('listing_remember_phone')));
+      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
+
+      expect(
+        publishedTags(relays),
+        contains(equals(['phone', '+2348031234567'])),
+      );
+      expect(prefs.phone, '+2348031234567');
+    });
+
+    testWidgets('opted in with an invalid number shows an error', (
+      tester,
+    ) async {
+      final relays = await pumpForm(tester);
+      await fillRequired(tester);
+      await tester.enterText(formField('listing_phone'), '0803 12');
+      await _tap(tester, find.byKey(const ValueKey('listing_show_phone')));
+      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
+      expect(find.textContaining('Enter a valid number'), findsOneWidget);
+      expect(relays.published, isEmpty);
+    });
+
+    testWidgets('edit: switching the number off removes the tag', (
+      tester,
+    ) async {
+      final existing =
+          MarketplaceListing.fromEvent(
+            signedEvent(
+              priv: sellerKey,
+              kind: 30402,
+              createdAt: _t0,
+              tags: [
+                ['d', 'gen'],
+                ['title', 'Generator'],
+                ['price', '100000', 'NGN'],
+                ['location', 'Kaduna'],
+                ['t', 'equipment'],
+                ['status', 'active'],
+                ['phone', '+2348031234567'],
+              ],
+            ),
+          )!;
+      final relays = await pumpForm(tester, existing: existing);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('listing_show_phone')),
+            )
+            .value,
+        isTrue,
+      );
+      await _tap(tester, find.byKey(const ValueKey('listing_show_phone')));
+      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
+      final tags = publishedTags(relays);
+      expect(tags, contains(equals(['d', 'gen'])));
+      expect(tags.where((t) => t[0] == 'phone'), isEmpty);
     });
 
     test('validateListingForm rules', () {
@@ -612,5 +1094,177 @@ void main() {
       price: ListingPrice(amount: 1, currency: 'NGN'),
     );
     expect(existing.copyWith(title: 'New').d, 'abc');
+  });
+
+  group('Chat: typed numbers, settings, badges', () {
+    final peer = pubOf(otherKey);
+
+    ChatMessage incoming(String id, String content, {int at = _t0}) =>
+        ChatMessage(
+          id: id,
+          peer: peer,
+          sender: peer,
+          content: content,
+          createdAt: at,
+          outgoing: false,
+          status: ChatStatus.received,
+        );
+
+    testWidgets('a typed number is tappable: WhatsApp / Call / Copy', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          incoming('n1', 'Call me on 0803 123 4567 tomorrow'),
+          incoming('n2', 'Price is 25000 naira', at: _t0 + 1),
+        ],
+      );
+      await _pumpApp(
+        tester,
+        dm: dm,
+        launcher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: ChatThreadScreen(peer: peer),
+      );
+      // Only the message with a number gets rich text.
+      expect(
+        find.byKey(const ValueKey('chat_text_with_phone')),
+        findsOneWidget,
+      );
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('chat_text_with_phone')),
+          matching: find.byType(RichText),
+        ),
+      );
+      TextSpan? phoneSpan;
+      rich.text.visitChildren((span) {
+        if (span is TextSpan && span.recognizer != null) phoneSpan = span;
+        return true;
+      });
+      expect(phoneSpan!.text, '0803 123 4567');
+      (phoneSpan!.recognizer! as TapGestureRecognizer).onTap!();
+      await _pumpFrames(tester);
+      expect(find.text('+234 803 123 4567'), findsOneWidget);
+      expect(find.byKey(const ValueKey('phone_sheet_copy')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('phone_sheet_whatsapp')));
+      expect(launched.single.toString(), 'https://wa.me/2348031234567');
+
+      (phoneSpan!.recognizer! as TapGestureRecognizer).onTap!();
+      await _pumpFrames(tester);
+      await _tap(tester, find.byKey(const ValueKey('phone_sheet_call')));
+      expect(launched.last.toString(), 'tel:+2348031234567');
+    });
+
+    testWidgets('Messages gear opens Settings at the Messages section; '
+        'toggles persist and drive the schedule', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final settings = MemoryChatSettingsStore();
+      final scheduler = FakeChatScheduler();
+      await _pumpBrowse(tester, chatSettings: settings, scheduler: scheduler);
+      await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
+      await _tap(tester, find.byKey(const ValueKey('chat_settings')));
+      expect(
+        tester
+            .widget<SettingsScreen>(find.byType(SettingsScreen))
+            .initialSection,
+        SettingsSection.messages,
+      );
+      expect(find.text('MESSAGES'), findsOneWidget);
+
+      SabiSwitch sw(String key) => tester.widget<SabiSwitch>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(SabiSwitch),
+        ),
+      );
+      expect(sw('chat_setting_notifications').value, isFalse);
+      expect(sw('chat_setting_previews').value, isFalse);
+      expect(sw('chat_setting_previews').onChanged, isNull);
+      expect(sw('chat_setting_publish_relays').value, isTrue);
+
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('chat_setting_notifications')),
+      );
+      expect(settings.value.notificationsChoice, isTrue);
+      expect(scheduler.applied.last, isTrue);
+      expect(scheduler.permissionRequests, 1);
+      await _tap(tester, find.byKey(const ValueKey('chat_setting_previews')));
+      expect(settings.value.previews, isTrue);
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('chat_setting_publish_relays')),
+      );
+      expect(settings.value.publishDmRelays, isFalse);
+      expect(sw('chat_setting_publish_relays').value, isFalse);
+      await _pumpFrames(tester, 40); // highlight fades out
+    });
+
+    testWidgets('Messages badge shows the total unread count', (tester) async {
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          incoming('u1', 'one'),
+          incoming('u2', 'two', at: _t0 + 1),
+          ChatMessage(
+            id: 'mine',
+            peer: peer,
+            sender: pubOf(sellerKey),
+            content: 'my reply',
+            createdAt: _t0 + 2,
+            outgoing: true,
+            status: ChatStatus.sent,
+          ),
+        ],
+      );
+      await _pumpBrowse(tester, dm: dm);
+      final badge = find.byKey(const ValueKey('messages_unread_badge'));
+      expect(badge, findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('tab bar shows the badge count (Trade tab)', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder:
+              (_, __) => MaterialApp(
+                home: Scaffold(
+                  bottomNavigationBar: SabiTabBar(
+                    currentIndex: 0,
+                    onTap: (_) {},
+                    items: const [
+                      SabiTabItem(icon: Icons.home, label: 'Home'),
+                      SabiTabItem(
+                        icon: Icons.store,
+                        label: 'Trade',
+                        badgeCount: 3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ),
+      );
+      await tester.pump();
+      final badge = find.byKey(const ValueKey('tab_badge_Trade'));
+      expect(badge, findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('3')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('tab_badge_Home')), findsNothing);
+    });
   });
 }

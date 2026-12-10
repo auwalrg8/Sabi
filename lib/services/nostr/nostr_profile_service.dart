@@ -3,17 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:nostr_dart/nostr_dart.dart';
 import 'package:bech32/bech32.dart';
-import 'package:http/http.dart' as http;
 import 'models/models.dart';
 import 'relay_pool_manager.dart';
 import 'event_cache_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'nip44.dart';
 import 'nostr_event_signer.dart';
+import 'nostr_keys.dart';
+import 'media_upload_service.dart';
 
 /// Profile service for managing Nostr identity (Kind 0)
-/// Includes lud16 Lightning address and nostr.build image upload
+/// Includes lud16 Lightning address and photo upload (see MediaUploadService)
 class NostrProfileService {
   static final NostrProfileService _instance = NostrProfileService._internal();
   factory NostrProfileService() => _instance;
@@ -121,7 +122,7 @@ class NostrProfileService {
           LoggerService.debug('Found legacy nsec, converting to hex...');
           _hexPrivateKey = _nsecToHex(legacyNsec);
           if (_hexPrivateKey != null) {
-            _hexPublicKey = getPublicKey(_hexPrivateKey!);
+            _hexPublicKey = NostrKeys.publicKey(_hexPrivateKey!);
             // Store hex versions for future use
             await _secureStorage.write(key: _hexPrivKey, value: _hexPrivateKey);
             await _secureStorage.write(key: _hexPubKey, value: _hexPublicKey);
@@ -137,6 +138,11 @@ class NostrProfileService {
           }
         }
       }
+
+      // Older builds derived the pubkey with nostr_dart, which drops leading
+      // zero hex digits (about 1 key in 16): re-derive it and repair the
+      // stored pubkey / npub. The private key itself is never changed.
+      if (_hexPrivateKey != null) await _repairDerivedKeys();
 
       // If we have hex keys, try to load/fetch profile
       if (_hexPublicKey != null) {
@@ -187,9 +193,9 @@ class NostrProfileService {
   /// Generate new Nostr keys
   Future<Map<String, String>> generateKeys() async {
     // Generate private key (hex)
-    _hexPrivateKey = generatePrivateKey();
+    _hexPrivateKey = NostrKeys.generatePrivateKey();
     // Derive public key (hex)
-    _hexPublicKey = getPublicKey(_hexPrivateKey!);
+    _hexPublicKey = NostrKeys.publicKey(_hexPrivateKey!);
 
     // Convert to bech32
     final nsec = _hexToNsec(_hexPrivateKey!);
@@ -220,7 +226,7 @@ class NostrProfileService {
       if (_hexPrivateKey == null) {
         throw Exception('Invalid nsec format');
       }
-      _hexPublicKey = getPublicKey(_hexPrivateKey!);
+      _hexPublicKey = NostrKeys.publicKey(_hexPrivateKey!);
       final derivedNpub = hexToNpub(_hexPublicKey!);
 
       // Store
@@ -265,10 +271,58 @@ class NostrProfileService {
     await _secureStorage.delete(key: _quickCachePictureKey);
     _hexPrivateKey = null;
     _hexPublicKey = null;
+    _conversationKeys.clear();
     _currentProfile = null;
     _cachedDisplayName = null;
     _cachedPicture = null;
     LoggerService.info('Nostr keys cleared');
+  }
+
+  /// Normalises the loaded private key (64 hex chars) and makes the stored
+  /// hex pubkey / npub match it. Drops the key when it is not a valid
+  /// secp256k1 secret (the identity then behaves as read-only).
+  Future<void> _repairDerivedKeys() async {
+    final raw = _hexPrivateKey!;
+    final String priv;
+    try {
+      priv = NostrKeys.normalizePrivateKey(raw);
+    } on ArgumentError {
+      LoggerService.error('Stored Nostr private key is invalid');
+      _hexPrivateKey = null;
+      return;
+    }
+    _hexPrivateKey = priv;
+    final pub = NostrKeys.publicKey(priv);
+    if (pub == _hexPublicKey) return;
+    _hexPublicKey = pub;
+    try {
+      if (priv != raw) await _secureStorage.write(key: _hexPrivKey, value: priv);
+      await _secureStorage.write(key: _hexPubKey, value: pub);
+      final npub = hexToNpub(pub);
+      if (npub != null) await _secureStorage.write(key: _npubKey, value: npub);
+      LoggerService.info('Repaired stored Nostr public key');
+    } catch (e) {
+      LoggerService.warn('Could not store repaired pubkey: ${e.runtimeType}');
+    }
+  }
+
+  /// The stored private key (64 hex chars), read straight from secure
+  /// storage without initialising the service (relays, caches). For the
+  /// background isolate. Null when there is none or it is invalid. Never
+  /// log the result.
+  static Future<String?> readStoredPrivateKey() async {
+    const storage = FlutterSecureStorage();
+    String? hex = await storage.read(key: _hexPrivKey);
+    if (hex == null || hex.isEmpty) {
+      final nsec = await storage.read(key: _nsecKey);
+      if (nsec != null && nsec.startsWith('nsec1')) hex = nsecToHex(nsec);
+    }
+    if (hex == null || hex.isEmpty) return null;
+    try {
+      return NostrKeys.normalizePrivateKey(hex);
+    } on ArgumentError {
+      return null;
+    }
   }
 
   /// Fetch a profile from relays
@@ -406,111 +460,110 @@ class NostrProfileService {
     return false;
   }
 
-  /// Upload image to nostr.build
-  /// Returns the URL of the uploaded image
+  MediaUploadService? _mediaUploader;
+
+  /// Media uploads (NIP-96 + NIP-98, Blossom fallback), signed with the
+  /// current identity. See [MediaUploadService].
+  MediaUploadService get mediaUploader =>
+      _mediaUploader ??= MediaUploadService(signer: signEvent);
+
+  /// Prepares (resize, JPEG, strip EXIF/GPS) and uploads a photo. Returns
+  /// the URL and server, or a typed error. Never throws.
+  /// [filename] is unused by the servers (the file is always re-encoded as
+  /// JPEG) and kept for the [uploadImageBytes] signature.
+  Future<MediaUploadResult> uploadMedia(
+    Uint8List bytes,
+    String filename, {
+    String? caption,
+  }) async {
+    if (!_initialized || _hexPrivateKey == null) {
+      try {
+        await init(force: true);
+      } catch (e) {
+        LoggerService.warn('Nostr init before upload failed: $e');
+      }
+    }
+    return mediaUploader.uploadImage(bytes, caption: caption);
+  }
+
+  /// Uploads an image file and returns its URL, or null on failure.
+  /// Prefer [uploadMedia] for the failure reason.
   Future<String?> uploadImage(File imageFile) async {
-    LoggerService.debug('Uploading image to nostr.build...');
-
     try {
-      final uri = Uri.parse('https://nostr.build/api/v2/upload/files');
-      final request = http.MultipartRequest('POST', uri);
-
-      // Add the file
-      request.files.add(
-        await http.MultipartFile.fromPath('file', imageFile.path),
-      );
-
-      // Send request
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 30),
-      );
-
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
-
-        // nostr.build response format
-        if (json['status'] == 'success' && json['data'] != null) {
-          final data = json['data'] as List<dynamic>;
-          if (data.isNotEmpty) {
-            final imageUrl = data[0]['url'] as String?;
-            if (imageUrl != null) {
-              LoggerService.info('Image uploaded: $imageUrl');
-              return imageUrl;
-            }
-          }
-        }
-      }
-
-      LoggerService.error(
-        'Upload failed: ${response.statusCode} ${response.body}',
-      );
-      return null;
+      final bytes = await imageFile.readAsBytes();
+      return (await uploadMedia(bytes, 'photo.jpg')).url;
     } catch (e) {
-      LoggerService.error('Upload error: $e');
+      LoggerService.error('Upload error: ${e.runtimeType}');
       return null;
     }
   }
 
-  /// Upload image from bytes (for picker results)
-  Future<String?> uploadImageBytes(Uint8List bytes, String filename) async {
-    LoggerService.debug('Uploading image bytes to nostr.build...');
-
-    try {
-      final uri = Uri.parse('https://nostr.build/api/v2/upload/files');
-      final request = http.MultipartRequest('POST', uri);
-
-      // Add the file
-      request.files.add(
-        http.MultipartFile.fromBytes('file', bytes, filename: filename),
-      );
-
-      // Send request
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 30),
-      );
-
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
-
-        if (json['status'] == 'success' && json['data'] != null) {
-          final data = json['data'] as List<dynamic>;
-          if (data.isNotEmpty) {
-            final imageUrl = data[0]['url'] as String?;
-            if (imageUrl != null) {
-              LoggerService.info('Image uploaded: $imageUrl');
-              return imageUrl;
-            }
-          }
-        }
-      }
-
-      LoggerService.error('Upload failed: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      LoggerService.error('Upload error: $e');
-      return null;
-    }
-  }
+  /// Uploads image bytes (picker results) and returns the URL, or null on
+  /// failure. Prefer [uploadMedia] for the failure reason.
+  Future<String?> uploadImageBytes(Uint8List bytes, String filename) async =>
+      (await uploadMedia(bytes, filename)).url;
 
   /// Builds and signs an event with the current identity (id, sig and
   /// created_at all set consistently). Returns null when there is no private
   /// key (read-only identity) or signing fails. The key never leaves this
   /// service.
+  ///
+  /// [createdAt] (unix seconds) overrides the timestamp, e.g. for NIP-59
+  /// seals, which use a randomized time in the past.
   Map<String, dynamic>? signEvent({
     required int kind,
     required String content,
     List<List<String>> tags = const [],
-  }) => _createSignedEvent(kind: kind, content: content, tags: tags);
+    int? createdAt,
+  }) => _createSignedEvent(
+    kind: kind,
+    content: content,
+    tags: tags,
+    createdAt: createdAt,
+  );
+
+  // NIP-44 conversation keys derived from the current private key, per peer
+  // pubkey. Kept in memory only and dropped whenever the keys change.
+  final Map<String, Uint8List> _conversationKeys = {};
+  String? _conversationKeysOwner;
+
+  Uint8List? _conversationKey(String peerPubkey) {
+    final priv = _hexPrivateKey;
+    if (priv == null) return null;
+    if (_conversationKeysOwner != _hexPublicKey) {
+      _conversationKeys.clear();
+      _conversationKeysOwner = _hexPublicKey;
+    }
+    if (_conversationKeys.length > 200) _conversationKeys.clear();
+    return _conversationKeys[peerPubkey] ??= Nip44.conversationKey(
+      priv,
+      peerPubkey,
+    );
+  }
+
+  /// NIP-44 v2 encrypts [plaintext] from the current identity to
+  /// [peerPubkey] (hex). Returns null without a private key. The key and the
+  /// derived conversation key never leave this service.
+  /// Throws [Nip44Exception] for an invalid peer key or plaintext.
+  String? nip44Encrypt(String peerPubkey, String plaintext) {
+    final key = _conversationKey(peerPubkey);
+    return key == null ? null : Nip44.encrypt(plaintext, key);
+  }
+
+  /// NIP-44 v2 decrypts [payload] sent between the current identity and
+  /// [peerPubkey]. Returns null without a private key; throws
+  /// [Nip44Exception] when the payload is invalid or not for us.
+  String? nip44Decrypt(String peerPubkey, String payload) {
+    final key = _conversationKey(peerPubkey);
+    return key == null ? null : Nip44.decrypt(payload, key);
+  }
 
   /// Create a signed Nostr event
   Map<String, dynamic>? _createSignedEvent({
     required int kind,
     required String content,
     required List<List<String>> tags,
+    int? createdAt,
   }) {
     if (_hexPrivateKey == null || _hexPublicKey == null) return null;
 
@@ -521,6 +574,7 @@ class NostrProfileService {
         kind: kind,
         tags: tags,
         content: content,
+        createdAt: createdAt,
       );
 
       LoggerService.info(
@@ -639,8 +693,10 @@ class NostrProfileService {
     }
   }
 
+  String? _nsecToHex(String nsec) => nsecToHex(nsec);
+
   /// Convert nsec (bech32) to hex private key
-  String? _nsecToHex(String nsec) {
+  static String? nsecToHex(String nsec) {
     try {
       if (!nsec.startsWith('nsec1')) return null;
 

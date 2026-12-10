@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/trade/data/chat_background_sync.dart';
 
 /// Push notification API base URL
 const String _pushApiBaseUrl = String.fromEnvironment(
@@ -42,6 +43,10 @@ void callbackDispatcher() {
           break;
         case Workmanager.iOSBackgroundTask:
           await _performBackgroundSync();
+          break;
+        case chatMessageSyncPeriodicTask:
+          // New Trade chat messages (NIP-17); Android only, best effort.
+          await ChatBackgroundSync.run();
           break;
       }
 
@@ -306,6 +311,27 @@ class BackgroundPaymentSyncService {
     } catch (e) {
       LoggerService.error('Failed to register immediate sync: $e');
     }
+  }
+
+  /// Registers (keeps) or cancels the periodic Trade chat message check
+  /// (about every 15 minutes, network connected).
+  Future<void> setChatMessageSync(bool enabled) async {
+    if (!_isInitialized) await initialize();
+    if (!enabled) {
+      await Workmanager().cancelByUniqueName(chatMessageSyncPeriodicTask);
+      LoggerService.info('Chat message check cancelled');
+      return;
+    }
+    await Workmanager().registerPeriodicTask(
+      chatMessageSyncPeriodicTask,
+      chatMessageSyncPeriodicTask,
+      frequency: const Duration(minutes: 15), // Minimum on Android
+      constraints: Constraints(networkType: NetworkType.connected),
+      existingWorkPolicy: ExistingWorkPolicy.keep,
+      backoffPolicy: BackoffPolicy.exponential,
+      backoffPolicyDelay: const Duration(minutes: 5),
+    );
+    LoggerService.info('Chat message check registered (every ~15 min)');
   }
 
   /// Stop all background sync tasks

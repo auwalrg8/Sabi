@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/services/firebase_notification_service.dart';
 import 'package:sabi_wallet/services/notification_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
@@ -34,7 +35,13 @@ class LocalNotificationService {
         iOS: iosSettings,
       );
 
-      await _notificationsPlugin.initialize(initSettings);
+      // Same tap handler as FirebaseNotificationService: initialising the
+      // plugin again without one would drop notification tap routing.
+      await _notificationsPlugin.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse:
+            FirebaseNotificationService().handleLocalNotificationTap,
+      );
       _isInitialized = true;
 
       LoggerService.info('Local notifications initialized');

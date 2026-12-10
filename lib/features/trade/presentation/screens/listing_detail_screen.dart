@@ -7,21 +7,27 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/trade/data/dm_service.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
+import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/contact_seller_sheet.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/identity_gate.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_card.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_description.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_image.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/marketplace_disclaimer.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/pay_seller_sheet.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/save_listing_button.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/seller_card.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 
+import 'chat_thread_screen.dart';
 import 'create_edit_listing_screen.dart';
 
 class ListingDetailScreen extends ConsumerStatefulWidget {
@@ -38,6 +44,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   late MarketplaceListing _listing = widget.listing;
   final _message = TextEditingController();
   bool _busy = false;
+  bool _startingChat = false;
 
   void _snack(String text) {
     ScaffoldMessenger.of(context)
@@ -112,6 +119,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     await ref
         .read(marketplaceBrowseProvider.notifier)
         .blockSeller(_listing.pubkey);
+    ref.invalidate(blockedSellersProvider);
     if (!mounted) return;
     _snack('Seller blocked');
     Navigator.of(context).pop();
@@ -185,6 +193,49 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   void dispose() {
     _message.dispose();
     super.dispose();
+  }
+
+  /// Sends the chat box text (or a default question) to the seller as a
+  /// NIP-17 DM with the listing's naddr link and `a` / `subject` tags, then
+  /// opens the thread.
+  Future<void> _startChat(MarketplaceListing l) async {
+    if (_startingChat) return;
+    setState(() => _startingChat = true);
+    try {
+      final identity = await ensureSigningIdentity(
+        context,
+        ref,
+        purpose: IdentityPurpose.chat,
+      );
+      if (identity == null || !mounted) return;
+      if (identity.pubkey == l.pubkey) {
+        _snack('This is your own listing');
+        return;
+      }
+      final listingRef = ListingRef(address: l.activeAddress, title: l.title);
+      final note = _message.text.trim();
+      await ref
+          .read(chatControllerProvider.notifier)
+          .send(
+            peer: l.pubkey,
+            text: contactMessage(l, note: note.isEmpty ? null : note),
+            listing: listingRef,
+          );
+      _message.clear();
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ChatThreadScreen(peer: l.pubkey, listing: listingRef),
+        ),
+      );
+    } on DmException catch (e) {
+      if (mounted) _snack(e.message);
+    } catch (e) {
+      LoggerService.warn('Start chat failed: ${e.runtimeType}');
+      if (mounted) _snack('Could not start the chat. Please try again.');
+    } finally {
+      if (mounted) setState(() => _startingChat = false);
+    }
   }
 
   void _quickReply(String text) {
@@ -343,8 +394,31 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             key: const ValueKey('start_chat'),
             label: 'Start chat',
             icon: Iconsax.message,
-            onPressed:
-                () => showContactSellerSheet(context, l, note: _message.text),
+            loading: _startingChat,
+            onPressed: () => _startChat(l),
+          ),
+          // Only when the seller opted in and published a valid number.
+          if (l.phone != null) ...[
+            SizedBox(height: 10.h),
+            PhoneContactButtons(
+              phone: l.phone!,
+              whatsAppLabel: 'WhatsApp seller',
+              whatsAppMessage: whatsAppListingMessage(l),
+            ),
+          ],
+          SizedBox(height: 4.h),
+          Center(
+            child: TextButton.icon(
+              key: const ValueKey('share_copy'),
+              onPressed:
+                  () => showContactSellerSheet(context, l, note: _message.text),
+              icon: Icon(
+                Iconsax.share,
+                size: 16.sp,
+                color: AppColors.textSecondary,
+              ),
+              label: Text('Share / copy instead', style: AppText.label),
+            ),
           ),
         ],
       ),

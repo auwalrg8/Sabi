@@ -10,10 +10,14 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
+import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_image.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/phone_contact.dart';
+import 'package:sabi_wallet/services/nostr/media_upload_service.dart';
 
 /// Field errors for the listing form; empty when valid.
 class ListingFormErrors {
@@ -22,6 +26,7 @@ class ListingFormErrors {
   final String? category;
   final String? location;
   final String? description;
+  final String? phone;
 
   const ListingFormErrors({
     this.title,
@@ -29,6 +34,7 @@ class ListingFormErrors {
     this.category,
     this.location,
     this.description,
+    this.phone,
   });
 
   bool get isValid =>
@@ -36,8 +42,13 @@ class ListingFormErrors {
       price == null &&
       category == null &&
       location == null &&
-      description == null;
+      description == null &&
+      phone == null;
 }
+
+/// Copy under the "Show my number" switch.
+const String kPhonePublicWarning =
+    "Your number becomes public on Nostr and can't be fully removed later.";
 
 const int kMaxListingImages = 4;
 const int kMaxTitleInput = 100;
@@ -62,6 +73,8 @@ ListingFormErrors validateListingForm({
   required bool priceInSats,
   required String? category,
   required String location,
+  String phone = '',
+  bool showPhone = false,
 }) {
   String? priceError;
   final amount = parsePriceInput(price);
@@ -89,6 +102,15 @@ ListingFormErrors validateListingForm({
         description.length > kMaxDescriptionInput
             ? 'Description is too long'
             : null,
+    // The number only matters when it will be published.
+    phone:
+        !showPhone
+            ? null
+            : phone.trim().isEmpty
+            ? 'Enter your number, or switch off "Show my number"'
+            : !PhoneNumber.isValid(phone)
+            ? kPhoneInvalid
+            : null,
   );
 }
 
@@ -97,6 +119,9 @@ class _ImageSlot {
   String? url;
   Uint8List? bytes;
   bool uploading;
+
+  /// Media server that stored the photo (from the upload, else the URL).
+  String? host;
 }
 
 /// Create a new listing, or edit [existing] (same `d` tag, so the new
@@ -117,6 +142,16 @@ class _CreateEditListingScreenState
   final _description = TextEditingController();
   final _price = TextEditingController();
   final _location = TextEditingController();
+  final _phone = TextEditingController();
+
+  /// Opt-in: publish the number as a `phone` tag. Off by default.
+  bool _showPhone = false;
+
+  /// Saved default number (E.164), loaded from the marketplace prefs.
+  String? _savedPhone;
+
+  /// Save the typed number as the default after publishing.
+  bool _rememberPhone = false;
   bool _inSats = false;
   String? _category;
   ListingCondition? _condition;
@@ -132,8 +167,13 @@ class _CreateEditListingScreenState
   @override
   void initState() {
     super.initState();
+    _loadSavedPhone();
     final e = widget.existing;
     if (e == null) return;
+    if (e.phone != null) {
+      _phone.text = PhoneNumber.display(e.phone!);
+      _showPhone = true;
+    }
     _title.text = e.title;
     _description.text = e.content;
     _location.text = e.location;
@@ -158,8 +198,20 @@ class _CreateEditListingScreenState
     }
   }
 
+  Future<void> _loadSavedPhone() async {
+    final saved = await ref.read(marketplacePrefsProvider).phoneNumber();
+    if (!mounted) return;
+    setState(() {
+      _savedPhone = saved;
+      if (saved != null && _phone.text.trim().isEmpty) {
+        _phone.text = PhoneNumber.display(saved);
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _phone.dispose();
     _title.dispose();
     _description.dispose();
     _price.dispose();
@@ -174,6 +226,8 @@ class _CreateEditListingScreenState
     priceInSats: _inSats,
     category: _category,
     location: _location.text,
+    phone: _phone.text,
+    showPhone: _showPhone,
   );
 
   void _revalidate() {
@@ -257,42 +311,94 @@ class _CreateEditListingScreenState
     }
   }
 
-  // Images: picked with image_picker (already a dependency) and uploaded to
-  // nostr.build through NostrProfileService.uploadImageBytes, the helper the
-  // profile editor uses. Only the resulting https URL goes into the listing.
-  // Re-encoding with maxWidth/imageQuality normally drops EXIF (incl. GPS),
-  // but that is platform behaviour and not verified here.
+  // Images: picked with image_picker, then prepared (longest side <= 1600 px,
+  // JPEG, EXIF/GPS stripped) and uploaded by MediaUploadService through
+  // NostrProfileService.uploadMedia: nostr.build over NIP-96 with NIP-98
+  // auth, then Blossom fallbacks. Only the resulting https URL goes into the
+  // listing. The picker's own resize is a first pass that also converts
+  // HEIC to JPEG on iOS/Android and keeps memory down for huge photos.
+  bool _picking = false;
+
+  void _snack(String text) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(text)));
+
   Future<void> _addImage() async {
-    if (_images.length >= kMaxListingImages) return;
+    if (_picking || _images.length >= kMaxListingImages) return;
+    _picking = true;
     XFile? file;
+    Uint8List? bytes;
     try {
+      // Android 13+ uses the system Photo Picker (no storage permission);
+      // the plugin copies content:// URIs to a cache file, so reading the
+      // XFile's bytes works for gallery, cloud and SD-card photos alike.
       file = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         maxWidth: 1600,
         maxHeight: 1600,
-        imageQuality: 80,
+        imageQuality: 85,
+        requestFullMetadata: false,
       );
+      if (file != null) bytes = await file.readAsBytes();
+    } on PlatformException catch (e) {
+      LoggerService.warn('Image pick failed: ${e.code}');
+      if (mounted) {
+        _snack(
+          e.code.contains('access_denied')
+              ? 'Allow photo access in Settings to add photos.'
+              : 'Couldn\'t open that photo. Try another one.',
+        );
+      }
     } catch (e) {
-      LoggerService.warn('Image pick failed: $e');
+      LoggerService.warn('Image pick failed: ${e.runtimeType}');
+      if (mounted) _snack('Couldn\'t open that photo. Try another one.');
+    } finally {
+      _picking = false;
     }
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
+    // Cancelled, unreadable, or the form was closed meanwhile.
+    if (file == null || bytes == null || bytes.isEmpty || !mounted) return;
+    if (_images.length >= kMaxListingImages) return;
+
     final slot = _ImageSlot(bytes: bytes, uploading: true);
     setState(() => _images.add(slot));
     final upload = ref.read(listingImageUploaderProvider);
-    final url = await upload(bytes, file.name);
+    MediaUploadResult result;
+    try {
+      result = await upload(bytes, file.name);
+    } catch (e) {
+      LoggerService.warn('Photo upload threw: ${e.runtimeType}');
+      result = const MediaUploadResult.failure(
+        MediaUploadError(MediaUploadErrorReason.allServersFailed),
+      );
+    }
     if (!mounted) return;
+    final url = result.url;
     setState(() {
       slot.uploading = false;
       if (url == null || !url.startsWith('https://')) {
         _images.remove(slot);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo upload failed. Try again.')),
-        );
       } else {
-        slot.url = url;
+        slot
+          ..url = url
+          ..host = result.serverHost;
       }
     });
+    if (url == null || !url.startsWith('https://')) {
+      _snack(
+        'Photo upload failed: '
+        '${result.error?.label ?? MediaUploadErrorReason.badResponse.label}',
+      );
+    }
+  }
+
+  /// Where the photos live, for the caption under the photo grid.
+  String _photoHostsText() {
+    final hosts = <String>{
+      for (final i in _images)
+        if (i.url != null)
+          (i.host ?? Uri.tryParse(i.url!)?.host ?? '').trim(),
+    }..remove('');
+    return hosts.isEmpty ? 'an open media server' : hosts.join(' and ');
   }
 
   Future<void> _publish() async {
@@ -336,13 +442,24 @@ class _CreateEditListingScreenState
       ],
       status: ListingStatus.active,
       expiration: DateTime.now().add(Duration(days: _expiryDays)),
+      // Only published when the seller opted in (validated above); an edit
+      // with the switch off removes the tag.
+      phone: _showPhone ? PhoneNumber.normalise(_phone.text) : null,
+      clearPhone: !_showPhone,
     );
+    final typedPhone = PhoneNumber.normalise(_phone.text);
+    final rememberPhone =
+        _rememberPhone && typedPhone != null && typedPhone != _savedPhone;
 
     setState(() => _publishing = true);
     try {
       final published = await ref
           .read(marketplaceServiceProvider)
           .publishListing(listing);
+      if (rememberPhone) {
+        await ref.read(marketplacePrefsProvider).setPhoneNumber(typedPhone);
+        ref.invalidate(savedPhoneNumberProvider);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -517,14 +634,15 @@ class _CreateEditListingScreenState
                       style: AppText.caption,
                     ),
                   ),
+                  ..._phoneSection(),
                   _label('Photos (up to $kMaxListingImages)'),
                   _photos(),
                   Padding(
                     padding: EdgeInsets.only(top: 6.h),
                     child: Text(
-                      'Photos are uploaded to nostr.build and are public. '
-                      'Avoid faces, documents and anything showing where '
-                      'you live.',
+                      'Photos are uploaded to ${_photoHostsText()} and are '
+                      'public (location data is removed first). Avoid faces, '
+                      'documents and anything showing where you live.',
                       style: AppText.caption,
                     ),
                   ),
@@ -557,6 +675,56 @@ class _CreateEditListingScreenState
         ),
       ),
     );
+  }
+
+  List<Widget> _phoneSection() {
+    final typed = PhoneNumber.normalise(_phone.text);
+    final canRemember = typed != null && typed != _savedPhone;
+    return [
+      _label('Phone / WhatsApp number (optional)'),
+      SabiTextField(
+        key: const ValueKey('listing_phone'),
+        controller: _phone,
+        hint: kPhoneHint,
+        icon: Iconsax.call,
+        keyboardType: TextInputType.phone,
+        inputFormatters: kPhoneInputFormatters,
+        error: _errors.phone != null,
+        onChanged: (_) {
+          setState(() {});
+          _revalidate();
+        },
+      ),
+      _error(_errors.phone),
+      SwitchListTile(
+        key: const ValueKey('listing_show_phone'),
+        contentPadding: EdgeInsets.zero,
+        value: _showPhone,
+        activeThumbColor: AppColors.primary,
+        onChanged: (v) {
+          setState(() => _showPhone = v);
+          _revalidate();
+        },
+        title: Text('Show my number on this listing', style: AppText.title),
+        subtitle: Text(
+          '$kPhonePublicWarning Buyers can also reach you privately in '
+          'chat, where you can share your number with one person.',
+          style: AppText.caption,
+        ),
+      ),
+      if (canRemember)
+        CheckboxListTile(
+          key: const ValueKey('listing_remember_phone'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _rememberPhone,
+          onChanged: (v) => setState(() => _rememberPhone = v ?? false),
+          title: Text(
+            'Save as my default number (only on this phone)',
+            style: AppText.label,
+          ),
+        ),
+    ];
   }
 
   Widget _label(String text) => Padding(

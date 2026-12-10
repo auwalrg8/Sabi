@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:sabi_wallet/features/nostr/services/nostr_debug_service.dart';
 import 'package:sabi_wallet/features/nostr/data/nostr_relay_client.dart';
 import 'package:sabi_wallet/services/nostr/relay_pool_manager.dart';
+import 'package:sabi_wallet/services/nostr/nostr_event_signer.dart';
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart'
     as profile_v2;
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -294,7 +296,7 @@ class NostrService {
     try {
       _debug.info('RELAY', 'Initializing Nostr in read-only mode...');
       // Generate a temporary key just for connecting to relays (won't be saved)
-      final tempPrivateKey = generatePrivateKey();
+      final tempPrivateKey = NostrKeys.generatePrivateKey();
       _nostr = Nostr(privateKey: tempPrivateKey);
 
       // Add relays for read-only access
@@ -381,10 +383,9 @@ class NostrService {
         _initialized = true;
       }
 
-      // generatePrivateKey() returns a hex private key
-      final hexPrivateKey = generatePrivateKey();
-      // getPublicKey() expects hex and returns hex public key
-      final hexPublicKey = getPublicKey(hexPrivateKey);
+      // NostrKeys (not nostr_dart): always a 64-char x-only pubkey.
+      final hexPrivateKey = NostrKeys.generatePrivateKey();
+      final hexPublicKey = NostrKeys.publicKey(hexPrivateKey);
 
       // Convert to bech32 format for storage and display
       final nsec = _hexToNsec(hexPrivateKey);
@@ -488,7 +489,7 @@ class NostrService {
       // Initialize Nostr - need to convert nsec to hex for nostr_dart
       final hexPrivateKey = _nsecToHex(nsec);
       if (hexPrivateKey != null) {
-        final hexPublicKey = getPublicKey(hexPrivateKey);
+        final hexPublicKey = NostrKeys.publicKey(hexPrivateKey);
         // Also store hex keys for NostrProfileService compatibility
         await _storage.write(key: _hexPrivKey, value: hexPrivateKey);
         await _storage.write(key: _hexPubKey, value: hexPublicKey);
@@ -600,40 +601,22 @@ class NostrService {
         receiverHexPubkey: targetHexPubkey,
       );
 
-      // Get our pubkey - derive from private key
-      final myHexPubkey = getPublicKey(hexPrivateKey);
-
-      // Create DM event (kind 4)
-      final event = Event(
-        myHexPubkey,
-        4, // NIP-04 encrypted DM kind
-        [
+      // Build and sign the kind 4 event (NostrEventSigner: correct for keys
+      // whose pubkey starts with zero hex digits, unlike nostr_dart).
+      final eventJson = NostrEventSigner.signEventJson(
+        privateKeyHex: hexPrivateKey,
+        kind: 4, // NIP-04 encrypted DM kind
+        tags: [
           ['p', targetHexPubkey],
         ],
-        encryptedContent,
+        content: encryptedContent,
       );
+      final eventId = eventJson['id'] as String;
 
-      // Sign event manually using nostr_dart signer
-      final signer = Nostr(privateKey: hexPrivateKey);
-      signer.sendEvent(event); // This signs and sends via websocket
-
-      // Also publish via relay pool for more reliable delivery
       final relayPool = RelayPoolManager();
       if (!relayPool.isInitialized) {
         await relayPool.init();
       }
-
-      final eventJson = {
-        'id': event.id,
-        'pubkey': myHexPubkey,
-        'created_at': event.createdAt,
-        'kind': 4,
-        'tags': [
-          ['p', targetHexPubkey],
-        ],
-        'content': encryptedContent,
-        'sig': event.sig,
-      };
 
       final successCount = await relayPool.publish(eventJson);
       _debug.info('DM', 'Published to relay pool', '$successCount relays');
@@ -641,9 +624,9 @@ class NostrService {
       _debug.success(
         'DM',
         'Encrypted DM sent',
-        'event id: ${event.id.substring(0, 8)}...',
+        'event id: ${eventId.substring(0, 8)}...',
       );
-      return event.id;
+      return eventId;
     } catch (e) {
       _debug.error('DM', 'Error sending encrypted DM', e.toString());
       rethrow;
@@ -931,7 +914,7 @@ class NostrService {
       }
 
       // Now get the public key using the hex private key
-      final hexPublicKey = getPublicKey(hexPrivateKey);
+      final hexPublicKey = NostrKeys.publicKey(hexPrivateKey);
 
       // Convert hex public key to npub (bech32)
       return _hexToNpub(hexPublicKey);
@@ -1344,32 +1327,25 @@ class NostrService {
         return false;
       }
 
-      // Get user's public key
-      final npub = await getNpub();
-      final userPubkey = npub != null ? npubToHex(npub) : null;
-      if (userPubkey == null) {
-        _debug.error('TOGGLE_FOLLOW', 'Failed to get user pubkey');
-        return false;
-      }
-
       // Build kind-3 event with new follows
       final tags = newFollows.map((p) => ['p', p]).toList();
 
-      // Use nostr_dart's sendEvent via _nostr instance
+      // Use nostr_dart's relay pool via _nostr instance (signed with
+      // NostrEventSigner: the pubkey is derived from the private key, so it is
+      // correct even if an older build stored a truncated npub).
       if (_nostr == null) {
         await reinitialize();
       }
 
       if (_nostr != null) {
-        // Create event using Event constructor: (pubkey, kind, tags, content)
-        final event = Event(
-          userPubkey, // pubkey
-          3, // kind-3 = contact list
-          tags.cast<List<String>>(), // tags
-          '', // content is empty for kind-3
+        final event = NostrEventSigner.signEventJson(
+          privateKeyHex: privateKeyHex,
+          kind: 3, // kind-3 = contact list
+          tags: tags,
+          content: '', // content is empty for kind-3
         );
 
-        _nostr!.sendEvent(event);
+        await _nostr!.pool.send(['EVENT', event]);
 
         // Update cache
         await _storage.write(key: _followsKey, value: newFollows.join(','));
