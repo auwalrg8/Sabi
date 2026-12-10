@@ -73,6 +73,23 @@ class MeltResult {
   });
 }
 
+/// What an encoded token claims, read offline (the mint is not contacted and
+/// the proofs are not verified).
+class TokenInfo {
+  final int amountSats;
+  final String mintUrl;
+
+  /// False when the token's mint is not on the allow-list. Such tokens must
+  /// not be claimed automatically (docs/SAKO_SPEC.md D6).
+  final bool mintAllowed;
+
+  const TokenInfo({
+    required this.amountSats,
+    required this.mintUrl,
+    required this.mintAllowed,
+  });
+}
+
 /// Errors raised by a [CashuWallet].
 class CashuException implements Exception {
   final CashuErrorCode code;
@@ -93,6 +110,22 @@ enum CashuErrorCode {
   invalidToken,
   tokenAlreadySpent,
   invalidInvoice,
+
+  /// The mint is not on the allow-list (only the test mint during the beta).
+  mintNotAllowed,
+
+  /// The mint could not be reached (no connection, timeout, HTTP 5xx).
+  network,
+
+  /// Minting or receiving would push the ecash balance over the beta cap.
+  balanceCapExceeded,
+
+  /// The Lightning payment that funds a mint quote failed or is still
+  /// pending.
+  lightningPaymentFailed,
+
+  /// Anything unexpected (storage, bad mint response, bug).
+  unknown,
 }
 
 /// A Cashu wallet bound to a single mint.
@@ -115,6 +148,10 @@ abstract class CashuWallet {
   /// Create an encoded token (e.g. `cashuB...`) worth [amountSats] to give to
   /// someone else. The amount leaves this wallet's balance.
   Future<String> sendToken(int amountSats);
+
+  /// Read an encoded token offline: claimed amount and issuing mint.
+  /// Throws [CashuErrorCode.invalidToken] if it cannot be parsed.
+  Future<TokenInfo> decodeToken(String token);
 
   /// Claim an encoded token into this wallet. Returns the amount received.
   Future<int> receiveToken(String token);

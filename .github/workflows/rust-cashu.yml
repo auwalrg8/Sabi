@@ -1,0 +1,56 @@
+name: Rust (sabi_cashu)
+
+on:
+  push:
+    paths:
+      - "rust/sabi_cashu/**"
+      - ".github/workflows/rust-cashu.yml"
+  pull_request:
+    paths:
+      - "rust/sabi_cashu/**"
+      - ".github/workflows/rust-cashu.yml"
+
+concurrency:
+  group: rust-cashu-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: fmt, clippy, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: rust/sabi_cashu
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/sabi_cashu
+
+      # Only the dev-dependencies need protoc: the in-process test mint
+      # (cdk "mint" feature) pulls in cdk-signatory, whose build script
+      # compiles gRPC protos. The library itself does not.
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+
+      # --all-features turns on `unlisted-mints`, which the in-process mint
+      # integration tests need (the local mint is not allow-listed).
+      - name: Test
+        run: cargo test --all-features --locked

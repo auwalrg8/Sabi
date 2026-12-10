@@ -14,7 +14,17 @@ import 'package:sabi_wallet/core/services/logger_service.dart';
 /// - Public endpoints for data/tv variations (no auth required)
 /// - Better error codes and messages
 class VtuApiService {
-  static final http.Client _client = http.Client();
+  static http.Client _client = http.Client();
+
+  /// Test seam: swap the HTTP client (e.g. for `MockClient` from
+  /// `package:http/testing.dart`). Pass null to restore a real client.
+  /// Also drops the in-memory JWT so each test starts unauthenticated.
+  @visibleForTesting
+  static void debugSetHttpClient(http.Client? client) {
+    _client = client ?? http.Client();
+    _cachedToken = null;
+    _tokenExpiry = null;
+  }
 
   // Token storage keys
   static const String _tokenKey = 'vtu_jwt_token';

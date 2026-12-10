@@ -581,7 +581,7 @@ packages:
     source: hosted
     version: "2.6.1"
   flutter_rust_bridge:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: flutter_rust_bridge
       sha256: ec69331e2335ab4d456c0a9fc700892c2c85b72b9c0cb39df3ecfe8833d5d5c8
@@ -1254,6 +1254,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.27.7"
+  sabi_cashu_ffi:
+    dependency: "direct main"
+    description:
+      path: rust_builder
+      relative: true
+    source: path
+    version: "0.0.1"
   share_plus:
     dependency: "direct main"
     description:

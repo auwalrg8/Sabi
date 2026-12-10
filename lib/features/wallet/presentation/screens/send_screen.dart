@@ -12,6 +12,7 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/core/widgets/widgets.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/recipient.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
+import 'package:sabi_wallet/features/wallet/domain/recipient_parser.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/contact_service.dart';
@@ -144,37 +145,28 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       return;
     }
 
-    RecipientType type;
-    bool isBtcAddress = false;
-
-    // Check for Bitcoin address first
-    if (BreezSparkService.looksLikeBitcoinAddress(input)) {
-      type = RecipientType.lightning; // tracked separately via isBtcAddress
-      isBtcAddress = true;
-    } else if (input.startsWith('npub')) {
-      type = RecipientType.npub;
-    } else if (input.contains('@') && input.contains('.')) {
-      type = RecipientType.lnAddress;
-    } else if (input.toLowerCase().startsWith('lnbc') ||
-        input.toLowerCase().startsWith('bcrt') ||
-        input.toLowerCase().startsWith('lntb')) {
-      type = RecipientType.lightning;
-    } else if (RegExp(r'^\+?\d{6,}$').hasMatch(input)) {
-      type = RecipientType.phone;
-    } else if (input.startsWith('@')) {
-      type = RecipientType.sabiName;
-    } else {
-      type = RecipientType.lightning;
-    }
-
-    final parsedInvoiceSats = _parseBolt11AmountSats(input);
+    final parsed = parseRecipient(input);
+    final isBtcAddress = parsed.isBitcoinAddress;
+    final type = switch (parsed.kind) {
+      ParsedRecipientKind.lightningInvoice ||
+      ParsedRecipientKind.bitcoinAddress => RecipientType.lightning,
+      ParsedRecipientKind.lightningAddress => RecipientType.lnAddress,
+      ParsedRecipientKind.npub => RecipientType.npub,
+      ParsedRecipientKind.sabiName => RecipientType.sabiName,
+      ParsedRecipientKind.phone => RecipientType.phone,
+      ParsedRecipientKind.unknown => RecipientType.lightning,
+    };
+    final parsedInvoiceSats =
+        parsed.kind == ParsedRecipientKind.lightningInvoice
+            ? parsed.amountSats
+            : null;
     setState(() {
       _isBitcoinAddress = isBtcAddress;
       _bitcoinPrepareResponse = null; // Reset when recipient changes
       _bitcoinFeeError = null;
       _recipient = Recipient(
-        name: isBtcAddress ? 'Bitcoin address' : input,
-        identifier: input,
+        name: isBtcAddress ? 'Bitcoin address' : parsed.value,
+        identifier: parsed.value,
         type: type,
       );
       if (parsedInvoiceSats != null) {
@@ -218,37 +210,6 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   double _parsedAmount() {
     final cleaned = _amountText.replaceAll(',', '').trim();
     return double.tryParse(cleaned) ?? 0;
-  }
-
-  int? _parseBolt11AmountSats(String invoice) {
-    final normalized = invoice.trim().toLowerCase();
-    final match = RegExp(
-      r'^ln(?:bc|tb|bcrt)(\d+)([munp]?)',
-    ).firstMatch(normalized);
-    if (match == null) return null;
-    final digits = match.group(1);
-    final unit = match.group(2);
-    if (digits == null || digits.isEmpty) return null;
-    final amountValue = double.tryParse(digits);
-    if (amountValue == null || amountValue <= 0) return null;
-    final sats =
-        (amountValue * _bolt11UnitMultiplier(unit) * 100000000).round();
-    return sats > 0 ? sats : null;
-  }
-
-  double _bolt11UnitMultiplier(String? unit) {
-    switch (unit?.toLowerCase()) {
-      case 'm':
-        return 0.001;
-      case 'u':
-        return 0.000001;
-      case 'n':
-        return 0.000000001;
-      case 'p':
-        return 0.000000000001;
-      default:
-        return 1;
-    }
   }
 
   int _amountSats() {

@@ -595,34 +595,11 @@ class NostrService {
         throw Exception('Could not decode private key');
       }
 
-      // Compute proper ECDH shared secret for NIP-04
-      final sharedSecret = _computeECDHSharedSecret(
-        hexPrivateKey,
-        targetHexPubkey,
+      final encryptedContent = encryptDM(
+        message: message,
+        senderHexPrivateKey: hexPrivateKey,
+        receiverHexPubkey: targetHexPubkey,
       );
-      if (sharedSecret == null) {
-        throw Exception('Failed to compute shared secret');
-      }
-      final keyBytes = Uint8List.fromList(sharedSecret);
-
-      // Generate random IV
-      final random = Random.secure();
-      final ivBytes = Uint8List(16);
-      for (int i = 0; i < 16; i++) {
-        ivBytes[i] = random.nextInt(256);
-      }
-
-      // Encrypt with AES-256-CBC
-      final key = encrypt.Key(keyBytes);
-      final iv = encrypt.IV(ivBytes);
-      final encrypter = encrypt.Encrypter(
-        encrypt.AES(key, mode: encrypt.AESMode.cbc),
-      );
-      final encrypted = encrypter.encrypt(message, iv: iv);
-
-      // NIP-04 format: base64(encrypted)?iv=base64(iv)
-      final encryptedContent =
-          '${encrypted.base64}?iv=${base64Encode(ivBytes)}';
 
       // Build and sign the kind 4 event (NostrEventSigner: correct for keys
       // whose pubkey starts with zero hex digits, unlike nostr_dart).
@@ -654,6 +631,43 @@ class NostrService {
       _debug.error('DM', 'Error sending encrypted DM', e.toString());
       rethrow;
     }
+  }
+
+  /// Encrypt [message] NIP-04 style: AES-256-CBC keyed by the ECDH shared
+  /// x-coordinate, formatted as `base64(ciphertext)?iv=base64(iv)`.
+  /// Throws if the shared secret cannot be computed.
+  static String encryptDM({
+    required String message,
+    required String senderHexPrivateKey,
+    required String receiverHexPubkey,
+  }) {
+    // Compute proper ECDH shared secret for NIP-04
+    final sharedSecret = _computeECDHSharedSecret(
+      senderHexPrivateKey,
+      receiverHexPubkey,
+    );
+    if (sharedSecret == null) {
+      throw Exception('Failed to compute shared secret');
+    }
+    final keyBytes = Uint8List.fromList(sharedSecret);
+
+    // Generate random IV
+    final random = Random.secure();
+    final ivBytes = Uint8List(16);
+    for (int i = 0; i < 16; i++) {
+      ivBytes[i] = random.nextInt(256);
+    }
+
+    // Encrypt with AES-256-CBC
+    final key = encrypt.Key(keyBytes);
+    final iv = encrypt.IV(ivBytes);
+    final encrypter = encrypt.Encrypter(
+      encrypt.AES(key, mode: encrypt.AESMode.cbc),
+    );
+    final encrypted = encrypter.encrypt(message, iv: iv);
+
+    // NIP-04 format: base64(encrypted)?iv=base64(iv)
+    return '${encrypted.base64}?iv=${base64Encode(ivBytes)}';
   }
 
   /// Decrypt a NIP-04 style encrypted message

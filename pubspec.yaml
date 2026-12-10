@@ -74,6 +74,13 @@ dependencies:
   pointycastle: ^3.9.1
   url_launcher: ^6.3.3
 
+  # Ecash beta: CDK (rust/sabi_cashu) via flutter_rust_bridge. The version is
+  # pinned to the codegen that produced lib/features/cashu/bridge/generated
+  # (and matches the version Breez SDK Spark already resolves).
+  flutter_rust_bridge: 2.13.0
+  sabi_cashu_ffi:
+    path: rust_builder
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
