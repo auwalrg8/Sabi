@@ -10,3 +10,8 @@ verbose_logging: true
 # - Perl (for OpenSSL compilation)
 #
 # CargoKit automatically adds -Wl,-z,max-page-size=16384 for arm64-v8a and x86_64
+
+# sabi_cashu_ffi (ecash, rust_builder/) publishes no precompiled binaries
+# (rust/sabi_cashu_ffi has no cargokit.yaml), so cargokit always builds it
+# from source with rustup, for Android and iOS. On a Mac run
+# `just ios-rust-targets` once (see docs/CASHU.md, "iOS").

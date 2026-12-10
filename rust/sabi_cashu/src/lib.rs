@@ -19,11 +19,21 @@
 //! ## Mint allow-list
 //!
 //! Following `docs/SAKO_SPEC.md` (D6, D7, A3), the wallet only opens against
-//! a mint in [`ALLOWED_MINT_URLS`]. For now that list holds only the test mint
-//! [`DEFAULT_MINT_URL`] (testnut sats are not real). Any other URL is
-//! rejected with [`CashuError::MintNotAllowed`]. The `unlisted-mints` Cargo
-//! feature (off by default, for tests only) adds
-//! `SabiCashu::new_unlisted`, which skips the check.
+//! a mint the **caller** lists. The app keeps that list (the test mint
+//! [`DEFAULT_MINT_URL`] plus mints the user added after reviewing them) and
+//! passes it to every constructor, to [`SabiCashu::for_mint`] and to
+//! [`decode_token`]. Anything not in the list is rejected with
+//! [`CashuError::MintNotAllowed`]; an empty list rejects everything. Only
+//! `https://` entries count. The `unlisted-mints` Cargo feature (off by
+//! default, for tests only) adds `SabiCashu::new_unlisted` and
+//! `SabiCashu::for_mint_unlisted`, which skip the check.
+//!
+//! ## Several mints, one seed and one database
+//!
+//! A [`SabiCashu`] is bound to one mint. [`SabiCashu::for_mint`] opens a
+//! sibling wallet for another mint that shares the same seed and the same
+//! SQLite database (CDK keys proofs and NUT-13 counters by mint and keyset,
+//! so the mints stay separate). Each mint's balance is its own.
 //!
 //! ## Balance cap
 //!
@@ -84,22 +94,23 @@ pub const SEED_LEN: usize = 64;
 /// real beta are not chosen yet (spec open question 5).
 pub const DEFAULT_MINT_URL: &str = "https://testnut.cashudevkit.org";
 
-/// Mints the wallet may open against. Contains only the test mint for now
-/// (spec A3, D6). URLs are compared after trimming whitespace and trailing
-/// `/` and ignoring ASCII case.
-pub const ALLOWED_MINT_URLS: &[&str] = &[DEFAULT_MINT_URL];
-
-/// Normalise a mint URL for allow-list comparison.
-fn normalise_mint_url(url: &str) -> String {
+/// Normalise a mint URL for allow-list comparison: trim whitespace and
+/// trailing `/`, ignore ASCII case.
+pub fn normalise_mint_url(url: &str) -> String {
     url.trim().trim_end_matches('/').to_ascii_lowercase()
 }
 
-/// Whether `mint_url` is in [`ALLOWED_MINT_URLS`] (after normalisation).
-pub fn is_mint_allowed(mint_url: &str) -> bool {
+/// Whether `mint_url` is in the caller-supplied `allowed_mints` (after
+/// [`normalise_mint_url`] on both sides). Entries that are not `https://`
+/// never match, so a plain-HTTP mint can't be allowed by mistake.
+pub fn is_mint_allowed<S: AsRef<str>>(mint_url: &str, allowed_mints: &[S]) -> bool {
     let wanted = normalise_mint_url(mint_url);
-    ALLOWED_MINT_URLS
+    if wanted.is_empty() || !wanted.starts_with("https://") {
+        return false;
+    }
+    allowed_mints
         .iter()
-        .any(|allowed| normalise_mint_url(allowed) == wanted)
+        .any(|allowed| normalise_mint_url(allowed.as_ref()) == wanted)
 }
 
 /// Read an encoded token (`cashuA...` / `cashuB...`) offline: its claimed
@@ -107,9 +118,15 @@ pub fn is_mint_allowed(mint_url: &str) -> bool {
 /// proofs. Used by the app to enforce the balance cap and to warn about
 /// unknown mints before redeeming.
 ///
+/// `mint_allowed` is checked against the caller's `allowed_mints` (the same
+/// list the wallet constructors take).
+///
 /// Fails with `invalidToken` for unparsable tokens and for units other than
 /// `sat`.
-pub fn decode_token(token: &str) -> Result<TokenSummary, CashuError> {
+pub fn decode_token<S: AsRef<str>>(
+    token: &str,
+    allowed_mints: &[S],
+) -> Result<TokenSummary, CashuError> {
     let invalid = |msg: &str| CashuError::wallet(CashuErrorCode::InvalidToken, msg);
     let token = token.trim();
     if token.is_empty() {
@@ -128,7 +145,7 @@ pub fn decode_token(token: &str) -> Result<TokenSummary, CashuError> {
         .mint_url()
         .map_err(|_| invalid("token has no single mint"))?
         .to_string();
-    let mint_allowed = is_mint_allowed(&mint_url);
+    let mint_allowed = is_mint_allowed(&mint_url, allowed_mints);
     Ok(TokenSummary {
         amount_sats: u64::from(amount),
         mint_url,
@@ -143,6 +160,10 @@ pub fn decode_token(token: &str) -> Result<TokenSummary, CashuError> {
 pub struct SabiCashu {
     wallet: Wallet,
     mint_url: String,
+    // Shared with sibling wallets from `for_mint`.
+    db: Arc<WalletSqliteDatabase>,
+    // Kept to open sibling wallets; wiped on drop. Never formatted.
+    seed: Zeroizing<[u8; SEED_LEN]>,
 }
 
 // Deliberately hand-written: `cdk::wallet::Wallet`'s derived `Debug` includes
@@ -166,24 +187,25 @@ impl SabiCashu {
     /// with an empty passphrase, as CDK derives it.
     ///
     /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
-    /// [`ALLOWED_MINT_URLS`]. This does not contact the mint.
-    pub async fn from_mnemonic(
+    /// `allowed_mints`. This does not contact the mint.
+    pub async fn from_mnemonic<S: AsRef<str>>(
         db_path: &str,
         mint_url: &str,
         mnemonic: &str,
+        allowed_mints: &[S],
     ) -> Result<Self, CashuError> {
-        require_allowed_mint(mint_url)?;
+        require_allowed_mint(mint_url, allowed_mints)?;
         let seed = mnemonic::seed_from_mnemonic(mnemonic)?;
         Self::open(db_path, mint_url, seed.as_slice()).await
     }
 
     /// [`SabiCashu::from_mnemonic`] against [`DEFAULT_MINT_URL`] (the test
-    /// mint).
+    /// mint), with an allow-list of just that mint.
     pub async fn from_mnemonic_default_mint(
         db_path: &str,
         mnemonic: &str,
     ) -> Result<Self, CashuError> {
-        Self::from_mnemonic(db_path, DEFAULT_MINT_URL, mnemonic).await
+        Self::from_mnemonic(db_path, DEFAULT_MINT_URL, mnemonic, &[DEFAULT_MINT_URL]).await
     }
 
     /// Open (or create) a wallet from a raw 64-byte seed.
@@ -196,10 +218,41 @@ impl SabiCashu {
     /// the wallet's lifetime (CDK does not zeroize it).
     ///
     /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
-    /// [`ALLOWED_MINT_URLS`]. This does not contact the mint.
-    pub async fn new(db_path: &str, mint_url: &str, seed: &[u8]) -> Result<Self, CashuError> {
-        require_allowed_mint(mint_url)?;
+    /// `allowed_mints`. This does not contact the mint.
+    pub async fn new<S: AsRef<str>>(
+        db_path: &str,
+        mint_url: &str,
+        seed: &[u8],
+        allowed_mints: &[S],
+    ) -> Result<Self, CashuError> {
+        require_allowed_mint(mint_url, allowed_mints)?;
         Self::open(db_path, mint_url, seed).await
+    }
+
+    /// A wallet for another mint that shares this wallet's seed and SQLite
+    /// database. Proofs, quotes and NUT-13 counters are kept per mint by
+    /// CDK, so balances stay separate.
+    ///
+    /// Fails with [`CashuError::MintNotAllowed`] if `mint_url` is not in
+    /// `allowed_mints`. This does not contact the mint.
+    pub fn for_mint<S: AsRef<str>>(
+        &self,
+        mint_url: &str,
+        allowed_mints: &[S],
+    ) -> Result<Self, CashuError> {
+        require_allowed_mint(mint_url, allowed_mints)?;
+        self.sibling(mint_url)
+    }
+
+    /// Like [`SabiCashu::for_mint`] but **skips the mint allow-list**. Only
+    /// with the test-only `unlisted-mints` feature.
+    #[cfg(feature = "unlisted-mints")]
+    pub fn for_mint_unlisted(&self, mint_url: &str) -> Result<Self, CashuError> {
+        self.sibling(mint_url)
+    }
+
+    fn sibling(&self, mint_url: &str) -> Result<Self, CashuError> {
+        Self::build(self.db.clone(), mint_url, &self.seed)
     }
 
     /// Like [`SabiCashu::new`] but **skips the mint allow-list**.
@@ -227,24 +280,33 @@ impl SabiCashu {
         let mut seed_buf: Zeroizing<[u8; SEED_LEN]> = Zeroizing::new([0u8; SEED_LEN]);
         seed_buf.copy_from_slice(seed);
 
-        let url = MintUrl::from_str(mint_url.trim())
-            .map_err(|e| CashuError::internal(format!("invalid mint url: {e}")))?;
-
         let db = WalletSqliteDatabase::new(db_path)
             .await
             .map_err(|e| CashuError::internal(format!("opening wallet database: {e}")))?;
+        Self::build(Arc::new(db), mint_url, &seed_buf)
+    }
+
+    fn build(
+        db: Arc<WalletSqliteDatabase>,
+        mint_url: &str,
+        seed: &Zeroizing<[u8; SEED_LEN]>,
+    ) -> Result<Self, CashuError> {
+        let url = MintUrl::from_str(mint_url.trim())
+            .map_err(|e| CashuError::internal(format!("invalid mint url: {e}")))?;
 
         let wallet = WalletBuilder::new()
             .mint_url(url.clone())
             .unit(CurrencyUnit::Sat)
-            .localstore(Arc::new(db))
-            .seed(*seed_buf)
+            .localstore(db.clone())
+            .seed(**seed)
             .build()
             .map_err(|e| map_cdk_error(e, Op::Open))?;
 
         Ok(Self {
             wallet,
             mint_url: url.to_string(),
+            db,
+            seed: Zeroizing::new(**seed),
         })
     }
 
@@ -434,8 +496,11 @@ impl SabiCashu {
     }
 }
 
-fn require_allowed_mint(mint_url: &str) -> Result<(), CashuError> {
-    if is_mint_allowed(mint_url) {
+fn require_allowed_mint<S: AsRef<str>>(
+    mint_url: &str,
+    allowed_mints: &[S],
+) -> Result<(), CashuError> {
+    if is_mint_allowed(mint_url, allowed_mints) {
         return Ok(());
     }
     Err(CashuError::MintNotAllowed {
@@ -497,7 +562,7 @@ mod tests {
 
     #[test]
     fn decode_token_reads_amount_and_mint_offline() {
-        let s = decode_token(&format!("  {TEST_TOKEN_10}\n"));
+        let s = decode_token(&format!("  {TEST_TOKEN_10}\n"), TESTNUT_ONLY);
         assert_eq!(
             s,
             Ok(TokenSummary {
@@ -512,7 +577,7 @@ mod tests {
     fn decode_token_rejects_garbage_and_non_sat_units() {
         for t in ["", "  ", "hello", "cashuBnotbase64!!", TEST_TOKEN_USD] {
             assert_eq!(
-                decode_token(t).err().and_then(|e| e.code()),
+                decode_token(t, TESTNUT_ONLY).err().and_then(|e| e.code()),
                 Some(CashuErrorCode::InvalidToken),
                 "{t}"
             );
@@ -543,10 +608,29 @@ mod tests {
         }
     }
 
+    const TESTNUT_ONLY: &[&str] = &[DEFAULT_MINT_URL];
+    const USER_MINT: &str = "https://mint.example.com/Bitcoin";
+    const NONE: &[&str] = &[];
+
     #[test]
-    fn allow_list_is_only_the_test_mint() {
-        assert_eq!(ALLOWED_MINT_URLS, &["https://testnut.cashudevkit.org"]);
+    fn default_mint_is_the_test_mint() {
         assert_eq!(DEFAULT_MINT_URL, "https://testnut.cashudevkit.org");
+    }
+
+    #[test]
+    fn decode_token_uses_the_caller_allow_list() {
+        let allowed = |list: &[&str]| {
+            decode_token(TEST_TOKEN_10, list)
+                .map(|s| s.mint_allowed)
+                .ok()
+        };
+        assert_eq!(allowed(TESTNUT_ONLY), Some(true));
+        assert_eq!(allowed(NONE), Some(false));
+        assert_eq!(allowed(&[USER_MINT]), Some(false));
+        assert_eq!(
+            allowed(&[USER_MINT, "https://testnut.cashudevkit.org/"]),
+            Some(true)
+        );
     }
 
     #[test]
@@ -558,7 +642,7 @@ mod tests {
             "HTTPS://TestNut.CashuDevKit.org/",
             "  https://testnut.cashudevkit.org \n",
         ] {
-            assert!(is_mint_allowed(url), "{url:?}");
+            assert!(is_mint_allowed(url, TESTNUT_ONLY), "{url:?}");
         }
         for url in [
             "",
@@ -566,38 +650,108 @@ mod tests {
             "https://testnut.cashudevkit.org.evil.com",
             "https://testnut.cashudevkit.org/extra",
             "https://evil.com/https://testnut.cashudevkit.org",
-            "https://mint.minibits.cash/Bitcoin",
+            USER_MINT,
             DEAD_MINT,
         ] {
-            assert!(!is_mint_allowed(url), "{url:?}");
+            assert!(!is_mint_allowed(url, TESTNUT_ONLY), "{url:?}");
         }
+    }
+
+    #[test]
+    fn allow_list_is_supplied_by_the_caller() {
+        // Nothing is allowed by default, not even the test mint.
+        assert!(!is_mint_allowed(DEFAULT_MINT_URL, NONE));
+        let list = vec![DEFAULT_MINT_URL.to_owned(), USER_MINT.to_owned()];
+        assert!(is_mint_allowed(USER_MINT, &list));
+        assert!(is_mint_allowed("https://MINT.example.com/bitcoin/", &list));
+        assert!(is_mint_allowed(DEFAULT_MINT_URL, &list));
+        assert!(!is_mint_allowed("https://mint.example.com", &list));
+        assert!(!is_mint_allowed("https://other.example.com", &list));
+    }
+
+    #[test]
+    fn plain_http_entries_never_match() {
+        assert!(!is_mint_allowed(DEAD_MINT, &[DEAD_MINT]));
+        assert!(!is_mint_allowed(
+            "http://mint.example.com",
+            &["http://mint.example.com"]
+        ));
     }
 
     #[tokio::test]
     async fn constructors_reject_unlisted_mints() {
         let url = " https://mint.example.com/ ";
-        let err = SabiCashu::new(":memory:", url, &SEED).await.err();
+        let err = SabiCashu::new(":memory:", url, &SEED, TESTNUT_ONLY)
+            .await
+            .err();
         assert_eq!(
             rejected_url(err).as_deref(),
             Some("https://mint.example.com/")
         );
-        let err = SabiCashu::new(":memory:", DEAD_MINT, &SEED).await.err();
+        let err = SabiCashu::new(":memory:", DEAD_MINT, &SEED, &[DEAD_MINT])
+            .await
+            .err();
         assert_eq!(rejected_url(err).as_deref(), Some(DEAD_MINT));
-        let err = SabiCashu::from_mnemonic(":memory:", url, ABANDON_12)
+        let err = SabiCashu::from_mnemonic(":memory:", url, ABANDON_12, TESTNUT_ONLY)
             .await
             .err();
         assert!(rejected_url(err).is_some());
-        let err = SabiCashu::new(":memory:", "not a url", &SEED).await.err();
+        let err = SabiCashu::new(":memory:", DEFAULT_MINT_URL, &SEED, NONE)
+            .await
+            .err();
+        assert!(rejected_url(err).is_some());
+        let err = SabiCashu::new(":memory:", "not a url", &SEED, TESTNUT_ONLY)
+            .await
+            .err();
+        assert!(rejected_url(err).is_some());
+    }
+
+    #[tokio::test]
+    async fn constructors_accept_a_user_added_mint_without_network() {
+        let list = [DEFAULT_MINT_URL, USER_MINT];
+        let w = SabiCashu::from_mnemonic(":memory:", USER_MINT, ABANDON_12, &list).await;
+        assert!(w.is_ok(), "{:?}", w.err());
+    }
+
+    #[tokio::test]
+    #[allow(clippy::expect_used)]
+    async fn for_mint_checks_the_allow_list_and_keeps_balances_apart() {
+        let list = [DEFAULT_MINT_URL, USER_MINT];
+        let base = SabiCashu::new(":memory:", DEFAULT_MINT_URL, &SEED, &list)
+            .await
+            .expect("open");
+        let other = base.for_mint(USER_MINT, &list).expect("sibling");
+        assert_eq!(other.mint_url(), "https://mint.example.com/Bitcoin");
+        assert_eq!(base.mint_url(), "https://testnut.cashudevkit.org");
+        assert_eq!(other.balance().await.ok(), Some(0));
+        assert_eq!(base.balance().await.ok(), Some(0));
+        assert!(Arc::ptr_eq(&base.db, &other.db), "shares the database");
+
+        let err = base.for_mint("https://evil.example.com", &list).err();
+        assert_eq!(
+            rejected_url(err).as_deref(),
+            Some("https://evil.example.com")
+        );
+        let err = base.for_mint(USER_MINT, TESTNUT_ONLY).err();
+        assert!(rejected_url(err).is_some());
+        let err = base.for_mint(DEFAULT_MINT_URL, NONE).err();
         assert!(rejected_url(err).is_some());
     }
 
     #[tokio::test]
     async fn constructors_accept_the_test_mint_without_network() {
-        let w = SabiCashu::new(":memory:", "https://TESTNUT.cashudevkit.org/", &SEED).await;
+        let w = SabiCashu::new(
+            ":memory:",
+            "https://TESTNUT.cashudevkit.org/",
+            &SEED,
+            TESTNUT_ONLY,
+        )
+        .await;
         assert!(w.is_ok(), "{:?}", w.err());
         let w = SabiCashu::from_mnemonic_default_mint(":memory:", ABANDON_12).await;
         assert!(w.is_ok(), "{:?}", w.err());
-        let w = SabiCashu::from_mnemonic(":memory:", DEFAULT_MINT_URL, ABANDON_12).await;
+        let w =
+            SabiCashu::from_mnemonic(":memory:", DEFAULT_MINT_URL, ABANDON_12, TESTNUT_ONLY).await;
         assert!(w.is_ok(), "{:?}", w.err());
     }
 
@@ -619,7 +773,7 @@ mod tests {
     async fn rejects_wrong_seed_length() {
         for len in [0usize, 32, 63, 65] {
             let seed = vec![1u8; len];
-            let err = SabiCashu::new(":memory:", DEFAULT_MINT_URL, &seed)
+            let err = SabiCashu::new(":memory:", DEFAULT_MINT_URL, &seed, TESTNUT_ONLY)
                 .await
                 .err();
             let is_internal = matches!(err, Some(CashuError::Internal { .. }));

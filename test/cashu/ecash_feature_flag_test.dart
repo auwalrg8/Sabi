@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('ecash-beta-banner')), findsOneWidget);
-    expect(find.textContaining('Beta – test mint only'), findsOneWidget);
+    expect(find.textContaining('Beta – ecash is custodial'), findsOneWidget);
     expect(find.textContaining('custodial to the mint'), findsOneWidget);
     expect(find.text('No ecash activity yet.'), findsOneWidget);
 

@@ -14,14 +14,27 @@ class SeedPhraseSecurity {
   static const _channel = MethodChannel('com.sabi.app/background');
 
   /// Block screenshots, screen recording and the recent-apps preview while a
-  /// recovery phrase is on screen (Android FLAG_SECURE). No-op elsewhere.
+  /// recovery phrase is on screen. Android: FLAG_SECURE (MainActivity.kt).
+  /// iOS: a blur shield while the screen is recorded/mirrored or the app is
+  /// not active (AppDelegate.swift `SecureScreenShield`; iOS cannot block a
+  /// screenshot itself). No-op on other platforms and safe if the native
+  /// side is missing.
   static Future<void> enableSecureScreen() => _setSecure(true);
 
   /// Re-allow screenshots once the recovery phrase is no longer visible.
   static Future<void> disableSecureScreen() => _setSecure(false);
 
+  /// Platforms with a native `setSecureScreen` handler.
+  @visibleForTesting
+  static bool supportsSecureScreen(
+    TargetPlatform platform, {
+    bool web = kIsWeb,
+  }) =>
+      !web &&
+      (platform == TargetPlatform.android || platform == TargetPlatform.iOS);
+
   static Future<void> _setSecure(bool secure) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (!supportsSecureScreen(defaultTargetPlatform)) return;
     try {
       await _channel.invokeMethod('setSecureScreen', {'secure': secure});
     } catch (e) {

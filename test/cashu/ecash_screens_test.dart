@@ -154,7 +154,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('ecash-test-sats-chip')), findsOneWidget);
       final cap = tester.widget<Text>(find.byKey(const Key('ecash-cap')));
-      expect(cap.data, 'Beta limit: 100,000 sats (about ₦20,000)');
+      expect(cap.data, 'Beta limit (all mints): 100,000 sats (about ₦20,000)');
 
       await tester.tap(find.byKey(const Key('ecash-action-mint')));
       await tester.pumpAndSettle();

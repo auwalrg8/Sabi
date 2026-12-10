@@ -13,10 +13,15 @@ class FakeCashuWallet implements CashuWallet {
   FakeCashuWallet({
     this.mintUrl = 'https://fake-mint.invalid',
     this.autoPayAfterChecks,
+    this.allowedMints,
     FakeCashuLedger? ledger,
     DateTime Function()? clock,
   }) : _ledger = ledger ?? FakeCashuLedger(),
        _now = clock ?? DateTime.now;
+
+  /// The allow-list used by [decodeToken] (like the Rust `decode_token`).
+  /// Null: only this wallet's own mint is allowed.
+  List<String> Function()? allowedMints;
 
   static const String tokenPrefix = 'cashuFake';
 
@@ -120,7 +125,14 @@ class FakeCashuWallet implements CashuWallet {
     return TokenInfo(
       amountSats: payload.amount,
       mintUrl: tokenMint,
-      mintAllowed: tokenMint == mintUrl,
+      mintAllowed:
+          allowedMints == null
+              ? tokenMint == mintUrl
+              : allowedMints!().any(
+                (m) =>
+                    m.toLowerCase().replaceAll(RegExp(r'/+$'), '') ==
+                    tokenMint.toLowerCase().replaceAll(RegExp(r'/+$'), ''),
+              ),
     );
   }
 

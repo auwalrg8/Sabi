@@ -109,16 +109,17 @@ impl From<sabi_cashu::MeltResult> for EcashMeltResult {
     }
 }
 
-/// The only mint the beta may use (`https://testnut.cashudevkit.org`).
+/// The beta's default (test) mint, `https://testnut.cashudevkit.org`.
 #[frb(sync)]
 pub fn default_mint_url() -> String {
     sabi_cashu::DEFAULT_MINT_URL.to_string()
 }
 
-/// Same check the wallet constructor applies.
+/// Same check the wallet constructors apply, against the caller's list of
+/// user-approved mints.
 #[frb(sync)]
-pub fn is_mint_allowed(mint_url: String) -> bool {
-    sabi_cashu::is_mint_allowed(&mint_url)
+pub fn is_mint_allowed(mint_url: String, allowed_mints: Vec<String>) -> bool {
+    sabi_cashu::is_mint_allowed(&mint_url, &allowed_mints)
 }
 
 /// A fresh 12-word English BIP-39 phrase from OS randomness, for the
@@ -138,11 +139,15 @@ pub struct EcashTokenSummary {
     pub mint_allowed: bool,
 }
 
-/// Decode a `cashuA`/`cashuB` token offline. Throws `invalidToken` for
-/// garbage or non-sat tokens.
+/// Decode a `cashuA`/`cashuB` token offline. `mint_allowed` is checked
+/// against `allowed_mints`. Throws `invalidToken` for garbage or non-sat
+/// tokens.
 #[frb(sync)]
-pub fn decode_token(token: String) -> Result<EcashTokenSummary, EcashError> {
-    let s = sabi_cashu::decode_token(&token)?;
+pub fn decode_token(
+    token: String,
+    allowed_mints: Vec<String>,
+) -> Result<EcashTokenSummary, EcashError> {
+    let s = sabi_cashu::decode_token(&token, &allowed_mints)?;
     Ok(EcashTokenSummary {
         amount_sats: s.amount_sats,
         mint_url: s.mint_url,
@@ -158,14 +163,29 @@ pub struct EcashWallet {
 
 impl EcashWallet {
     /// Open (or create) the wallet in the SQLite file `db_path`. Refuses any
-    /// mint outside the allow-list with code `mintNotAllowed`.
+    /// mint not in `allowed_mints` with code `mintNotAllowed`.
     pub async fn open(
         db_path: String,
         mint_url: String,
         mnemonic: String,
+        allowed_mints: Vec<String>,
     ) -> Result<EcashWallet, EcashError> {
         let mnemonic = Zeroizing::new(mnemonic);
-        let inner = SabiCashu::from_mnemonic(&db_path, &mint_url, mnemonic.as_str()).await?;
+        let inner =
+            SabiCashu::from_mnemonic(&db_path, &mint_url, mnemonic.as_str(), &allowed_mints)
+                .await?;
+        Ok(EcashWallet { inner })
+    }
+
+    /// A wallet for another mint sharing this wallet's key and database
+    /// (balances stay per mint). Refuses any mint not in `allowed_mints`.
+    #[frb(sync)]
+    pub fn for_mint(
+        &self,
+        mint_url: String,
+        allowed_mints: Vec<String>,
+    ) -> Result<EcashWallet, EcashError> {
+        let inner = self.inner.for_mint(&mint_url, &allowed_mints)?;
         Ok(EcashWallet { inner })
     }
 
@@ -243,12 +263,27 @@ mod tests {
         assert_eq!(e.code, "internal");
     }
 
+    fn testnut() -> Vec<String> {
+        vec![default_mint_url()]
+    }
+
     #[test]
-    fn mint_allow_list_is_test_mint_only() {
+    fn mint_allow_list_comes_from_the_caller() {
         assert_eq!(default_mint_url(), "https://testnut.cashudevkit.org");
-        assert!(is_mint_allowed("https://testnut.cashudevkit.org/".into()));
+        assert!(is_mint_allowed(
+            "https://testnut.cashudevkit.org/".into(),
+            testnut()
+        ));
+        assert!(!is_mint_allowed(default_mint_url(), vec![]));
+        let user = "https://mint.example.com".to_string();
+        assert!(!is_mint_allowed(user.clone(), testnut()));
+        assert!(is_mint_allowed(
+            user.clone(),
+            vec![default_mint_url(), user.clone()]
+        ));
         assert!(!is_mint_allowed(
-            "https://mint.minibits.cash/Bitcoin".into()
+            "http://mint.example.com".into(),
+            vec!["http://mint.example.com".into()]
         ));
     }
 
@@ -263,7 +298,7 @@ mod tests {
     #[test]
     fn decode_token_rejects_garbage() {
         assert_eq!(
-            decode_token("nope".into()).err().unwrap().code,
+            decode_token("nope".into(), testnut()).err().unwrap().code,
             "invalidToken"
         );
     }
@@ -271,15 +306,38 @@ mod tests {
     #[tokio::test]
     async fn open_rejects_unlisted_mint() {
         let m = generate_mnemonic().unwrap();
-        let r = EcashWallet::open(":memory:".into(), "https://evil.example".into(), m).await;
+        let r = EcashWallet::open(
+            ":memory:".into(),
+            "https://evil.example".into(),
+            m.clone(),
+            testnut(),
+        )
+        .await;
         let err = r.err().unwrap();
+        assert_eq!(err.code, "mintNotAllowed");
+        let r = EcashWallet::open(":memory:".into(), default_mint_url(), m, vec![]).await;
+        assert_eq!(r.err().unwrap().code, "mintNotAllowed");
+    }
+
+    #[tokio::test]
+    async fn for_mint_opens_user_mints_only() {
+        let m = generate_mnemonic().unwrap();
+        let user = "https://mint.example.com".to_string();
+        let list = vec![default_mint_url(), user.clone()];
+        let w = EcashWallet::open(":memory:".into(), default_mint_url(), m, list.clone())
+            .await
+            .unwrap();
+        let other = w.for_mint(user.clone(), list).unwrap();
+        assert_eq!(other.mint_url(), "https://mint.example.com");
+        assert_eq!(other.balance().await.unwrap(), 0);
+        let err = w.for_mint(user, testnut()).err().unwrap();
         assert_eq!(err.code, "mintNotAllowed");
     }
 
     #[tokio::test]
     async fn open_test_mint_offline_and_zero_amount_is_invalid() {
         let m = generate_mnemonic().unwrap();
-        let w = EcashWallet::open(":memory:".into(), default_mint_url(), m)
+        let w = EcashWallet::open(":memory:".into(), default_mint_url(), m, testnut())
             .await
             .unwrap();
         assert_eq!(w.mint_url(), "https://testnut.cashudevkit.org");

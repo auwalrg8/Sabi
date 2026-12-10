@@ -8,28 +8,47 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
-/// The only mint the beta may use (`https://testnut.cashudevkit.org`).
+/// The beta's default (test) mint, `https://testnut.cashudevkit.org`.
 String defaultMintUrl() => RustLib.instance.api.crateApiEcashDefaultMintUrl();
 
-/// Same check the wallet constructor applies.
-bool isMintAllowed({required String mintUrl}) =>
-    RustLib.instance.api.crateApiEcashIsMintAllowed(mintUrl: mintUrl);
+/// Same check the wallet constructors apply, against the caller's list of
+/// user-approved mints.
+bool isMintAllowed({
+  required String mintUrl,
+  required List<String> allowedMints,
+}) => RustLib.instance.api.crateApiEcashIsMintAllowed(
+  mintUrl: mintUrl,
+  allowedMints: allowedMints,
+);
 
 /// A fresh 12-word English BIP-39 phrase from OS randomness, for the
 /// separate ecash seed. The caller must put it straight into secure storage.
 String generateMnemonic() =>
     RustLib.instance.api.crateApiEcashGenerateMnemonic();
 
-/// Decode a `cashuA`/`cashuB` token offline. Throws `invalidToken` for
-/// garbage or non-sat tokens.
-EcashTokenSummary decodeToken({required String token}) =>
-    RustLib.instance.api.crateApiEcashDecodeToken(token: token);
+/// Decode a `cashuA`/`cashuB` token offline. `mint_allowed` is checked
+/// against `allowed_mints`. Throws `invalidToken` for garbage or non-sat
+/// tokens.
+EcashTokenSummary decodeToken({
+  required String token,
+  required List<String> allowedMints,
+}) => RustLib.instance.api.crateApiEcashDecodeToken(
+  token: token,
+  allowedMints: allowedMints,
+);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<EcashWallet>>
 abstract class EcashWallet implements RustOpaqueInterface {
   Future<BigInt> balance();
 
   Future<EcashMintQuote> checkMintQuote({required String quoteId});
+
+  /// A wallet for another mint sharing this wallet's key and database
+  /// (balances stay per mint). Refuses any mint not in `allowed_mints`.
+  EcashWallet forMint({
+    required String mintUrl,
+    required List<String> allowedMints,
+  });
 
   Future<EcashMeltResult> melt({required String quoteId});
 
@@ -42,15 +61,17 @@ abstract class EcashWallet implements RustOpaqueInterface {
   String get mintUrl;
 
   /// Open (or create) the wallet in the SQLite file `db_path`. Refuses any
-  /// mint outside the allow-list with code `mintNotAllowed`.
+  /// mint not in `allowed_mints` with code `mintNotAllowed`.
   static Future<EcashWallet> open({
     required String dbPath,
     required String mintUrl,
     required String mnemonic,
+    required List<String> allowedMints,
   }) => RustLib.instance.api.crateApiEcashEcashWalletOpen(
     dbPath: dbPath,
     mintUrl: mintUrl,
     mnemonic: mnemonic,
+    allowedMints: allowedMints,
   );
 
   Future<BigInt> receiveToken({required String token});

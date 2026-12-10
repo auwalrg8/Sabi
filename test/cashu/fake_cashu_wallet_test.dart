@@ -2,9 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/features/cashu/data/fake_cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 
-Matcher throwsCashu(CashuErrorCode code) => throwsA(
-  isA<CashuException>().having((e) => e.code, 'code', code),
-);
+Matcher throwsCashu(CashuErrorCode code) =>
+    throwsA(isA<CashuException>().having((e) => e.code, 'code', code));
 
 void main() {
   late FakeCashuWallet wallet;
@@ -32,8 +31,10 @@ void main() {
     test('paid quote mints once and credits balance', () async {
       final quote = await wallet.mintQuote(500);
       wallet.simulatePayment(quote.id);
-      expect((await wallet.checkMintQuote(quote.id)).state,
-          MintQuoteState.paid);
+      expect(
+        (await wallet.checkMintQuote(quote.id)).state,
+        MintQuoteState.paid,
+      );
       expect(await wallet.mint(quote.id), 500);
       expect(await wallet.balance(), 500);
       await expectLater(
@@ -125,8 +126,7 @@ void main() {
       expect(await wallet.balance(), 50000);
     });
 
-    test('needs amount plus fee reserve, and quotes are single-use',
-        () async {
+    test('needs amount plus fee reserve, and quotes are single-use', () async {
       await fund(wallet, 1000);
       final quote = await wallet.meltQuote('lnbc10u1pfake'); // 1000 sats
       await expectLater(

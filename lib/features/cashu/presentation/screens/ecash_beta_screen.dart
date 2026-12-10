@@ -6,16 +6,19 @@ import 'package:intl/intl.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_limits.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_flow_screens.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_mint_screens.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_recovery_screens.dart';
 
 /// Label required on every ecash beta screen.
 const ecashBetaLabel =
-    'Beta – test mint only, ecash is custodial to the mint. '
-    'Test sats are not real money.';
+    'Beta – ecash is custodial to the mint: the mint holds the sats. '
+    'Test-mint sats are not real money.';
 
 /// "Ecash (beta)" home: balance, actions and activity. Only reachable when
 /// `FeatureFlags.ecashBeta` is on.
@@ -25,6 +28,12 @@ class EcashBetaScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final service = ref.watch(ecashServiceProvider);
+    final recovery = service.hasValue ? ref.watch(ecashRecoveryProvider) : null;
+    void walletReplaced() {
+      ref.invalidate(ecashServiceProvider);
+      ref.invalidate(ecashRecoveryProvider);
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -36,7 +45,14 @@ class EcashBetaScreen extends ConsumerWidget {
             ),
             Expanded(
               child: service.when(
-                data: (s) => EcashHome(service: s),
+                data:
+                    (s) => EcashHome(
+                      // New key after a restore: start from scratch.
+                      key: ObjectKey(s),
+                      service: s,
+                      recovery: recovery?.valueOrNull,
+                      onWalletReplaced: walletReplaced,
+                    ),
                 loading:
                     () => const Center(
                       child: CircularProgressIndicator(
@@ -84,9 +100,21 @@ class EcashBetaBanner extends StatelessWidget {
 }
 
 class EcashHome extends StatefulWidget {
-  const EcashHome({super.key, required this.service});
+  const EcashHome({
+    super.key,
+    required this.service,
+    this.recovery,
+    this.onWalletReplaced,
+  });
 
   final EcashService service;
+
+  /// Backup/restore of the recovery words; null while loading (the banner
+  /// and the menu are hidden until then).
+  final EcashRecovery? recovery;
+
+  /// Called after a restore replaced the wallet on this device.
+  final VoidCallback? onWalletReplaced;
 
   @override
   State<EcashHome> createState() => _EcashHomeState();
@@ -94,9 +122,13 @@ class EcashHome extends StatefulWidget {
 
 class _EcashHomeState extends State<EcashHome> {
   int? _balance;
+  int? _total;
   int? _cap;
   List<EcashHistoryEntry> _history = const [];
   String? _error;
+
+  /// Null until known; the banner only shows once it is known to be false.
+  bool? _backedUp;
 
   EcashService get _service => widget.service;
 
@@ -106,10 +138,100 @@ class _EcashHomeState extends State<EcashHome> {
     _load(resume: true);
   }
 
+  @override
+  void didUpdateWidget(EcashHome old) {
+    super.didUpdateWidget(old);
+    if (old.recovery != widget.recovery) _loadBackup();
+  }
+
+  Future<void> _loadBackup() async {
+    final recovery = widget.recovery;
+    if (recovery == null) return;
+    try {
+      final at = await recovery.backedUpAt();
+      if (mounted) setState(() => _backedUp = at != null);
+    } catch (_) {
+      // Unknown: keep the banner hidden rather than nag on a storage error.
+    }
+  }
+
+  Future<void> _openBackup() async {
+    final recovery = widget.recovery;
+    if (recovery == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => EcashBackupScreen(recovery: recovery),
+      ),
+    );
+    await _loadBackup();
+  }
+
+  Future<void> _openRestore() async {
+    final recovery = widget.recovery;
+    if (recovery == null) return;
+    final replaced = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder:
+            (_) => EcashRestoreScreen(
+              recovery: recovery,
+              service: _service,
+              onBackUpFirst: _openBackup,
+            ),
+      ),
+    );
+    if (replaced == true) {
+      widget.onWalletReplaced?.call();
+    } else {
+      await _load();
+    }
+  }
+
+  Future<void> _openMenu() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 12.h),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Ecash recovery words', style: AppText.h2),
+                  SizedBox(height: 16.h),
+                  _MenuOption(
+                    key: const Key('ecash-menu-backup'),
+                    icon: Iconsax.shield_tick,
+                    label: 'Back up recovery words',
+                    onTap: () => Navigator.pop(ctx, 'backup'),
+                  ),
+                  SizedBox(height: 10.h),
+                  _MenuOption(
+                    key: const Key('ecash-menu-restore'),
+                    icon: Iconsax.refresh,
+                    label: 'Restore from recovery words',
+                    onTap: () => Navigator.pop(ctx, 'restore'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'backup':
+        await _openBackup();
+      case 'restore':
+        await _openRestore();
+    }
+  }
+
   Future<void> _load({bool resume = false}) async {
     try {
       if (resume) await _service.resumePendingMints();
       final balance = await _service.balance();
+      final total = await _service.totalBalance();
       final history = await _service.history();
       int? cap;
       try {
@@ -117,9 +239,11 @@ class _EcashHomeState extends State<EcashHome> {
       } catch (_) {
         cap = null;
       }
+      await _loadBackup();
       if (!mounted) return;
       setState(() {
         _balance = balance;
+        _total = total;
         _history = history;
         _cap = cap;
         _error = null;
@@ -139,6 +263,7 @@ class _EcashHomeState extends State<EcashHome> {
   @override
   Widget build(BuildContext context) {
     final profile = _service.mintProfile;
+    final manyMints = _service.mintList.mints.length > 1;
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => _load(resume: true),
@@ -146,6 +271,10 @@ class _EcashHomeState extends State<EcashHome> {
         padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
         children: [
           const EcashBetaBanner(),
+          if (widget.recovery != null && _backedUp == false) ...[
+            SizedBox(height: 12.h),
+            EcashNotBackedUpBanner(onTap: _openBackup),
+          ],
           SizedBox(height: 16.h),
           SabiCard(
             child: Column(
@@ -162,6 +291,15 @@ class _EcashHomeState extends State<EcashHome> {
                         label: 'Test sats',
                         tone: SabiTone.yellow,
                       ),
+                    if (widget.recovery != null) ...[
+                      SizedBox(width: 8.w),
+                      SabiHeaderButton(
+                        key: const Key('ecash-menu'),
+                        icon: Iconsax.more,
+                        tooltip: 'Recovery words',
+                        onTap: _openMenu,
+                      ),
+                    ],
                   ],
                 ),
                 SizedBox(height: 6.h),
@@ -171,21 +309,54 @@ class _EcashHomeState extends State<EcashHome> {
                   suffix: profile.isTestMint ? ' test sats' : ' sats',
                   size: 32.sp,
                 ),
+                if (manyMints && _total != null) ...[
+                  SizedBox(height: 4.h),
+                  Text(
+                    'All mints: ${sabiSats(_total!)}',
+                    key: const Key('ecash-total-balance'),
+                    style: AppText.caption,
+                  ),
+                ],
                 SizedBox(height: 10.h),
                 Text(
                   _cap == null
-                      ? 'Beta limit: about ${EcashLimits.betaCapNgnLabel}'
-                      : 'Beta limit: ${sabiSats(_cap!)} '
+                      ? 'Beta limit (all mints): about '
+                          '${EcashLimits.betaCapNgnLabel}'
+                      : 'Beta limit (all mints): ${sabiSats(_cap!)} '
                           '(about ${EcashLimits.betaCapNgnLabel})',
                   key: const Key('ecash-cap'),
                   style: AppText.caption,
                 ),
-                SizedBox(height: 2.h),
-                Text(
-                  profile.isTestMint
-                      ? 'Mint: ${profile.host} (test mint)'
-                      : 'Mint: ${profile.host}',
-                  style: AppText.caption,
+                SizedBox(height: 8.h),
+                InkWell(
+                  key: const Key('ecash-mints'),
+                  onTap: () => _open(EcashMintsScreen(service: _service)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          profile.isTestMint
+                              ? 'Mint: ${profile.host} (test mint)'
+                              : 'Mint: ${profile.host}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption,
+                        ),
+                      ),
+                      Text(
+                        'Change',
+                        style: AppText.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        Iconsax.arrow_right_3,
+                        size: 14.sp,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -242,13 +413,76 @@ class _EcashHomeState extends State<EcashHome> {
                 padding: EdgeInsets.only(bottom: 8.h),
                 child: EcashHistoryRow(
                   entry: e,
-                  testMint: e.testMint ?? profile.isTestMint,
+                  // Old rows without a flag were all on the test mint.
+                  testMint: e.testMint ?? true,
                 ),
               ),
         ],
       ),
     );
   }
+}
+
+class _MenuOption extends StatelessWidget {
+  const _MenuOption({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SabiCard(
+    onTap: onTap,
+    padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+    child: Row(
+      children: [
+        SabiToneIcon(icon: icon, tone: SabiTone.purple),
+        SizedBox(width: 12.w),
+        Expanded(child: Text(label, style: AppText.title)),
+      ],
+    ),
+  );
+}
+
+/// Shown on the Ecash screen while the recovery words are not backed up.
+class EcashNotBackedUpBanner extends StatelessWidget {
+  const EcashNotBackedUpBanner({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SabiCard(
+    key: const Key('ecash-not-backed-up'),
+    onTap: onTap,
+    padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+    borderColor: AppColors.accentRed.withValues(alpha: 0.4),
+    child: Row(
+      children: [
+        const SabiToneIcon(icon: Iconsax.shield_cross, tone: SabiTone.red),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Ecash not backed up', style: AppText.title),
+              SizedBox(height: 2.h),
+              Text(
+                'Back up your 12 ecash recovery words so you can get your '
+                'ecash back if you lose this phone.',
+                style: AppText.caption,
+              ),
+            ],
+          ),
+        ),
+        Icon(Iconsax.arrow_right_3, size: 18.sp, color: AppColors.textMuted),
+      ],
+    ),
+  );
 }
 
 /// One activity row. Failed rows are red with a "Failed" chip and an
@@ -440,7 +674,18 @@ class EcashHistoryRow extends StatelessWidget {
                         'Time',
                         DateFormat('d MMM yyyy, HH:mm').format(entry.time),
                       ),
-                      if (testMint) const SabiDetail('Mint', 'Test mint'),
+                      if (entry.mintUrl != null)
+                        SabiDetail(
+                          'Mint',
+                          testMint
+                              ? 'Test mint'
+                              : entry.mintUrl!.replaceFirst(
+                                RegExp(r'^https://'),
+                                '',
+                              ),
+                        )
+                      else if (testMint)
+                        const SabiDetail('Mint', 'Test mint'),
                     ],
                   ),
                   if (_note != null) ...[

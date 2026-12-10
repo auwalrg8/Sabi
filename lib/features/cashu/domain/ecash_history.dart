@@ -24,6 +24,10 @@ class EcashHistoryEntry {
   /// Lightning payment). Null for entries written before this was recorded.
   final bool? testMint;
 
+  /// Mint this happened at. Null for entries written before several mints
+  /// were supported (those were all on the test mint).
+  final String? mintUrl;
+
   const EcashHistoryEntry({
     required this.id,
     required this.type,
@@ -34,6 +38,7 @@ class EcashHistoryEntry {
     this.quoteId,
     this.note,
     this.testMint,
+    this.mintUrl,
   });
 
   EcashHistoryEntry copyWith({
@@ -51,6 +56,7 @@ class EcashHistoryEntry {
     quoteId: quoteId,
     note: note ?? this.note,
     testMint: testMint,
+    mintUrl: mintUrl,
   );
 
   Map<String, Object?> toJson() => {
@@ -63,6 +69,7 @@ class EcashHistoryEntry {
     if (quoteId != null) 'quoteId': quoteId,
     if (note != null) 'note': note,
     if (testMint != null) 'testMint': testMint,
+    if (mintUrl != null) 'mintUrl': mintUrl,
   };
 
   static EcashHistoryEntry fromJson(Map<String, Object?> j) =>
@@ -76,5 +83,6 @@ class EcashHistoryEntry {
         quoteId: j['quoteId'] as String?,
         note: j['note'] as String?,
         testMint: j['testMint'] as bool?,
+        mintUrl: j['mintUrl'] as String?,
       );
 }

@@ -9,6 +9,7 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
+import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_mint_screens.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/qr_scanner_screen.dart';
 
 /// Shared scaffold for the ecash flow pages: top bar, beta label, body.
@@ -184,12 +185,16 @@ class _EcashMintScreenState extends State<EcashMintScreen>
                 'Test sats – the test mint hands out free play sats, '
                 'nothing is paid from your wallet.',
           )
-        else
+        else ...[
           Text(
-            'Pays a Lightning invoice from your main Sabi wallet to the '
-            'mint, which issues the same amount of ecash.',
+            'Pays a Lightning invoice from your main Sabi wallet to '
+            '${widget.service.mintProfile.host}, which issues the same '
+            'amount of ecash.',
             style: AppText.body,
           ),
+          SizedBox(height: 12.h),
+          const EcashMintRiskNotice(),
+        ],
         SizedBox(height: 16.h),
         if (_minted != null) ...[
           SabiNotice(
@@ -370,6 +375,21 @@ class _EcashReceiveScreenState extends State<EcashReceiveScreen>
     if (mounted) setState(() => _received = got);
   });
 
+  /// Offer to add an unknown token mint (same checks and risk copy as
+  /// adding a mint from the list), then check the token again.
+  Future<void> _addTokenMint(String mintUrl) async {
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder:
+            (_) => EcashAddMintScreen(
+              service: widget.service,
+              initialUrl: mintUrl,
+            ),
+      ),
+    );
+    if (added == true && mounted) await _inspect(_token.text.trim());
+  }
+
   @override
   Widget build(BuildContext context) {
     final info = _info;
@@ -422,14 +442,23 @@ class _EcashReceiveScreenState extends State<EcashReceiveScreen>
             ),
             SizedBox(height: 16.h),
           ],
-          if (info != null && !info.mintAllowed)
+          if (info != null && !info.mintAllowed) ...[
             const SabiNotice(
+              key: Key('ecash-token-unknown-mint'),
               tone: SabiTone.red,
               message:
-                  'This token is from a mint Sabi does not support. '
-                  'Its value is unknown and it cannot be claimed here.',
-            )
-          else
+                  'This token is from a mint that is not in your list. '
+                  'Its value is unknown and it was not claimed.',
+            ),
+            SizedBox(height: 12.h),
+            SabiButton(
+              key: const Key('ecash-add-token-mint'),
+              label: 'Add this mint?',
+              icon: Iconsax.add,
+              secondary: true,
+              onPressed: busy ? null : () => _addTokenMint(info.mintUrl),
+            ),
+          ] else
             SabiButton(
               key: const Key('ecash-receive-confirm'),
               label:

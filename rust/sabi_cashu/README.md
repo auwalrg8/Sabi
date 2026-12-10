@@ -33,29 +33,33 @@ not set), section 12 point 12 "Keys", and acceptance criteria A3/A4. Note that
 the spec's A6 plans to replace this crate's flutter_rust_bridge route with
 cdk-dart; until that lands, this crate follows the same policies.
 
-## Mint allow-list
+## Mint allow-list (caller-supplied)
 
 - `DEFAULT_MINT_URL = "https://testnut.cashudevkit.org"`: the CDK **test**
   mint. Testnut sats are **not real**.
-- `ALLOWED_MINT_URLS` contains **only** that test mint (spec A3, week 1).
-  No real/third-party mint is chosen yet (spec open question 5).
-- `SabiCashu::new` and `SabiCashu::from_mnemonic` refuse any other mint with
-  `CashuError::MintNotAllowed { mint_url }`, before touching storage or the
-  network. Comparison trims whitespace and trailing `/` and ignores ASCII case
-  (so `HTTPS://TestNut.cashudevkit.org/` matches; `http://…`, other paths and
-  look-alike hosts do not). `is_mint_allowed(url)` exposes the same check.
-- `CashuError::MintNotAllowed` has no counterpart in Dart's `CashuErrorCode`
-  yet. **The Dart bridge must map it explicitly** (an "unknown mint" state per
-  spec D6), not fold it into a generic failure.
+- The allow-list is **supplied by the caller**: the app passes the user's
+  list (the test mint plus mints the user added after reviewing them) to
+  `SabiCashu::new`, `SabiCashu::from_mnemonic`, `SabiCashu::for_mint` and
+  `decode_token`. There is no built-in list; an empty list allows nothing.
+- Any mint not in the list is refused with
+  `CashuError::MintNotAllowed { mint_url }` before touching storage or the
+  network. Comparison trims whitespace and trailing `/` and ignores ASCII
+  case. Only `https://` URLs ever match, even if the caller lists an
+  `http://` one. `is_mint_allowed(url, list)` exposes the same check;
+  `decode_token(token, list)` reports `mint_allowed` against it.
 - Cargo feature **`unlisted-mints`** (off by default) adds
-  `SabiCashu::new_unlisted`, which skips the allow-list. It exists only so the
-  integration tests can talk to a local in-process mint
-  (`required-features = ["unlisted-mints"]` on that test target). The app must
-  never enable it.
+  `SabiCashu::new_unlisted` and `SabiCashu::for_mint_unlisted`, which skip
+  the allow-list, so the integration tests can talk to local in-process
+  mints over plain HTTP. The app must never enable it.
 
-This crate only guards which mint the wallet *opens against*. Showing tokens
-from unknown mints as "worth unknown" and never auto-claiming them (D6) is
-app-layer work.
+## Several mints
+
+A `SabiCashu` is bound to one mint. `wallet.for_mint(url, list)` returns a
+sibling wallet for another mint that shares the **same seed and the same
+SQLite database** (CDK keys proofs, quotes and NUT-13 counters by mint and
+keyset). Balances, sends, receives, melts and `restore()` are per mint. The
+in-process test `two_mints_share_one_seed_and_database` covers two mints in
+one file, reopening it, and restoring both into a fresh database.
 
 ## Balance cap
 
@@ -115,11 +119,11 @@ Return types:
 - `MeltResult { paid, amount_sats, fee_paid_sats, preimage: Option<String> }`
 
 Free functions: `generate_beta_mnemonic() -> Result<BetaMnemonic>`,
-`is_mint_allowed(url) -> bool`, `decode_token(token) -> TokenSummary
-{ amount_sats, mint_url, mint_allowed }` (offline parse, no proof check; the
-app uses it to enforce the balance cap and flag unknown mints before
-redeeming). Constants: `DEFAULT_MINT_URL`,
-`ALLOWED_MINT_URLS`, `SEED_LEN`, `BETA_MNEMONIC_WORDS`.
+`is_mint_allowed(url, allowed) -> bool`, `normalise_mint_url(url)`,
+`decode_token(token, allowed) -> TokenSummary { amount_sats, mint_url,
+mint_allowed }` (offline parse, no proof check; the app uses it to enforce
+the balance cap and flag unknown mints before redeeming). Constants:
+`DEFAULT_MINT_URL`, `SEED_LEN`, `BETA_MNEMONIC_WORDS`.
 
 `expiry_unix` is Unix seconds (`0` if the mint gave none); Dart's `DateTime`
 conversion belongs in the bridge layer.
@@ -134,8 +138,8 @@ conversion belongs in the bridge layer.
   `tokenAlreadySpent`, `invalidInvoice`; `CashuErrorCode::dart_name()` gives
   the Dart name);
 - `Network { message }`: no HTTP response, HTTP 5xx, timeouts;
-- `MintNotAllowed { mint_url }`: the mint is not in `ALLOWED_MINT_URLS`
-  (no Dart code yet; the bridge must map it, see above);
+- `MintNotAllowed { mint_url }`: the mint is not in the caller's
+  allow-list (Dart maps it to `CashuErrorCode.mintNotAllowed`);
 - `Internal { message }`: storage errors, bad configuration (wrong seed
   length, invalid mnemonic, unparsable mint URL), unexpected mint responses.
   Mnemonic errors say *why* (word count, checksum, unknown word) but never
