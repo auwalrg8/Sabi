@@ -7,7 +7,12 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/trade/data/chat_notifications.dart';
+import 'package:sabi_wallet/features/trade/data/chat_store.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/screens/marketplace_screen.dart';
+import 'package:sabi_wallet/services/firebase/firebase_notification_providers.dart';
+import 'package:sabi_wallet/services/firebase_notification_service.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/profile_screen.dart';
 import 'package:sabi_wallet/core/widgets/cards/balance_card.dart';
 
@@ -56,6 +61,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   // Tabs: 0 Home, 1 Trade, 2 Activity, 3 Profile.
   static const _homeTab = 0;
+  static const _tradeTab = 1;
   static const _activityTab = 2;
   static const _profileTab = 3;
 
@@ -73,6 +79,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Chat settings: keeps the background message check scheduled.
+      ref.read(chatSettingsControllerProvider);
+      // App launched by tapping a notification (e.g. a chat message).
+      FirebaseNotificationService().takeLaunchPayload().then(
+        _handleNotificationTap,
+      );
+    });
     // Initialize Breez SDK first, then poll payments
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
@@ -374,8 +388,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     super.dispose();
   }
 
+  /// Routes notification taps: chat notifications open Trade > Messages.
+  void _handleNotificationTap(Map<String, dynamic>? data) {
+    if (!mounted || !isOpenMessagesPayload(data)) return;
+    // Close screens pushed above Home (e.g. an open chat thread).
+    final homeRoute = ModalRoute.of(context);
+    if (homeRoute != null) {
+      Navigator.of(context).popUntil((r) => r == homeRoute);
+    }
+    _selectTab(_tradeTab);
+    ref.read(tradeSectionRequestProvider.notifier).state =
+        MarketplaceSection.messages;
+  }
+
+  /// Chat store and messages around app lifecycle changes: the encrypted
+  /// chat store is closed in the background (so the background message
+  /// check may use it) and messages are re-read / fetched on resume.
+  void _chatLifecycle(AppLifecycleState state) {
+    try {
+      if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached) {
+        HiveChatKeyValue.suspend();
+        // Picks up "notifications on by default after the first DM".
+        ref.read(chatSettingsControllerProvider.notifier).load();
+      } else if (state == AppLifecycleState.resumed) {
+        HiveChatKeyValue.resume();
+        final chat = ref.read(chatControllerProvider.notifier);
+        if (_currentIndex == _tradeTab) {
+          chat.refresh(); // fetch from relays while in Trade
+        } else {
+          chat.load(); // messages stored by the background check
+        }
+      }
+    } catch (e) {
+      LoggerService.warn('Chat lifecycle handling failed: ${e.runtimeType}');
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _chatLifecycle(state);
     if (state == AppLifecycleState.resumed) {
       LoggerService.debug('App resumed - refreshing services...');
       // Refresh suggestions to reflect completed tasks
@@ -415,7 +467,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget _buildTab(int index) {
     if (!_visitedTabs.contains(index)) return const SizedBox.shrink();
     switch (index) {
-      case 1:
+      case _tradeTab:
         return const MarketplaceScreen();
       case _activityTab:
         return const TransactionsScreen(showBackButton: false);
@@ -433,6 +485,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final bool showSkeleton =
         !BreezSparkService.isInitialized || balanceState.isLoading;
     final l10n = AppLocalizations.of(context)!;
+    final unreadMessages = ref.watch(chatUnreadCountProvider);
+    ref.listen<AsyncValue<Map<String, dynamic>>>(
+      fcmNotificationTapProvider,
+      (_, next) => _handleNotificationTap(next.valueOrNull),
+    );
 
     return PopScope(
       canPop: false,
@@ -483,7 +540,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onOpenProfile: () => _selectTab(_profileTab),
               ),
             ),
-            _buildTab(1),
+            _buildTab(_tradeTab),
             _buildTab(_activityTab),
             _buildTab(_profileTab),
           ],
@@ -501,6 +558,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               icon: Iconsax.shop,
               activeIcon: Iconsax.shop5,
               label: l10n.navTrade,
+              badgeCount: unreadMessages,
             ),
             SabiTabItem(
               icon: Iconsax.activity,

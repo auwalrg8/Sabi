@@ -12,6 +12,7 @@ import '../firebase_options.dart';
 import 'firebase/fcm_token_registration_service.dart';
 import 'firebase/firebase_notification_providers.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/trade/data/chat_notifications.dart';
 
 /// Global instance for background isolate use
 /// This ensures the same instance is used after initialization
@@ -416,7 +417,7 @@ class FirebaseNotificationService {
 
     await _localNotifications.initialize(
       initSettings,
-      onDidReceiveNotificationResponse: _onLocalNotificationTap,
+      onDidReceiveNotificationResponse: handleLocalNotificationTap,
     );
 
     LoggerService.info('Local notifications initialized');
@@ -479,6 +480,16 @@ class FirebaseNotificationService {
         description: NotificationChannels.vtuChannelDesc,
         importance: Importance.defaultImportance,
         playSound: true,
+      ),
+    );
+
+    // Messages channel (Trade chat, shown by the background message check)
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        kChatChannelId,
+        kChatChannelName,
+        description: kChatChannelDescription,
+        importance: Importance.high,
       ),
     );
 
@@ -579,8 +590,32 @@ class FirebaseNotificationService {
     _notificationTapController.add(message.data);
   }
 
-  /// Handle local notification tap
-  void _onLocalNotificationTap(NotificationResponse response) {
+  bool _launchPayloadTaken = false;
+
+  /// Payload of the local notification that launched the app (e.g. a chat
+  /// notification shown by the background message check), once; null
+  /// otherwise. Taps while the app runs arrive on [notificationTapStream].
+  Future<Map<String, dynamic>?> takeLaunchPayload() async {
+    if (_launchPayloadTaken) return null;
+    _launchPayloadTaken = true;
+    try {
+      final details = await _localNotifications.getNotificationAppLaunchDetails();
+      final payload = details?.notificationResponse?.payload;
+      if (details?.didNotificationLaunchApp != true || payload == null) {
+        return null;
+      }
+      final data = jsonDecode(payload);
+      return data is Map<String, dynamic> ? data : null;
+    } catch (e) {
+      LoggerService.warn('Launch notification unreadable: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  /// Handle local notification tap. Public so every initialisation of the
+  /// local notifications plugin in the app isolate uses the same handler
+  /// (a later `initialize` without it would drop tap routing).
+  void handleLocalNotificationTap(NotificationResponse response) {
     LoggerService.debug(
       '[Local Tap] Notification tapped (payload: ${response.payload?.length ?? 0} chars)',
     );

@@ -8,13 +8,18 @@ import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_onboarding
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
-/// Returns the user's identity if it can sign listings. Otherwise explains
-/// why one is needed and offers the existing Nostr onboarding flow (create
-/// or import keys). Returns null if the user does not finish it.
+/// What the identity is needed for (only changes the explanation).
+enum IdentityPurpose { sell, chat }
+
+/// Returns the user's identity if it can sign listings and messages.
+/// Otherwise explains why one is needed and offers the existing Nostr
+/// onboarding flow (create or import keys). Returns null if the user does
+/// not finish it.
 Future<MarketplaceIdentity?> ensureSigningIdentity(
   BuildContext context,
-  WidgetRef ref,
-) async {
+  WidgetRef ref, {
+  IdentityPurpose purpose = IdentityPurpose.sell,
+}) async {
   var identity = await ref.read(marketplaceIdentityProvider.future);
   if (identity.hasIdentity && identity.canSign) return identity;
   if (!context.mounted) return null;
@@ -39,13 +44,24 @@ Future<MarketplaceIdentity?> ensureSigningIdentity(
                 Text('Set up your Nostr identity', style: AppText.h2),
                 SizedBox(height: 8.h),
                 Text(
-                  readOnly
-                      ? 'Your Nostr identity is read-only (no private key on '
+                  switch ((readOnly, purpose)) {
+                    (true, IdentityPurpose.sell) =>
+                      'Your Nostr identity is read-only (no private key on '
                           'this phone), so it cannot sign listings. Import your '
-                          'private key to sell.'
-                      : 'Listings are published on Nostr under your Nostr '
+                          'private key to sell.',
+                    (true, IdentityPurpose.chat) =>
+                      'Your Nostr identity is read-only (no private key on '
+                          'this phone), so it cannot send or read private '
+                          'messages. Import your private key to chat.',
+                    (false, IdentityPurpose.sell) =>
+                      'Listings are published on Nostr under your Nostr '
                           'identity. Create one in a minute, or import the one '
                           'you already use.',
+                    (false, IdentityPurpose.chat) =>
+                      'Private messages are sent from your Nostr identity. '
+                          'Create one in a minute, or import the one you '
+                          'already use.',
+                  },
                   style: AppText.body,
                 ),
                 SizedBox(height: 20.h),

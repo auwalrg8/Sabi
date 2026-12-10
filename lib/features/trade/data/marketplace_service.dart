@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:nostr_dart/nostr_dart.dart' as nostr;
+import 'package:sabi_wallet/services/nostr/nostr_keys.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/services/nostr/event_cache_service.dart';
@@ -189,7 +189,7 @@ class MarketplaceService {
     final filter = <String, dynamic>{
       'kinds': [ListingKind.active],
       'limit': limit,
-      if (cat != null && cat.isNotEmpty) '#t': [cat],
+      if (cat != null && cat.isNotEmpty) '#t': MarketplaceCategory.tagsFor(cat),
       if (since != null) 'since': since.millisecondsSinceEpoch ~/ 1000,
     };
 
@@ -331,8 +331,8 @@ class MarketplaceService {
   }
 
   /// NIP-09 deletion request for the listing, plus a `status=sold`
-  /// replacement with the description and images removed, so clients and
-  /// relays that ignore deletions still hide it. Relays are not obliged to
+  /// replacement with the description, images and phone removed, so clients
+  /// and relays that ignore deletions still hide it. Relays are not obliged to
   /// honour deletions.
   Future<void> deleteListing(MarketplaceListing listing) async {
     _requireOwn(listing);
@@ -354,6 +354,7 @@ class MarketplaceService {
         kind: ListingKind.active,
         content: '',
         images: const [],
+        clearPhone: true,
       ),
     );
     await _removeFromCache(listing);
@@ -401,20 +402,26 @@ class MarketplaceService {
         .toList();
   }
 
-  /// Category + text filter, newest first, capped at [limit].
+  /// Category (aliases accepted) + text + location filter, newest first,
+  /// capped at [limit].
   static List<MarketplaceListing> applyQuery(
     Iterable<MarketplaceListing> listings, {
     String? category,
     String? search,
+    String? location,
     int? limit,
   }) {
     final cat = category?.trim().toLowerCase();
     var out =
         listings
             .where(
-              (l) => cat == null || cat.isEmpty || l.categories.contains(cat),
+              (l) =>
+                  cat == null ||
+                  cat.isEmpty ||
+                  MarketplaceCategory.matches(l.categories, cat),
             )
             .where((l) => search == null || l.matchesSearch(search))
+            .where((l) => location == null || l.matchesLocation(location))
             .toList()
           ..sort((a, b) => _createdSecs(b).compareTo(_createdSecs(a)));
     if (limit != null && out.length > limit) out = out.sublist(0, limit);
@@ -440,14 +447,7 @@ class MarketplaceService {
   }
 
   /// True if the event id matches its content and the signature verifies.
-  static bool isAuthentic(NostrEvent e) {
-    try {
-      final ev = nostr.Event.fromJson(e.toJson());
-      return ev.isValid && ev.isSigned;
-    } catch (_) {
-      return false;
-    }
-  }
+  static bool isAuthentic(NostrEvent e) => NostrKeys.verifyEvent(e.toJson());
 
   static int _createdSecs(MarketplaceListing l) =>
       (l.createdAt?.millisecondsSinceEpoch ?? 0) ~/ 1000;

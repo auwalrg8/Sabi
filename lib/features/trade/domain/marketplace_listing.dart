@@ -1,3 +1,4 @@
+import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
 import 'package:sabi_wallet/services/nostr/models/nostr_event.dart';
 
 /// NIP-99 classified listing kinds.
@@ -12,35 +13,120 @@ class ListingKind {
 }
 
 /// The fixed Sabi category list, published as `t` tags.
+///
+/// Values are lowercase NIP-99 `t` tags. Older Sabi tags (`housing`, `food`,
+/// `digital`, ...) stay valid. Listings from other clients may use aliases
+/// (e.g. `property`, `farming`); [tagsFor] / [matches] accept those when
+/// filtering, but Sabi only publishes the canonical value.
 class MarketplaceCategory {
   MarketplaceCategory._();
 
-  static const String electronics = 'electronics';
-  static const String fashion = 'fashion';
-  static const String food = 'food';
-  static const String services = 'services';
-  static const String jobs = 'jobs';
-  static const String housing = 'housing';
   static const String vehicles = 'vehicles';
+  static const String housing = 'housing';
+  static const String phones = 'phones';
+  static const String electronics = 'electronics';
+  static const String home = 'home';
+  static const String fashion = 'fashion';
+  static const String beauty = 'beauty';
+  static const String services = 'services';
+  static const String repair = 'repair';
+  static const String equipment = 'equipment';
+  static const String leisure = 'leisure';
+  static const String kids = 'kids';
+  static const String food = 'food';
+  static const String pets = 'pets';
+  static const String jobs = 'jobs';
+  static const String seekingWork = 'seeking-work';
+  static const String business = 'business';
   static const String digital = 'digital';
   static const String other = 'other';
 
+  /// Display order (browse grid and the create form).
   static const List<String> all = [
-    electronics,
-    fashion,
-    food,
-    services,
-    jobs,
-    housing,
     vehicles,
+    housing,
+    phones,
+    electronics,
+    home,
+    fashion,
+    beauty,
+    services,
+    repair,
+    equipment,
+    leisure,
+    kids,
+    food,
+    pets,
+    jobs,
+    seekingWork,
+    business,
     digital,
     other,
   ];
+
+  /// Extra `t` values from other clients that mean the same category.
+  static const Map<String, List<String>> aliases = {
+    housing: ['property', 'real-estate'],
+    food: ['agriculture', 'farming'],
+  };
 
   /// Marker `t` tag added to every listing published by Sabi.
   static const String sabiMarker = 'sabi';
 
   static bool isValid(String category) => all.contains(category);
+
+  /// The Sabi category for a `t` value (canonical or alias), or null.
+  static String? canonical(String tag) {
+    final t = tag.trim().toLowerCase();
+    if (isValid(t)) return t;
+    for (final entry in aliases.entries) {
+      if (entry.value.contains(t)) return entry.key;
+    }
+    return null;
+  }
+
+  /// `t` values to query for [category]: itself plus its aliases.
+  static List<String> tagsFor(String category) {
+    final c = category.trim().toLowerCase();
+    return [c, ...?aliases[c]];
+  }
+
+  /// True if any of [listingTags] is [category] or one of its aliases.
+  static bool matches(Iterable<String> listingTags, String category) {
+    final wanted = tagsFor(category);
+    return listingTags.any((t) => wanted.contains(t.trim().toLowerCase()));
+  }
+}
+
+/// Optional item condition (`["condition", "new" | "used"]`). No tag means
+/// "not given / not applicable" (e.g. services, jobs).
+enum ListingCondition {
+  newItem('new'),
+  used('used');
+
+  const ListingCondition(this.tagValue);
+
+  /// Value written in the `condition` tag.
+  final String tagValue;
+
+  /// Lenient parse of a `condition` tag value; null when unknown or empty.
+  static ListingCondition? parse(String? raw) {
+    final v = (raw ?? '').trim().toLowerCase().replaceAll('_', '-');
+    switch (v) {
+      case 'new':
+      case 'brand new':
+      case 'brand-new':
+        return ListingCondition.newItem;
+      case 'used':
+      case 'second-hand':
+      case 'second hand':
+      case 'secondhand':
+      case 'pre-owned':
+      case 'preowned':
+        return ListingCondition.used;
+    }
+    return null;
+  }
 }
 
 /// Listing status (`status` tag). Anything other than `active` hides it.
@@ -196,9 +282,11 @@ class ListingPrice {
 
 /// A NIP-99 classified listing (kind 30402 / 30403).
 ///
-/// Only public, non-sensitive fields exist here: never add payment details,
-/// contact data or anything private. The seller's Lightning address comes
-/// from their kind-0 profile (`lud16`), not from the listing.
+/// Only public fields exist here: never add payment details or anything
+/// private. The one piece of contact data is the optional [phone], published
+/// only when the seller explicitly opts in on the form. The seller's
+/// Lightning address comes from their kind-0 profile (`lud16`), not from the
+/// listing.
 class MarketplaceListing {
   /// The `d` tag: stable identifier of the addressable event.
   final String d;
@@ -221,6 +309,9 @@ class MarketplaceListing {
   final List<String> images;
   final ListingStatus status;
 
+  /// Optional `condition` tag (new / used); null when not given.
+  final ListingCondition? condition;
+
   /// First publication time (`published_at`), stable across edits.
   final DateTime? publishedAt;
 
@@ -239,6 +330,10 @@ class MarketplaceListing {
   /// Whether the listing carries the `sabi` marker tag.
   final bool isSabiListing;
 
+  /// Optional public phone / WhatsApp number (`["phone", "+234…"]`), E.164.
+  /// Only set when the seller opted in; invalid tags are ignored.
+  final String? phone;
+
   const MarketplaceListing({
     required this.d,
     required this.pubkey,
@@ -251,12 +346,14 @@ class MarketplaceListing {
     this.categories = const [],
     this.images = const [],
     this.status = ListingStatus.active,
+    this.condition,
     this.publishedAt,
     this.createdAt,
     this.expiration,
     this.eventId = '',
     this.kind = ListingKind.active,
     this.isSabiListing = false,
+    this.phone,
   });
 
   /// Limits applied when reading foreign listings (spam/abuse guard).
@@ -275,11 +372,30 @@ class MarketplaceListing {
   /// Key used to de-duplicate versions of the same listing.
   String get dedupeKey => '$pubkey:$d';
 
-  /// The Sabi category, or `other` for foreign listings without one.
-  String get primaryCategory => categories.firstWhere(
-    MarketplaceCategory.isValid,
-    orElse: () => MarketplaceCategory.other,
-  );
+  /// The Sabi category (aliases resolved), or `other` for foreign listings
+  /// without a known one.
+  String get primaryCategory {
+    for (final c in categories) {
+      final canon = MarketplaceCategory.canonical(c);
+      if (canon != null) return canon;
+    }
+    return MarketplaceCategory.other;
+  }
+
+  /// `t` tags that are not the primary category (shown as small chips).
+  List<String> get extraTags {
+    final primary = primaryCategory;
+    return [
+      for (final c in categories)
+        if (MarketplaceCategory.canonical(c) != primary) c,
+    ];
+  }
+
+  /// Case-insensitive substring match on the free-text location.
+  bool matchesLocation(String query) {
+    final q = query.trim().toLowerCase();
+    return q.isEmpty || location.toLowerCase().contains(q);
+  }
 
   bool get isActive =>
       kind == ListingKind.active && status == ListingStatus.active;
@@ -310,9 +426,11 @@ class MarketplaceListing {
       for (final c in cats.toSet()) ['t', c],
       ['t', MarketplaceCategory.sabiMarker],
       for (final url in images) ['image', url],
+      if (condition != null) ['condition', condition!.tagValue],
       ['status', status.name],
       if (expiration != null)
         ['expiration', '${expiration!.millisecondsSinceEpoch ~/ 1000}'],
+      if (PhoneNumber.normalise(phone) case final p?) ['phone', p],
     ];
   }
 
@@ -398,6 +516,7 @@ class MarketplaceListing {
       images: images,
       // Unknown statuses are treated as not available.
       status: status ?? ListingStatus.sold,
+      condition: ListingCondition.parse(first('condition')),
       publishedAt: _parseTimestamp(first('published_at')),
       createdAt:
           event.createdAt > 0
@@ -407,6 +526,8 @@ class MarketplaceListing {
       eventId: event.id,
       kind: event.kind,
       isSabiListing: isSabi,
+      // Tolerant: any readable format is normalised, invalid ones ignored.
+      phone: PhoneNumber.normalise(first('phone')),
     );
   }
 
@@ -422,6 +543,8 @@ class MarketplaceListing {
     List<String>? categories,
     List<String>? images,
     ListingStatus? status,
+    ListingCondition? condition,
+    bool clearCondition = false,
     DateTime? publishedAt,
     DateTime? createdAt,
     DateTime? expiration,
@@ -429,6 +552,8 @@ class MarketplaceListing {
     String? eventId,
     int? kind,
     bool? isSabiListing,
+    String? phone,
+    bool clearPhone = false,
   }) {
     return MarketplaceListing(
       d: d ?? this.d,
@@ -442,12 +567,14 @@ class MarketplaceListing {
       categories: categories ?? this.categories,
       images: images ?? this.images,
       status: status ?? this.status,
+      condition: clearCondition ? null : (condition ?? this.condition),
       publishedAt: publishedAt ?? this.publishedAt,
       createdAt: createdAt ?? this.createdAt,
       expiration: clearExpiration ? null : (expiration ?? this.expiration),
       eventId: eventId ?? this.eventId,
       kind: kind ?? this.kind,
       isSabiListing: isSabiListing ?? this.isSabiListing,
+      phone: clearPhone ? null : (phone ?? this.phone),
     );
   }
 

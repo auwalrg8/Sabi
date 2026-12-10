@@ -2,9 +2,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Local, device-only marketplace settings: whether the safety disclaimer was
-/// accepted, blocked sellers (mute list) and listings the user reported.
+/// accepted, blocked sellers (mute list), listings the user reported and the
+/// user's default phone / WhatsApp number.
 ///
-/// Nothing here is published to Nostr. (Publishing the mute list as NIP-51
+/// Nothing here is published to Nostr by itself (the phone number is only
+/// published when the seller opts in on a listing, or sent in a private DM).
+/// Never log the phone number. (Publishing the mute list as NIP-51
 /// and reports as NIP-56 is a possible later step.)
 abstract class MarketplacePrefs {
   Future<bool> disclaimerAccepted();
@@ -18,6 +21,16 @@ abstract class MarketplacePrefs {
   /// `pubkey:d` keys ([MarketplaceListing.dedupeKey]) of reported listings.
   Future<Set<String>> reportedListings();
   Future<void> reportListing(String dedupeKey);
+
+  /// Browse layout: true for the 2-column grid (default), false for list.
+  Future<bool> gridView();
+  Future<void> setGridView(bool grid);
+
+  /// The user's default phone / WhatsApp number (E.164), or null.
+  Future<String?> phoneNumber();
+
+  /// Saves [e164] as the default number; null or empty clears it.
+  Future<void> setPhoneNumber(String? e164);
 }
 
 /// [MarketplacePrefs] stored in a Hive box (Hive is initialised in main()).
@@ -26,6 +39,8 @@ class HiveMarketplacePrefs implements MarketplacePrefs {
   static const String _disclaimerKey = 'disclaimer_accepted_v1';
   static const String _blockedKey = 'blocked_sellers';
   static const String _reportedKey = 'reported_listings';
+  static const String _gridKey = 'browse_grid_view';
+  static const String _phoneKey = 'contact_phone_v1';
 
   Box? _box;
 
@@ -75,16 +90,56 @@ class HiveMarketplacePrefs implements MarketplacePrefs {
   @override
   Future<void> reportListing(String dedupeKey) async =>
       _writeSet(_reportedKey, (await reportedListings())..add(dedupeKey));
+
+  @override
+  Future<bool> gridView() async {
+    try {
+      return (await _open()).get(_gridKey, defaultValue: true) != false;
+    } catch (e) {
+      LoggerService.warn('Marketplace prefs unreadable: $e');
+      return true;
+    }
+  }
+
+  @override
+  Future<void> setGridView(bool grid) async =>
+      (await _open()).put(_gridKey, grid);
+
+  @override
+  Future<String?> phoneNumber() async {
+    try {
+      final raw = (await _open()).get(_phoneKey);
+      return raw is String && raw.isNotEmpty ? raw : null;
+    } catch (e) {
+      // Error type only: never log the number.
+      LoggerService.warn('Marketplace prefs unreadable: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setPhoneNumber(String? e164) async {
+    final box = await _open();
+    if (e164 == null || e164.isEmpty) {
+      await box.delete(_phoneKey);
+    } else {
+      await box.put(_phoneKey, e164);
+    }
+  }
 }
 
 /// In-memory [MarketplacePrefs] (tests).
 class MemoryMarketplacePrefs implements MarketplacePrefs {
   bool accepted;
+  bool grid;
+  String? phone;
   final Set<String> blocked;
   final Set<String> reported;
 
   MemoryMarketplacePrefs({
     this.accepted = false,
+    this.grid = true,
+    this.phone,
     Set<String>? blocked,
     Set<String>? reported,
   }) : blocked = blocked ?? <String>{},
@@ -104,4 +159,13 @@ class MemoryMarketplacePrefs implements MarketplacePrefs {
   Future<Set<String>> reportedListings() async => {...reported};
   @override
   Future<void> reportListing(String dedupeKey) async => reported.add(dedupeKey);
+  @override
+  Future<bool> gridView() async => grid;
+  @override
+  Future<void> setGridView(bool grid) async => this.grid = grid;
+  @override
+  Future<String?> phoneNumber() async => phone;
+  @override
+  Future<void> setPhoneNumber(String? e164) async =>
+      phone = (e164 == null || e164.isEmpty) ? null : e164;
 }

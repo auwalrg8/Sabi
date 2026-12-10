@@ -1,7 +1,9 @@
 name: CI
 
+# Runs on every pull request (any target branch) and on pushes to main.
 on:
   push:
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -28,7 +30,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.38.3
+          # Pinned exactly; bump deliberately (and update the local toolchain).
+          flutter-version: 3.41.9
           cache: true
 
       # Fallback for cargokit if a precompiled Breez binary is unavailable.
@@ -49,7 +52,9 @@ jobs:
         run: flutter pub get
 
       # Errors and warnings fail the build. The existing backlog of info-level
-      # lints is reported but not fatal yet.
+      # lints (13 on main) is reported but not fatal yet.
+      # TODO: drop --no-fatal-infos (make infos fatal) once the lint backlog
+      # fix (PR #78) lands and `flutter analyze` reports zero infos.
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 

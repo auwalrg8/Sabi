@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
@@ -6,6 +7,7 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/domain/naddr.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -21,38 +23,52 @@ String listingReference(MarketplaceListing listing) {
   return naddr != null ? 'nostr:$naddr' : listing.activeAddress;
 }
 
-/// Prefilled first message to a seller.
-String contactMessage(MarketplaceListing listing) =>
-    'Hi! I saw your listing "${listing.title}" on Sabi Wallet. '
-    'Is it still available?\n\n${listingReference(listing)}';
+/// Prefilled first message to a seller. [note] is the buyer's own text
+/// (e.g. from a quick-reply chip); without it a default question is used.
+String contactMessage(MarketplaceListing listing, {String? note}) {
+  final text = note?.trim() ?? '';
+  if (text.isEmpty) {
+    return 'Hi! I saw your listing "${listing.title}" on Sabi Wallet. '
+        'Is it still available?\n\n${listingReference(listing)}';
+  }
+  return '$text\n\nAbout your listing "${listing.title}" on Sabi Wallet:\n'
+      '${listingReference(listing)}';
+}
 
-/// Contact seller sheet.
-///
-/// Sabi has no working in-app DM screen yet, so this hands the user a
-/// prefilled message and the seller's npub to use in any Nostr app.
-/// It deliberately does not use the old NIP-04 code in the legacy
-/// NostrService (deprecated, leaks metadata).
-// TODO(#71): replace with an in-app NIP-17 private DM thread (NIP-44
-// encryption + NIP-59 gift wrap) prefilled with the listing's `a` tag.
+/// Text prefilled in WhatsApp when contacting a seller who published a
+/// phone number.
+String whatsAppListingMessage(MarketplaceListing listing) =>
+    'Hi, I\'m interested in your listing "${listing.title}" on Sabi Wallet: '
+    '${listingReference(listing)}';
+
+/// "Share / copy" sheet, the secondary option next to in-app chat: hands the
+/// user a prefilled message and the seller's npub to use in another Nostr
+/// app or to share. It deliberately does not use the old NIP-04 code in the
+/// legacy NostrService (deprecated, leaks metadata).
 Future<void> showContactSellerSheet(
   BuildContext context,
-  MarketplaceListing listing,
-) {
+  MarketplaceListing listing, {
+  String? note,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => ContactSellerSheet(listing: listing),
+    builder: (_) => ContactSellerSheet(listing: listing, note: note),
   );
 }
 
-class ContactSellerSheet extends StatelessWidget {
-  const ContactSellerSheet({super.key, required this.listing});
+class ContactSellerSheet extends ConsumerWidget {
+  const ContactSellerSheet({super.key, required this.listing, this.note});
 
   final MarketplaceListing listing;
 
+  /// Buyer's message typed in the listing's chat box (optional).
+  final String? note;
+
   @override
-  Widget build(BuildContext context) {
-    final message = contactMessage(listing);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final message = contactMessage(listing, note: note);
+    final reference = listingReference(listing);
     final npub = NostrProfileService.hexToNpub(listing.pubkey) ?? listing.pubkey;
 
     return SafeArea(
@@ -67,18 +83,21 @@ class ContactSellerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Contact seller', style: AppText.h2),
+            Text('Share or copy', style: AppText.h2),
             SizedBox(height: 8.h),
             Text(
-              'In-app chat is coming. For now, copy this message and send it '
-              'to the seller from a Nostr app (for example Primal, Damus or '
-              'Amethyst) using their npub.',
+              'Prefer another Nostr app? Copy this message and send it to '
+              'the seller using their npub, or share the listing.',
               style: AppText.body,
             ),
             SizedBox(height: 16.h),
             SabiCard(
               padding: EdgeInsets.all(14.w),
-              child: SelectableText(message, style: AppText.label),
+              child: SelectableText(
+                message,
+                key: const ValueKey('contact_message'),
+                style: AppText.label,
+              ),
             ),
             SizedBox(height: 16.h),
             SabiButton(
@@ -94,9 +113,24 @@ class ContactSellerSheet extends StatelessWidget {
               onPressed: () => sabiCopy(context, npub, 'Seller npub'),
             ),
             SizedBox(height: 10.h),
-            // url_launcher is not a dependency, so there is no direct
-            // "open nostr: link" button; the system share sheet lets the
-            // user pick their Nostr app instead.
+            SabiButton(
+              key: const ValueKey('open_nostr_app'),
+              label: 'Open in Nostr app',
+              icon: Iconsax.export_3,
+              secondary: true,
+              // Only a proper `nostr:naddr1…` link; the raw `a` fallback is
+              // not a URI another app can open.
+              onPressed:
+                  reference.startsWith('nostr:')
+                      ? () => openExternal(
+                        context,
+                        ref,
+                        Uri.tryParse(reference),
+                        failure: 'No Nostr app found on this phone',
+                      )
+                      : null,
+            ),
+            SizedBox(height: 10.h),
             SabiButton(
               label: 'Share to another app',
               icon: Iconsax.share,

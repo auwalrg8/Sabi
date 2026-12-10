@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_prefs.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
+import 'package:sabi_wallet/features/trade/data/saved_listings_store.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
+import 'package:sabi_wallet/services/nostr/media_upload_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// The marketplace data layer. Overridden with fakes in tests.
@@ -58,13 +60,15 @@ final sellerProfileProvider = FutureProvider.family<NostrProfile?, String>((
   }
 });
 
-/// Uploads a listing photo and returns its public https URL (null on
-/// failure). Default: nostr.build via [NostrProfileService.uploadImageBytes].
+/// Prepares and uploads a listing photo: the result has the public https
+/// URL and server host, or a typed error. Default:
+/// [NostrProfileService.uploadMedia] (nostr.build over NIP-96 + NIP-98, then
+/// Blossom fallbacks; see `kDefaultMediaServers`).
 typedef ListingImageUploader =
-    Future<String?> Function(Uint8List bytes, String filename);
+    Future<MediaUploadResult> Function(Uint8List bytes, String filename);
 
 final listingImageUploaderProvider = Provider<ListingImageUploader>(
-  (ref) => NostrProfileService().uploadImageBytes,
+  (ref) => NostrProfileService().uploadMedia,
 );
 
 // ---------------------------------------------------------------------------
@@ -72,9 +76,12 @@ final listingImageUploaderProvider = Provider<ListingImageUploader>(
 // ---------------------------------------------------------------------------
 
 class MarketplaceBrowseState {
-  /// Selected category, null for "All".
+  /// Selected category, null for "All" / "Latest".
   final String? category;
   final String search;
+
+  /// Free-text location filter (substring of the listing's `location`).
+  final String location;
 
   /// Listings to show: fetched for [category], minus blocked sellers and
   /// reported listings, filtered by [search], newest first.
@@ -91,6 +98,7 @@ class MarketplaceBrowseState {
   const MarketplaceBrowseState({
     this.category,
     this.search = '',
+    this.location = '',
     this.listings = const [],
     this.loading = false,
     this.offline = false,
@@ -102,6 +110,7 @@ class MarketplaceBrowseState {
     String? category,
     bool clearCategory = false,
     String? search,
+    String? location,
     List<MarketplaceListing>? listings,
     bool? loading,
     bool? offline,
@@ -111,6 +120,7 @@ class MarketplaceBrowseState {
   }) => MarketplaceBrowseState(
     category: clearCategory ? null : (category ?? this.category),
     search: search ?? this.search,
+    location: location ?? this.location,
     listings: listings ?? this.listings,
     loading: loading ?? this.loading,
     offline: offline ?? this.offline,
@@ -208,6 +218,14 @@ class MarketplaceBrowseNotifier extends StateNotifier<MarketplaceBrowseState> {
     });
   }
 
+  /// Sets the free-text location filter (empty clears it). Client-side only.
+  void setLocation(String location) {
+    final value = location.trim();
+    if (value == state.location) return;
+    state = state.copyWith(location: value);
+    state = state.copyWith(listings: _visible());
+  }
+
   /// Hides a listing locally and remembers the report.
   Future<void> reportListing(MarketplaceListing listing) async {
     await _prefs.reportListing(listing.dedupeKey);
@@ -228,6 +246,7 @@ class MarketplaceBrowseNotifier extends StateNotifier<MarketplaceBrowseState> {
     ),
     category: state.category,
     search: state.search.trim().isEmpty ? null : state.search,
+    location: state.location.isEmpty ? null : state.location,
   );
 
   @override
@@ -263,3 +282,148 @@ final myListingsProvider = FutureProvider.autoDispose<List<MarketplaceListing>>(
   }
   return listings;
 });
+
+// ---------------------------------------------------------------------------
+// Browse layout (grid / list), persisted in MarketplacePrefs
+// ---------------------------------------------------------------------------
+
+class BrowseGridNotifier extends StateNotifier<bool> {
+  BrowseGridNotifier(this._prefs) : super(true) {
+    _load();
+  }
+
+  final MarketplacePrefs _prefs;
+
+  Future<void> _load() async {
+    try {
+      final grid = await _prefs.gridView();
+      if (mounted) state = grid;
+    } catch (e) {
+      LoggerService.warn('Browse layout pref unreadable: $e');
+    }
+  }
+
+  Future<void> set(bool grid) async {
+    state = grid;
+    try {
+      await _prefs.setGridView(grid);
+    } catch (e) {
+      LoggerService.warn('Browse layout pref not saved: $e');
+    }
+  }
+}
+
+/// True for the 2-column grid, false for the list layout.
+final browseGridProvider = StateNotifierProvider<BrowseGridNotifier, bool>(
+  (ref) => BrowseGridNotifier(ref.watch(marketplacePrefsProvider)),
+);
+
+// ---------------------------------------------------------------------------
+// Saved (local bookmarks)
+// ---------------------------------------------------------------------------
+
+/// Local bookmark storage (Hive). Overridden with an in-memory store in tests.
+final savedListingsStoreProvider = Provider<SavedListingsStore>(
+  (ref) => HiveSavedListingsStore(),
+);
+
+/// Saved listing keys (`pubkey:d`), newest first.
+class SavedListingsNotifier extends StateNotifier<List<String>> {
+  SavedListingsNotifier(this._store) : super(const []) {
+    _load();
+  }
+
+  final SavedListingsStore _store;
+  bool _touched = false;
+
+  Future<void> _load() async {
+    try {
+      final keys = await _store.load();
+      if (mounted && !_touched) state = keys;
+    } catch (e) {
+      LoggerService.warn('Saved listings unreadable: $e');
+    }
+  }
+
+  bool isSaved(String key) => state.contains(key);
+
+  Future<void> toggle(MarketplaceListing listing) =>
+      isSaved(listing.dedupeKey)
+          ? remove(listing.dedupeKey)
+          : add(listing.dedupeKey);
+
+  Future<void> add(String key) async {
+    if (state.contains(key)) return;
+    _touched = true;
+    state = [key, ...state];
+    await _persist();
+  }
+
+  Future<void> remove(String key) async {
+    if (!state.contains(key)) return;
+    _touched = true;
+    state = state.where((k) => k != key).toList();
+    await _persist();
+  }
+
+  Future<void> _persist() async {
+    try {
+      await _store.save(state);
+    } catch (e) {
+      LoggerService.warn('Saved listings not stored: $e');
+    }
+  }
+}
+
+final savedListingsProvider =
+    StateNotifierProvider<SavedListingsNotifier, List<String>>(
+      (ref) => SavedListingsNotifier(ref.watch(savedListingsStoreProvider)),
+    );
+
+/// A saved bookmark and the listing it points to (null when it could not be
+/// found in the cache or on the relays, e.g. deleted or offline).
+class SavedListingEntry {
+  final String key;
+  final MarketplaceListing? listing;
+  const SavedListingEntry(this.key, this.listing);
+}
+
+/// Resolves saved keys: cached listings first, then a relay lookup for the
+/// rest (which itself falls back to the cache when offline).
+final savedListingEntriesProvider =
+    FutureProvider.autoDispose<List<SavedListingEntry>>((ref) async {
+      final keys = ref.watch(savedListingsProvider);
+      if (keys.isEmpty) return const [];
+      final service = ref.watch(marketplaceServiceProvider);
+
+      final byKey = <String, MarketplaceListing>{};
+      try {
+        for (final l in await service.loadCachedListings(
+          limit: MarketplaceService.maxCached,
+        )) {
+          byKey[l.dedupeKey] = l;
+        }
+      } catch (e) {
+        LoggerService.warn('Saved: cache read failed: $e');
+      }
+
+      Future<void> lookup(String key) async {
+        final i = key.indexOf(':');
+        if (i <= 0 || i == key.length - 1) return;
+        try {
+          final l = await service.fetchListing(
+            key.substring(0, i),
+            key.substring(i + 1),
+          );
+          if (l != null) byKey[key] = l;
+        } catch (e) {
+          LoggerService.warn('Saved: lookup failed: $e');
+        }
+      }
+
+      await Future.wait([
+        for (final k in keys)
+          if (!byKey.containsKey(k)) lookup(k),
+      ]);
+      return [for (final k in keys) SavedListingEntry(k, byKey[k])];
+    });

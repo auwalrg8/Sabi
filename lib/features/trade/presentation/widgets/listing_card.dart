@@ -11,26 +11,39 @@ import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_pr
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 
 import 'listing_image.dart';
+import 'save_listing_button.dart';
 
-/// One row in the browse list: photo, title, price (Naira + sats),
-/// location and seller name.
+/// Price text colour on cards: the app's existing green accent.
+const Color kListingPriceColor = AppColors.accentGreen;
+
+/// "Used · 3 hours ago" (only the parts that exist).
+String listingMetaLine(MarketplaceListing l, {DateTime? now}) => [
+  if (l.condition != null) conditionLabel(l.condition!),
+  formatRelativeTime(l.publishedAt ?? l.createdAt, now: now),
+].where((s) => s.isNotEmpty).join(' · ');
+
+/// List-layout row: photo, price (Naira + sats), title, location,
+/// condition / age, optional seller name and a save button.
 class ListingCard extends ConsumerWidget {
   const ListingCard({
     super.key,
     required this.listing,
     this.onTap,
     this.showSeller = true,
+    this.showSave = true,
   });
 
   final MarketplaceListing listing;
   final VoidCallback? onTap;
   final bool showSeller;
+  final bool showSave;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rate = ref.watch(btcToNgnRateProvider).valueOrNull;
-    final price = formatListingPrice(listing.price, rate);
+    final price = formatNairaFirst(listing.price, rate);
     final sold = !listing.isActive;
+    final meta = listingMetaLine(listing);
 
     return SabiCard(
       padding: EdgeInsets.all(10.w),
@@ -41,8 +54,8 @@ class ListingCard extends ConsumerWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.sm),
             child: SizedBox(
-              width: 84.w,
-              height: 84.w,
+              width: 92.w,
+              height: 92.w,
               child: ListingImage(
                 url: listing.images.isEmpty ? null : listing.images.first,
               ),
@@ -54,53 +67,141 @@ class ListingCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        listing.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.title,
-                      ),
-                    ),
+                    Expanded(child: _PriceBlock(price: price)),
                     if (sold) ...[
                       SizedBox(width: 6.w),
                       const SabiBadge(label: 'Sold', tone: SabiTone.red),
                     ],
+                    if (showSave) SaveListingButton(listing: listing),
                   ],
                 ),
-                SizedBox(height: 4.h),
+                SizedBox(height: 2.h),
                 Text(
-                  price.primary,
-                  maxLines: 1,
+                  listing.title,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppText.title,
                 ),
-                if (price.secondary != null)
-                  Text(
-                    price.secondary!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.caption,
-                  ),
-                SizedBox(height: 4.h),
-                _MetaLine(
-                  icon: Iconsax.location,
-                  text:
-                      listing.location.isEmpty
-                          ? 'No location'
-                          : listing.location,
-                ),
+                if (listing.location.isNotEmpty)
+                  _MetaLine(icon: Iconsax.location, text: listing.location),
+                if (meta.isNotEmpty) _MetaLine(icon: Iconsax.clock, text: meta),
                 if (showSeller) _SellerLine(pubkey: listing.pubkey),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Grid-layout card (2 columns): photo on top, then price, title,
+/// location and condition / age.
+class ListingGridCard extends ConsumerWidget {
+  const ListingGridCard({super.key, required this.listing, this.onTap});
+
+  final MarketplaceListing listing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rate = ref.watch(btcToNgnRateProvider).valueOrNull;
+    final price = formatNairaFirst(listing.price, rate);
+    final meta = listingMetaLine(listing);
+    final radius = BorderRadius.circular(AppRadius.md);
+
+    return SabiCard(
+      padding: EdgeInsets.zero,
+      radius: AppRadius.md,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.only(
+                topLeft: radius.topLeft,
+                topRight: radius.topRight,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ListingImage(
+                    url: listing.images.isEmpty ? null : listing.images.first,
+                  ),
+                  if (!listing.isActive)
+                    Positioned(
+                      left: 6.w,
+                      top: 6.w,
+                      child: const SabiBadge(
+                        label: 'Sold',
+                        tone: SabiTone.red,
+                      ),
+                    ),
+                  Positioned(
+                    right: 4.w,
+                    top: 4.w,
+                    child: SaveListingButton(listing: listing, onImage: true),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(10.w, 8.h, 10.w, 10.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _PriceBlock(price: price),
+                SizedBox(height: 2.h),
+                Text(
+                  listing.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(color: AppColors.textPrimary),
+                ),
+                if (listing.location.isNotEmpty)
+                  _MetaLine(icon: Iconsax.location, text: listing.location),
+                if (meta.isNotEmpty) _MetaLine(icon: Iconsax.clock, text: meta),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PriceBlock extends StatelessWidget {
+  const _PriceBlock({required this.price});
+
+  final PriceDisplay price;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          price.primary,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: kListingPriceColor,
+            fontSize: 15.sp,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        if (price.secondary != null)
+          Text(
+            price.secondary!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.caption,
+          ),
+      ],
     );
   }
 }

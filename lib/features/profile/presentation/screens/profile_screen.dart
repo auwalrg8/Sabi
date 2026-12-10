@@ -708,15 +708,25 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   }
 
   Future<void> _pickPhoto() async {
-    final image = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 85,
-    );
-    if (image == null) return;
-    final bytes = await image.readAsBytes();
-    if (!mounted) return;
+    Uint8List bytes;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+        requestFullMetadata: false,
+      );
+      if (image == null) return; // cancelled
+      bytes = await image.readAsBytes();
+    } catch (e) {
+      LoggerService.warn('Profile photo pick failed: ${e.runtimeType}');
+      if (mounted) {
+        setState(() => _error = 'Couldn\'t open that photo. Try another one.');
+      }
+      return;
+    }
+    if (bytes.isEmpty || !mounted) return;
     setState(() {
       _newPicture = bytes;
       _pictureUrl = null;
@@ -732,10 +742,22 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       final service = nostr_v2.NostrProfileService();
       var picture = _pictureUrl;
       if (_newPicture != null) {
-        picture = await service.uploadImageBytes(
+        final upload = await service.uploadMedia(
           _newPicture!,
           'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
         );
+        if (upload.url == null) {
+          // Don't publish the profile without the photo the user chose.
+          if (mounted) {
+            setState(
+              () =>
+                  _error =
+                      'Photo upload failed: ${upload.error?.label ?? 'try again'}',
+            );
+          }
+          return;
+        }
+        picture = upload.url;
       }
       final ok = await service.updateProfile(
         name: _username.text.trim(),
