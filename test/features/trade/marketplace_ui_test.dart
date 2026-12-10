@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_prefs.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/data/saved_listings_store.dart';
@@ -80,6 +82,8 @@ Future<void> _pumpApp(
   SavedListingsStore? saved,
   FakeDmService? dm,
   ExternalLauncher? launcher,
+  ChatSettingsStore? chatSettings,
+  FakeChatScheduler? scheduler,
   Size physicalSize = const Size(1080, 2340),
 }) async {
   tester.view.physicalSize = physicalSize;
@@ -96,18 +100,18 @@ Future<void> _pumpApp(
           saved ?? MemorySavedListingsStore(),
         ),
         marketplaceIdentityProvider.overrideWith(
-          (ref) async => MarketplaceIdentity(
-            pubkey: pubOf(sellerKey),
-            canSign: true,
-          ),
+          (ref) async =>
+              MarketplaceIdentity(pubkey: pubOf(sellerKey), canSign: true),
         ),
         btcToNgnRateProvider.overrideWith((ref) async => 150000000.0),
         dmServiceProvider.overrideWithValue(
           dm ?? FakeDmService(myPubkey: pubOf(sellerKey)),
         ),
-        chatSettingsStoreProvider.overrideWithValue(MemoryChatSettingsStore()),
+        chatSettingsStoreProvider.overrideWithValue(
+          chatSettings ?? MemoryChatSettingsStore(),
+        ),
         chatBackgroundSchedulerProvider.overrideWithValue(
-          FakeChatScheduler(),
+          scheduler ?? FakeChatScheduler(),
         ),
         externalLauncherProvider.overrideWithValue(
           launcher ?? (_) async => false,
@@ -132,6 +136,8 @@ Future<void> _pumpBrowse(
   MarketplacePrefs? prefs,
   SavedListingsStore? saved,
   FakeDmService? dm,
+  ChatSettingsStore? chatSettings,
+  FakeChatScheduler? scheduler,
 }) => _pumpApp(
   tester,
   home: const MarketplaceScreen(),
@@ -139,6 +145,8 @@ Future<void> _pumpBrowse(
   prefs: prefs,
   saved: saved,
   dm: dm,
+  chatSettings: chatSettings,
+  scheduler: scheduler,
   physicalSize: _tall,
 );
 
@@ -217,7 +225,10 @@ void main() {
       expect(find.text('Samsung TV'), findsNothing);
       expect(find.text('Mystery box'), findsNothing);
       // The grid is replaced by the selected-category chip.
-      expect(find.byKey(const ValueKey('marketplace_categories')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('marketplace_categories')),
+        findsNothing,
+      );
       final chip = find.byKey(const ValueKey('selected_category_chip'));
       expect(
         find.descendant(of: chip, matching: find.text('Food & Farming')),
@@ -225,13 +236,13 @@ void main() {
       );
 
       await _tap(tester, chip);
-      expect(find.byKey(const ValueKey('selected_category_chip')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('selected_category_chip')),
+        findsNothing,
+      );
       expect(find.byType(ListingGridCard), findsNWidgets(4));
 
-      await _tap(
-        tester,
-        find.byKey(const ValueKey('category_tile_latest')),
-      );
+      await _tap(tester, find.byKey(const ValueKey('category_tile_latest')));
       expect(find.text('Mystery box'), findsOneWidget);
     });
 
@@ -835,9 +846,7 @@ void main() {
   });
 
   group('CreateEditListingScreen', () {
-    testWidgets('shows validation errors and does not publish', (
-      tester,
-    ) async {
+    testWidgets('shows validation errors and does not publish', (tester) async {
       final relays = FakeRelayClient();
       // Tall viewport so the whole (lazy) form is built at once.
       await _pumpApp(
@@ -905,9 +914,10 @@ void main() {
       await _tap(tester, find.byKey(const ValueKey('listing_publish')));
 
       expect(relays.published, hasLength(1));
-      final tags = (relays.published.single['tags'] as List)
-          .map((t) => (t as List).cast<String>())
-          .toList();
+      final tags =
+          (relays.published.single['tags'] as List)
+              .map((t) => (t as List).cast<String>())
+              .toList();
       expect(tags, contains(equals(['condition', 'used'])));
       expect(tags, contains(equals(['t', 'equipment'])));
     });
@@ -1005,22 +1015,23 @@ void main() {
     testWidgets('edit: switching the number off removes the tag', (
       tester,
     ) async {
-      final existing = MarketplaceListing.fromEvent(
-        signedEvent(
-          priv: sellerKey,
-          kind: 30402,
-          createdAt: _t0,
-          tags: [
-            ['d', 'gen'],
-            ['title', 'Generator'],
-            ['price', '100000', 'NGN'],
-            ['location', 'Kaduna'],
-            ['t', 'equipment'],
-            ['status', 'active'],
-            ['phone', '+2348031234567'],
-          ],
-        ),
-      )!;
+      final existing =
+          MarketplaceListing.fromEvent(
+            signedEvent(
+              priv: sellerKey,
+              kind: 30402,
+              createdAt: _t0,
+              tags: [
+                ['d', 'gen'],
+                ['title', 'Generator'],
+                ['price', '100000', 'NGN'],
+                ['location', 'Kaduna'],
+                ['t', 'equipment'],
+                ['status', 'active'],
+                ['phone', '+2348031234567'],
+              ],
+            ),
+          )!;
       final relays = await pumpForm(tester, existing: existing);
       expect(
         tester
@@ -1073,5 +1084,165 @@ void main() {
       price: ListingPrice(amount: 1, currency: 'NGN'),
     );
     expect(existing.copyWith(title: 'New').d, 'abc');
+  });
+
+  group('Chat: typed numbers, settings, badges', () {
+    final peer = pubOf(otherKey);
+
+    ChatMessage incoming(String id, String content, {int at = _t0}) =>
+        ChatMessage(
+          id: id,
+          peer: peer,
+          sender: peer,
+          content: content,
+          createdAt: at,
+          outgoing: false,
+          status: ChatStatus.received,
+        );
+
+    testWidgets('a typed number is tappable: WhatsApp / Call / Copy', (
+      tester,
+    ) async {
+      final launched = <Uri>[];
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          incoming('n1', 'Call me on 0803 123 4567 tomorrow'),
+          incoming('n2', 'Price is 25000 naira', at: _t0 + 1),
+        ],
+      );
+      await _pumpApp(
+        tester,
+        dm: dm,
+        launcher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: ChatThreadScreen(peer: peer),
+      );
+      // Only the message with a number gets rich text.
+      expect(
+        find.byKey(const ValueKey('chat_text_with_phone')),
+        findsOneWidget,
+      );
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('chat_text_with_phone')),
+          matching: find.byType(RichText),
+        ),
+      );
+      TextSpan? phoneSpan;
+      rich.text.visitChildren((span) {
+        if (span is TextSpan && span.recognizer != null) phoneSpan = span;
+        return true;
+      });
+      expect(phoneSpan!.text, '0803 123 4567');
+      (phoneSpan!.recognizer! as TapGestureRecognizer).onTap!();
+      await _pumpFrames(tester);
+      expect(find.text('+234 803 123 4567'), findsOneWidget);
+      expect(find.byKey(const ValueKey('phone_sheet_copy')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('phone_sheet_whatsapp')));
+      expect(launched.single.toString(), 'https://wa.me/2348031234567');
+
+      (phoneSpan!.recognizer! as TapGestureRecognizer).onTap!();
+      await _pumpFrames(tester);
+      await _tap(tester, find.byKey(const ValueKey('phone_sheet_call')));
+      expect(launched.last.toString(), 'tel:+2348031234567');
+    });
+
+    testWidgets('Chat settings sheet: toggles persist, previews need '
+        'notifications', (tester) async {
+      final settings = MemoryChatSettingsStore();
+      final scheduler = FakeChatScheduler();
+      await _pumpBrowse(tester, chatSettings: settings, scheduler: scheduler);
+      await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
+      await _tap(tester, find.byKey(const ValueKey('chat_settings')));
+      expect(find.text('Chat settings'), findsOneWidget);
+
+      SwitchListTile tile(String key) =>
+          tester.widget<SwitchListTile>(find.byKey(ValueKey(key)));
+      expect(tile('chat_setting_notifications').value, isFalse);
+      expect(tile('chat_setting_previews').value, isFalse);
+      expect(tile('chat_setting_previews').onChanged, isNull);
+      expect(tile('chat_setting_publish_relays').value, isTrue);
+
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('chat_setting_notifications')),
+      );
+      expect(settings.value.notificationsChoice, isTrue);
+      expect(scheduler.applied.last, isTrue);
+      expect(scheduler.permissionRequests, 1);
+      await _tap(tester, find.byKey(const ValueKey('chat_setting_previews')));
+      expect(settings.value.previews, isTrue);
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('chat_setting_publish_relays')),
+      );
+      expect(settings.value.publishDmRelays, isFalse);
+      expect(tile('chat_setting_publish_relays').value, isFalse);
+    });
+
+    testWidgets('Messages badge shows the total unread count', (tester) async {
+      final dm = FakeDmService(
+        myPubkey: pubOf(sellerKey),
+        messages: [
+          incoming('u1', 'one'),
+          incoming('u2', 'two', at: _t0 + 1),
+          ChatMessage(
+            id: 'mine',
+            peer: peer,
+            sender: pubOf(sellerKey),
+            content: 'my reply',
+            createdAt: _t0 + 2,
+            outgoing: true,
+            status: ChatStatus.sent,
+          ),
+        ],
+      );
+      await _pumpBrowse(tester, dm: dm);
+      final badge = find.byKey(const ValueKey('messages_unread_badge'));
+      expect(badge, findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('tab bar shows the badge count (Trade tab)', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder:
+              (_, __) => MaterialApp(
+                home: Scaffold(
+                  bottomNavigationBar: SabiTabBar(
+                    currentIndex: 0,
+                    onTap: (_) {},
+                    items: const [
+                      SabiTabItem(icon: Icons.home, label: 'Home'),
+                      SabiTabItem(
+                        icon: Icons.store,
+                        label: 'Trade',
+                        badgeCount: 3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ),
+      );
+      await tester.pump();
+      final badge = find.byKey(const ValueKey('tab_badge_Trade'));
+      expect(badge, findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('3')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('tab_badge_Home')), findsNothing);
+    });
   });
 }

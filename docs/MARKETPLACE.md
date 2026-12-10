@@ -29,10 +29,16 @@ the app may claim otherwise.
 | NIP-59 gift wrap, NIP-17 rumor, kind 10050 helpers | `lib/services/nostr/nip17_gift_wrap.dart` |
 | Chat model (message, conversation, listing ref) | `lib/features/trade/domain/chat_message.dart` |
 | DM send / sync / relay selection | `lib/features/trade/data/dm_service.dart` |
-| Local chat history | `lib/features/trade/data/chat_store.dart` (encrypted Hive box `trade_chat`) |
+| Local chat history, read state, cross-isolate lock | `lib/features/trade/data/chat_store.dart` (encrypted Hive box `trade_chat`) |
+| Chat settings (notifications, previews, relay-list opt-out, muted peers) | `lib/features/trade/data/chat_settings.dart` (SharedPreferences) |
+| Background message check (WorkManager isolate) | `lib/features/trade/data/chat_background_sync.dart`, `chat_background_scheduler.dart`, task in `lib/services/background_payment_sync_service.dart` |
+| Chat notification text and display | `lib/features/trade/data/chat_notifications.dart` |
+| Chat settings sheet, tappable numbers in messages | `lib/features/trade/presentation/widgets/chat_settings_sheet.dart`, `chat_message_text.dart` |
+| Nostr key math (pubkey derivation, BIP-340 sign/verify) | `lib/services/nostr/nostr_keys.dart` |
+| NIP-42 relay auth | `lib/services/nostr/relay_pool_manager.dart` |
 | Screens | `lib/features/trade/presentation/screens/` (browse + sub-nav, saved, messages, chat thread, detail, create/edit, my listings) |
 | Sheets/widgets | `lib/features/trade/presentation/widgets/` (category grid, cards, save button, disclaimer, share/copy, pay, identity gate, peer avatar) |
-| Tests | `test/features/trade/`, `test/services/nostr/` (NIP-44 vectors in `test/fixtures/nip44.vectors.json`) |
+| Tests | `test/features/trade/`, `test/services/nostr/` (NIP-44 vectors in `test/fixtures/nip44.vectors.json`, BIP-340 vectors in `test/fixtures/bip340-test-vectors.csv`) |
 
 ## Event kinds
 
@@ -262,9 +268,21 @@ locally in an encrypted Hive box. Details below.
   (`bip340` 0.0.4) and our `http` ^0.13. No new dependency was added.
 - **Keys:** `NostrProfileService` gained `nip44Encrypt` / `nip44Decrypt`
   (conversation keys cached in memory per peer, cleared when keys change)
-  and an optional `createdAt` on `signEvent`. The private key never leaves
-  that service. Seals are signed through `NostrEventSigner` (with its retry
-  for the occasional bad `nostr_dart` signature).
+  and an optional `createdAt` on `signEvent`. In the app the private key
+  never leaves that service; the background check reads it from secure
+  storage itself (see below). Seals are signed through `NostrEventSigner`.
+- **Key derivation and BIP-340 (`nostr_keys.dart`):** all pubkey
+  derivation, signing and verification in the app goes through
+  `NostrKeys`. `nostr_dart` / `bip340` 0.0.4 turned the x coordinate into
+  hex without left-padding, so for about 1 key in 16 (x < 2^252) the pubkey
+  had 63 hex chars or fewer, and its sign/verify hashed unpadded integers,
+  which is why ~1-2% of signatures did not verify. `NostrKeys` works on
+  fixed 32-byte values and passes all official BIP-340 vectors; tests cover
+  keys whose pubkey starts with zero nibbles. On start-up
+  `NostrProfileService` re-derives the pubkey from the stored private key
+  and repairs a stored truncated hex pubkey / npub (the private key is
+  never changed). An identity whose old, truncated pubkey was published
+  elsewhere (e.g. listings under the wrong key) is not migrated on relays.
 
 ### Sending
 
@@ -284,6 +302,11 @@ locally in an encrypted Hive box. Details below.
    for their own kind 10050 list; if they have none it publishes one with
    the marketplace relays, so others can reach them. This happens once per
    identity (flag in the chat store) and never replaces an existing list.
+   **Opt-out:** Chat settings > "Publish my DM relays automatically"
+   (default on). When off, Sabi never publishes kind 10050; the sheet
+   explains that others may then not find the user's inbox unless they
+   publish a list with another Nostr app. Switching it off later does not
+   delete a list that was already published.
 
 A message is shown as *sending* right away, *sent* once at least one relay
 took the recipient's wrap, or *failed* (tap to retry; the rumor is kept so
@@ -293,12 +316,87 @@ the retry has the same id).
 
 One-shot REQ `{"kinds":[1059], "#p":[me], "since": last sync - 2 days,
 "limit": 500}` to the user's 10050 relays plus the marketplace relays, when
-Messages or a thread opens and on pull to refresh. There is no background
-fetch or push. Each wrap is opened with the user's key; the seal's id and
+Messages or a thread opens, on pull to refresh, when the app resumes while
+the Trade tab is selected, and from the periodic background check (below).
+There is no real-time push. Each wrap is opened with the user's key; the seal's id and
 signature are verified; the rumor's `pubkey` must equal the seal's
 `pubkey`; anything else is dropped. Only 1:1 kind 14 messages are shown
 (group chats and kind 15 file messages are ignored). Processed wrap ids are
 remembered (max 5000) so they are not decrypted again.
+
+### NIP-42 relay auth
+
+Many DM inbox relays only return kind 1059 events to the authenticated
+recipient. Every DM relay call (gift-wrap fetch, kind 10050 lookup and
+publish, wrap publish) passes the user's signer to `RelayPoolManager`,
+which then answers the relay's `AUTH` challenge with a signed kind 22242
+event (`relay` and `challenge` tags) and re-sends a REQ or EVENT that was
+refused with `auth-required:` once. Marketplace browsing and other app
+traffic pass no signer, so they never authenticate. Limits: a connection
+that authenticated for a DM request stays authenticated as the user for
+its lifetime (the marketplace relays are shared with DMs); if the relay
+never confirms the AUTH, the pending requests are retried after 4 s
+anyway; an auth publish without an `OK` within 6 s counts as sent (same as
+unauthenticated publishes). Tested against a fake socket
+(`relay_auth_test.dart`), not against live relays.
+
+### Background check and notifications
+
+- **What runs:** on Android, a WorkManager periodic task
+  (`chatMessageSyncPeriodicTask`, every ~15 minutes, only with a network
+  connection, exponential backoff) runs `ChatBackgroundSync.run` in a
+  background isolate. It reads the chat settings (stops if notifications
+  are off), skips if the app currently holds the chat store, reads the
+  private key straight from secure storage (stops quietly without one),
+  opens the encrypted `trade_chat` box, runs the same sync as the app, and
+  shows one local notification per conversation with new unread messages
+  (flutter_local_notifications, Android channel "Messages"). One run is
+  limited to 2 minutes. No UI code is imported.
+- **Isolate safety:** Hive must not be written by two isolates at once. A
+  best-effort lock in SharedPreferences (holder + heartbeat, stale after
+  45 s) guards the box: the app closes the box and releases the lock when it
+  goes to the background, and the background task never opens the box while
+  the app holds it. It is check-then-write, not atomic.
+- **Notification text:** "New message from <name>", where the name comes
+  only from the encrypted local cache of kind 0 names seen in the app, else
+  a short npub. The body is "Tap to read it." / "N new messages…". Message
+  text is shown only when **Show message previews** is on (default off).
+  Notifications use private lock-screen visibility; the tap payload carries
+  no pubkey or content. Blocked sellers are mirrored into the settings and
+  never notify.
+- **Tap:** opens the app on Trade > Messages (also from a cold start via the
+  launch payload).
+- **Defaults:** "Message notifications" is on automatically once the user
+  has sent or received a DM on the device, unless they switched it off; the
+  task is registered or cancelled to match. Android 13+ notification
+  permission is requested when the user turns the toggle on (the app also
+  asks at start-up).
+- **Unread badge:** total unread incoming messages across conversations
+  (blocked sellers excluded) is shown as a count on the Messages sub-nav
+  item and on the Trade tab in the bottom bar.
+- **Honest limits:** Android background fetch is best effort: Doze, App
+  Standby buckets and vendor battery savers can delay checks by hours or
+  skip them, and force-stopping the app stops them. There is no real-time
+  push (no relay-side push service), so a message can take 15+ minutes to
+  notify. iOS background fetch is not configured for chat (the scheduler
+  does nothing on iOS) and is untested; on iOS messages only arrive while
+  the app is open. None of this has been tested on a device yet: only
+  unit/widget tests and `flutter analyze` were run.
+
+### Read state
+
+Each stored message gets a local sequence number (`seq`, monotonically
+increasing per own pubkey, assigned when it is first stored, in arrival
+order). Read state is `readUpToSeq` per conversation. A thread marks its
+conversation read up to the highest stored `seq` only while it is the
+visible top route, the app is in the foreground and the list is scrolled
+to the newest message. So a message that arrives late with an older
+`created_at` (gift-wrap timestamps are randomised, relays can lag) is
+still unread, and the user's own messages are never unread. Data from
+before this change is migrated on first open: messages get `seq` in
+stored (oldest first) order and the old per-conversation read timestamps
+become `readUpToSeq`, so what was read stays read. Read state is local to
+the device (not synced; Nostr has no read receipts).
 
 ### Storage
 
@@ -307,18 +405,22 @@ Encrypted Hive box `trade_chat` (AES key generated with
 pattern as `sabi_secure` and the Breez box). Data is scoped per own pubkey:
 messages keyed by rumor id (deduplicated), each with the counterparty
 pubkey, direction, status and the optional listing `a` tag and title; read
-marks per conversation; last sync time; processed wrap ids; the relay-list
-flag. Nothing is logged except counts and error types (no keys, no
+local sequence numbers and `readUpToSeq` marks; remembered peer display
+names (for notifications); last sync time; processed wrap ids; the
+relay-list flag. Nothing is logged except counts and error types (no keys, no
 plaintext).
 
 ### UI
 
 - **Messages** (Trade sub-nav): conversations newest first with the
   counterparty's kind 0 avatar and name (else short npub), the listing
-  title, last message preview, relative time and an unread dot (local read
-  marks). Pull to refresh, offline notice, empty state. Conversations with
-  locally blocked sellers are hidden.
-- **Thread:** bubbles (plain text, links not tappable), time and
+  title, last message preview, relative time and an unread count (local
+  read marks). Pull to refresh, offline notice, empty state, gear button
+  for **Chat settings** (Message notifications, Show message previews,
+  Publish my DM relays automatically). Conversations with locally blocked
+  sellers are hidden.
+- **Thread:** bubbles (plain text, links not tappable; phone numbers are
+  tappable, see Phone / WhatsApp), time and
   sending / sent / failed state, tap a failed bubble to retry; a listing
   card at the top (most recent listing referenced in the conversation)
   that opens the listing; a safety notice; compose field (max 2000
@@ -326,10 +428,9 @@ plaintext).
 
 ### Not done
 
-- No background fetch or push notifications: messages arrive only while
-  Messages or a thread is open (or on pull to refresh).
-- No NIP-42 relay auth, no group chats, files, reactions, reply threading,
-  editing or deleting, and no delivery/read receipts. See Known gaps.
+- No real-time push; background checks are Android-only and best effort.
+- No group chats, files, reactions, reply threading, editing or deleting,
+  and no delivery/read receipts. See Known gaps.
 
 ## Phone / WhatsApp
 
@@ -365,7 +466,18 @@ seller.
   NIP-17 message `My phone / WhatsApp: +234…`, after a confirmation that
   only that person will see it (they can still save or forward it). Received
   messages in that format get **WhatsApp** and **Call** chips under the
-  bubble. Free-form numbers in other messages are not detected.
+  bubble.
+- **Numbers typed in messages** (`PhoneNumber.findAll`,
+  `ChatMessageText`): numbers in any bubble are underlined and tappable,
+  opening a sheet with **WhatsApp**, **Call** and **Copy**. Detection is
+  deliberately conservative: Nigerian mobile numbers in local form
+  (`0803 123 4567`, `08031234567`, `0803-123-4567`; 070/080/081/090/091
+  prefixes), Nigerian international forms (`+234…`, `234…`, `00234…`,
+  `+234 (0) …`) and other countries only with `+`. Not matched: amounts
+  (currency sign before, `sats`/`naira`/`NGN`/… after, thousands
+  separators), digits glued to letters or `#`/`/`, runs longer than 15
+  digits, decimals and dates. Tests list the false positives checked; other
+  number shapes in the wild may still be missed or, rarely, mis-detected.
 - **Platform config:** `url_launcher` is a direct dependency. Android
   `<queries>`: `VIEW` https, `DIAL` tel, `VIEW` nostr, packages
   `com.whatsapp` and `com.whatsapp.w4b`. iOS `LSApplicationQueriesSchemes`:
@@ -449,18 +561,22 @@ dev box), and the picker on a real Android/iOS device.
 
 ## Known gaps
 
-- Chat: no background fetch or push notifications; new messages arrive
-  only when Messages or a thread is open (or refreshed).
+- Chat: no real-time push. The Android background check runs about every
+  15 minutes at best and can be delayed or skipped by the OS; iOS has no
+  background check for chat (not configured, untested). Background checks,
+  notifications and taps have not been tested on a device.
+- Chat: the background task and the app share the Hive box through a
+  best-effort (non-atomic) lock.
 - Chat: unwrapping runs on the UI isolate (ECDH + Schnorr verification per
   wrap); a first sync with hundreds of wraps can take a few seconds.
-- Chat: no NIP-42 relay auth, so inbox relays that require AUTH for reading
-  kind 1059 (some do) will not return messages.
+- Chat: NIP-42 auth is only tested against a fake relay; relays with
+  unusual AUTH flows (e.g. requiring AUTH before any REQ without sending a
+  challenge first) may still return nothing.
 - Chat: 1:1 text only; group chats, kind 15 files, reactions and NIP-17
   `e` reply threading are not supported. No editing or deleting messages.
 - Chat: no "delivered/read" receipts (Nostr has none); *sent* means a relay
   took the event.
-- Chat: the read mark is a timestamp; a message that reaches the relays
-  late with an older `created_at` can appear as already read.
+- Chat: read state is per device and not synced between devices.
 - Reports are not published as NIP-56 and the mute list is not published as
   NIP-51.
 - No moderation or spam filtering beyond signatures, local block and report.
@@ -472,6 +588,7 @@ dev box), and the picker on a real Android/iOS device.
   from the media server from the app. Android's `retrieveLostData` (photo
   pick when the OS killed the activity) is not handled.
 - Strings are English only and inline (Hausa/Yoruba later).
-- `NostrEventSigner` retries signing because `nostr_dart` occasionally
-  produces a signature that does not verify (about 1-2% of calls). Replacing
-  that dependency's signer would be the proper fix.
+- `nostr_dart` is still a dependency: the older Nostr feed code uses its
+  relay pool (events it publishes are signed with `NostrKeys`), and tests
+  use it to reproduce the old truncation bug. The app's own pubkeys,
+  signatures and verification no longer come from it.
