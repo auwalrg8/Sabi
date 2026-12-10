@@ -33,7 +33,7 @@ the app may claim otherwise.
 | Chat settings (notifications, previews, relay-list opt-out, muted peers) | `lib/features/trade/data/chat_settings.dart` (SharedPreferences) |
 | Background message check (WorkManager isolate) | `lib/features/trade/data/chat_background_sync.dart`, `chat_background_scheduler.dart`, task in `lib/services/background_payment_sync_service.dart` |
 | Chat notification text and display | `lib/features/trade/data/chat_notifications.dart` |
-| Chat settings sheet, tappable numbers in messages | `lib/features/trade/presentation/widgets/chat_settings_sheet.dart`, `chat_message_text.dart` |
+| Settings > Messages section (shared widget), tappable numbers in messages | `lib/features/trade/presentation/widgets/chat_settings_section.dart` (shown in `lib/features/profile/presentation/screens/settings_screen.dart`), `chat_message_text.dart` |
 | Nostr key math (pubkey derivation, BIP-340 sign/verify) | `lib/services/nostr/nostr_keys.dart` |
 | NIP-42 relay auth | `lib/services/nostr/relay_pool_manager.dart` |
 | Screens | `lib/features/trade/presentation/screens/` (browse + sub-nav, saved, messages, chat thread, detail, create/edit, my listings) |
@@ -302,9 +302,9 @@ locally in an encrypted Hive box. Details below.
    for their own kind 10050 list; if they have none it publishes one with
    the marketplace relays, so others can reach them. This happens once per
    identity (flag in the chat store) and never replaces an existing list.
-   **Opt-out:** Chat settings > "Publish my DM relays automatically"
-   (default on). When off, Sabi never publishes kind 10050; the sheet
-   explains that others may then not find the user's inbox unless they
+   **Opt-out:** Settings > Messages > "Publish my DM relays automatically"
+   (default on). When off, Sabi never publishes kind 10050; a note under
+   the section explains that others may then not find the user's inbox unless they
    publish a list with another Nostr app. Switching it off later does not
    delete a list that was already published.
 
@@ -415,10 +415,19 @@ plaintext).
 - **Messages** (Trade sub-nav): conversations newest first with the
   counterparty's kind 0 avatar and name (else short npub), the listing
   title, last message preview, relative time and an unread count (local
-  read marks). Pull to refresh, offline notice, empty state, gear button
-  for **Chat settings** (Message notifications, Show message previews,
-  Publish my DM relays automatically). Conversations with locally blocked
-  sellers are hidden.
+  read marks). Pull to refresh, offline notice, empty state, and a gear
+  button that opens the main **Settings** screen scrolled to its
+  **Messages** section, which is briefly highlighted. Conversations with
+  locally blocked sellers are hidden.
+- **Settings > Messages** (main Settings screen, after Preferences; also
+  reached from Profile > Settings): **Message notifications** (turning it on
+  asks for notification permission, and the background check is scheduled
+  or cancelled to match), **Show message previews** (default off, disabled
+  while notifications are off) and **Publish my DM relays automatically**
+  (default on; when off, a note explains that others may not reach the user
+  and Sabi never publishes kind 10050). One widget
+  (`ChatSettingsSection`) over `ChatSettingsController`, which owns the side
+  effects; there is no separate chat settings sheet any more.
 - **Thread:** bubbles (plain text, links not tappable; phone numbers are
   tappable, see Phone / WhatsApp), time and
   sending / sent / failed state, tap a failed bubble to retry; a listing

@@ -2,8 +2,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_prefs.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/data/saved_listings_store.dart';
@@ -20,6 +23,7 @@ import 'package:sabi_wallet/features/trade/presentation/widgets/contact_seller_s
 import 'package:sabi_wallet/features/trade/presentation/widgets/listing_card.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/marketplace_disclaimer.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/nostr/models/models.dart';
 
 import 'package:sabi_wallet/features/trade/data/chat_settings.dart';
@@ -119,7 +123,13 @@ Future<void> _pumpApp(
       ],
       child: ScreenUtilInit(
         designSize: const Size(390, 844),
-        builder: (_, __) => MaterialApp(home: home),
+        builder:
+            (_, __) => MaterialApp(
+              // Settings (opened from the Messages gear) is localized.
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: home,
+            ),
       ),
     ),
   );
@@ -1150,21 +1160,32 @@ void main() {
       expect(launched.last.toString(), 'tel:+2348031234567');
     });
 
-    testWidgets('Chat settings sheet: toggles persist, previews need '
-        'notifications', (tester) async {
+    testWidgets('Messages gear opens Settings at the Messages section; '
+        'toggles persist and drive the schedule', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
       final settings = MemoryChatSettingsStore();
       final scheduler = FakeChatScheduler();
       await _pumpBrowse(tester, chatSettings: settings, scheduler: scheduler);
       await _tap(tester, find.byKey(const ValueKey('subnav_messages')));
       await _tap(tester, find.byKey(const ValueKey('chat_settings')));
-      expect(find.text('Chat settings'), findsOneWidget);
+      expect(
+        tester
+            .widget<SettingsScreen>(find.byType(SettingsScreen))
+            .initialSection,
+        SettingsSection.messages,
+      );
+      expect(find.text('MESSAGES'), findsOneWidget);
 
-      SwitchListTile tile(String key) =>
-          tester.widget<SwitchListTile>(find.byKey(ValueKey(key)));
-      expect(tile('chat_setting_notifications').value, isFalse);
-      expect(tile('chat_setting_previews').value, isFalse);
-      expect(tile('chat_setting_previews').onChanged, isNull);
-      expect(tile('chat_setting_publish_relays').value, isTrue);
+      SabiSwitch sw(String key) => tester.widget<SabiSwitch>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(SabiSwitch),
+        ),
+      );
+      expect(sw('chat_setting_notifications').value, isFalse);
+      expect(sw('chat_setting_previews').value, isFalse);
+      expect(sw('chat_setting_previews').onChanged, isNull);
+      expect(sw('chat_setting_publish_relays').value, isTrue);
 
       await _tap(
         tester,
@@ -1180,7 +1201,8 @@ void main() {
         find.byKey(const ValueKey('chat_setting_publish_relays')),
       );
       expect(settings.value.publishDmRelays, isFalse);
-      expect(tile('chat_setting_publish_relays').value, isFalse);
+      expect(sw('chat_setting_publish_relays').value, isFalse);
+      await _pumpFrames(tester, 40); // highlight fades out
     });
 
     testWidgets('Messages badge shows the total unread count', (tester) async {

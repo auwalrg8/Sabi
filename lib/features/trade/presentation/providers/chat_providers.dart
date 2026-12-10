@@ -24,7 +24,7 @@ final dmServiceProvider = Provider<DmService>(
   (ref) => NostrDmService(settings: ref.watch(chatSettingsStoreProvider)),
 );
 
-/// Chat settings (Chat settings sheet) and the background check schedule
+/// Chat settings (Settings > Messages) and the background check schedule
 /// that follows "Message notifications". State is null until loaded.
 class ChatSettingsController extends StateNotifier<ChatSettings?> {
   ChatSettingsController(this._store, this._scheduler) : super(null) {

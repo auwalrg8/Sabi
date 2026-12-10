@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,14 +16,22 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_screen.dart';
 import 'package:sabi_wallet/features/settings/presentation/screens/notification_settings_screen.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/chat_settings_section.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/l10n/language_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
-/// Security (PIN, biometrics) and app preferences.
+/// A section of [SettingsScreen] other screens can open it at.
+enum SettingsSection { messages }
+
+/// Security (PIN, biometrics), app preferences and chat (Messages).
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.initialSection});
+
+  /// Scrolled into view and briefly highlighted when the screen opens
+  /// (e.g. the gear in Trade > Messages opens [SettingsSection.messages]).
+  final SettingsSection? initialSection;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -30,6 +40,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _hasPinCode = false;
   bool _busy = false;
+  final _messagesKey = GlobalKey();
+  bool _highlightMessages = false;
+  Timer? _highlightTimer;
 
   SecureStorageService get _storage => ref.read(secureStorageServiceProvider);
 
@@ -37,6 +50,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void initState() {
     super.initState();
     _checkPinCode();
+    if (widget.initialSection == SettingsSection.messages) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showMessages());
+    }
+  }
+
+  @override
+  void dispose() {
+    _highlightTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _showMessages() async {
+    final target = _messagesKey.currentContext;
+    if (!mounted || target == null) return;
+    setState(() => _highlightMessages = true);
+    _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _highlightMessages = false);
+    });
+    await Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
   Future<void> _checkPinCode() async {
@@ -199,78 +235,102 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             SabiTopBar(title: l10n.settings),
             Expanded(
-              child: ListView(
+              // Not lazy: the Messages group must exist to scroll to it.
+              child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 32.h),
-                children: [
-                  SabiSettingsGroup(
-                    title: 'Security',
-                    children: [
-                      SabiSettingsRow(
-                        icon: Iconsax.lock_1,
-                        title: _hasPinCode ? 'Change PIN' : 'Create PIN',
-                        subtitle:
-                            _hasPinCode
-                                ? null
-                                : 'Protect your wallet and bigger payments',
-                        onTap: _openPinScreen,
-                      ),
-                      SabiSettingsRow.toggle(
-                        icon: Iconsax.finger_scan,
-                        tone: SabiTone.green,
-                        title: 'Biometric login',
-                        subtitle:
-                            _hasPinCode
-                                ? 'Unlock with fingerprint or face'
-                                : 'Create a PIN first',
-                        value: settings.biometricEnabled && _hasPinCode,
-                        onChanged:
-                            _busy || !_hasPinCode ? null : _setBiometrics,
-                      ),
-                      if (_hasPinCode)
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SabiSettingsGroup(
+                      title: 'Security',
+                      children: [
                         SabiSettingsRow(
-                          icon: Iconsax.unlock,
-                          title: 'Turn off PIN',
-                          danger: true,
-                          onTap: _disablePin,
+                          icon: Iconsax.lock_1,
+                          title: _hasPinCode ? 'Change PIN' : 'Create PIN',
+                          subtitle:
+                              _hasPinCode
+                                  ? null
+                                  : 'Protect your wallet and bigger payments',
+                          onTap: _openPinScreen,
                         ),
-                    ],
-                  ),
-                  SizedBox(height: 24.h),
-                  SabiSettingsGroup(
-                    title: l10n.preferences,
-                    children: [
-                      SabiSettingsRow(
-                        icon: Iconsax.language_square,
-                        tone: SabiTone.purple,
-                        title: 'Language',
-                        value: settings.language,
-                        onTap: () => _pickLanguage(settings.language),
-                      ),
-                      SabiSettingsRow(
-                        icon: Iconsax.notification,
-                        tone: SabiTone.yellow,
-                        title: 'Notifications',
-                        subtitle: 'Choose what Sabi alerts you about',
-                        onTap:
-                            () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder:
-                                    (_) => const NotificationSettingsScreen(),
+                        SabiSettingsRow.toggle(
+                          icon: Iconsax.finger_scan,
+                          tone: SabiTone.green,
+                          title: 'Biometric login',
+                          subtitle:
+                              _hasPinCode
+                                  ? 'Unlock with fingerprint or face'
+                                  : 'Create a PIN first',
+                          value: settings.biometricEnabled && _hasPinCode,
+                          onChanged:
+                              _busy || !_hasPinCode ? null : _setBiometrics,
+                        ),
+                        if (_hasPinCode)
+                          SabiSettingsRow(
+                            icon: Iconsax.unlock,
+                            title: 'Turn off PIN',
+                            danger: true,
+                            onTap: _disablePin,
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: 24.h),
+                    SabiSettingsGroup(
+                      title: l10n.preferences,
+                      children: [
+                        SabiSettingsRow(
+                          icon: Iconsax.language_square,
+                          tone: SabiTone.purple,
+                          title: 'Language',
+                          value: settings.language,
+                          onTap: () => _pickLanguage(settings.language),
+                        ),
+                        SabiSettingsRow(
+                          icon: Iconsax.notification,
+                          tone: SabiTone.yellow,
+                          title: 'Notifications',
+                          subtitle: 'Choose what Sabi alerts you about',
+                          onTap:
+                              () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (_) => const NotificationSettingsScreen(),
+                                ),
                               ),
-                            ),
+                        ),
+                        SabiSettingsRow.toggle(
+                          icon: Iconsax.dollar_circle,
+                          tone: SabiTone.green,
+                          title: 'Stable Balance (USDB)',
+                          subtitle: 'Keep received money in dollars',
+                          value: settings.stableBalanceEnabled,
+                          onChanged: _setStableBalance,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 24.h),
+                    AnimatedContainer(
+                      key: _messagesKey,
+                      duration: const Duration(milliseconds: 300),
+                      // Highlight drawn over the group so its layout does not
+                      // move when it fades in and out.
+                      foregroundDecoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14.r),
+                        border: Border.all(
+                          width: 1.5,
+                          color: AppColors.primary.withValues(
+                            alpha: _highlightMessages ? 0.9 : 0,
+                          ),
+                        ),
+                        color: AppColors.primary.withValues(
+                          alpha: _highlightMessages ? 0.08 : 0,
+                        ),
                       ),
-                      SabiSettingsRow.toggle(
-                        icon: Iconsax.dollar_circle,
-                        tone: SabiTone.green,
-                        title: 'Stable Balance (USDB)',
-                        subtitle: 'Keep received money in dollars',
-                        value: settings.stableBalanceEnabled,
-                        onChanged: _setStableBalance,
-                      ),
-                    ],
-                  ),
-                ],
+                      child: const ChatSettingsSection(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

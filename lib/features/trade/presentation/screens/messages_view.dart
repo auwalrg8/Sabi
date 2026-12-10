@@ -5,16 +5,17 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
-import 'package:sabi_wallet/features/trade/presentation/widgets/chat_settings_sheet.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/peer_avatar.dart';
 
 import 'chat_thread_screen.dart';
 
 /// Trade > Messages: private (NIP-17) conversations, newest first. New
 /// messages are fetched when the view opens, on pull to refresh and when the
-/// app resumes on the Trade tab. The gear opens the Chat settings sheet.
+/// app resumes on the Trade tab. The gear opens the main Settings screen at
+/// its Messages section (chat notifications, previews, relay list).
 class MessagesView extends ConsumerStatefulWidget {
   const MessagesView({super.key});
 
@@ -41,15 +42,21 @@ class _MessagesViewState extends ConsumerState<MessagesView> {
       Row(
         children: [
           Expanded(
-            child: Text(
-              'Private messages (NIP-17)',
-              style: AppText.caption,
-            ),
+            child: Text('Private messages (NIP-17)', style: AppText.caption),
           ),
           IconButton(
             key: const ValueKey('chat_settings'),
-            tooltip: 'Chat settings',
-            onPressed: () => showChatSettingsSheet(context),
+            tooltip: 'Message settings',
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (_) => const SettingsScreen(
+                          initialSection: SettingsSection.messages,
+                        ),
+                  ),
+                ),
             icon: Icon(
               Iconsax.setting_2,
               size: 20.sp,

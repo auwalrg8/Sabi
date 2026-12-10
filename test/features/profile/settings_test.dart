@@ -7,10 +7,14 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/profile_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
+import 'package:sabi_wallet/features/trade/data/chat_settings.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/firebase/firebase_notification_providers.dart';
 import 'package:sabi_wallet/services/firebase_notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../trade/fake_dm_service.dart';
 
 Future<void> _pumpFor(WidgetTester tester, [int frames = 10]) async {
   for (var i = 0; i < frames; i++) {
@@ -18,23 +22,53 @@ Future<void> _pumpFor(WidgetTester tester, [int frames = 10]) async {
   }
 }
 
-Future<void> _pumpSettings(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(1080, 2340);
+Future<void> _pumpSettings(
+  WidgetTester tester, {
+  ChatSettingsStore? chatSettings,
+  FakeChatScheduler? scheduler,
+  SettingsSection? initialSection,
+  Size physicalSize = const Size(1080, 2340),
+}) async {
+  tester.view.physicalSize = physicalSize;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        chatSettingsStoreProvider.overrideWithValue(
+          chatSettings ?? MemoryChatSettingsStore(),
+        ),
+        chatBackgroundSchedulerProvider.overrideWithValue(
+          scheduler ?? FakeChatScheduler(),
+        ),
+      ],
       child: ScreenUtilInit(
         designSize: const Size(390, 844),
         builder:
-            (_, __) => const MaterialApp(
+            (_, __) => MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: SettingsScreen(),
+              home: SettingsScreen(initialSection: initialSection),
             ),
       ),
     ),
   );
+  await _pumpFor(tester);
+}
+
+SabiSwitch _rowSwitch(WidgetTester tester, String key) =>
+    tester.widget<SabiSwitch>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(SabiSwitch),
+      ),
+    );
+
+Future<void> _tapRow(WidgetTester tester, String key) async {
+  final row = find.byKey(ValueKey(key));
+  await tester.ensureVisible(row);
+  await _pumpFor(tester, 2);
+  await tester.tap(row);
   await _pumpFor(tester);
 }
 
@@ -114,6 +148,99 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Turn off PIN'));
       await _pumpFor(tester, 15);
       expect(find.byType(SabiPinSheet), findsOneWidget);
+    });
+  });
+
+  group('Settings > Messages', () {
+    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+    testWidgets('shows the chat toggles with their saved values', (
+      tester,
+    ) async {
+      await _pumpSettings(
+        tester,
+        chatSettings: MemoryChatSettingsStore(
+          const ChatSettings(hasActivity: true, previews: true),
+        ),
+      );
+      expect(find.text('MESSAGES'), findsOneWidget);
+      expect(find.text('Message notifications'), findsOneWidget);
+      expect(find.text('Show message previews'), findsOneWidget);
+      expect(find.text('Publish my DM relays automatically'), findsOneWidget);
+      // On by default after the first DM.
+      expect(_rowSwitch(tester, 'chat_setting_notifications').value, isTrue);
+      expect(_rowSwitch(tester, 'chat_setting_previews').value, isTrue);
+      expect(_rowSwitch(tester, 'chat_setting_publish_relays').value, isTrue);
+      expect(
+        find.byKey(const ValueKey('chat_setting_publish_relays_off')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('toggles persist and drive the background check', (
+      tester,
+    ) async {
+      final store = MemoryChatSettingsStore();
+      final scheduler = FakeChatScheduler();
+      await _pumpSettings(tester, chatSettings: store, scheduler: scheduler);
+      expect(scheduler.applied, [false]);
+      // Previews need notifications.
+      expect(_rowSwitch(tester, 'chat_setting_previews').onChanged, isNull);
+      expect(find.text('Turn on message notifications first'), findsOneWidget);
+
+      await _tapRow(tester, 'chat_setting_notifications');
+      expect(store.value.notificationsChoice, isTrue);
+      expect(scheduler.permissionRequests, 1);
+      expect(scheduler.applied.last, isTrue);
+
+      await _tapRow(tester, 'chat_setting_previews');
+      expect(store.value.previews, isTrue);
+
+      await _tapRow(tester, 'chat_setting_notifications');
+      expect(store.value.notificationsChoice, isFalse);
+      expect(scheduler.permissionRequests, 1); // only asked when turning on
+      expect(scheduler.applied.last, isFalse);
+      expect(_rowSwitch(tester, 'chat_setting_previews').onChanged, isNull);
+
+      await _tapRow(tester, 'chat_setting_publish_relays');
+      expect(store.value.publishDmRelays, isFalse);
+      expect(
+        find.byKey(const ValueKey('chat_setting_publish_relays_off')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('opening at the Messages section scrolls it into view', (
+      tester,
+    ) async {
+      // Short screen: the Messages group starts below the fold.
+      await _pumpSettings(
+        tester,
+        physicalSize: const Size(1080, 1200),
+        initialSection: SettingsSection.messages,
+      );
+      final screenHeight = tester.view.physicalSize.height / 3;
+      final header = tester.getRect(find.text('MESSAGES'));
+      expect(header.top, greaterThanOrEqualTo(0));
+      expect(header.top, lessThan(screenHeight / 3));
+      // Scrolled past Security.
+      expect(tester.getRect(find.text('SECURITY')).bottom, lessThan(0));
+      await _pumpFor(tester, 40); // highlight fades out
+    });
+
+    testWidgets('without a section the screen opens at the top', (
+      tester,
+    ) async {
+      await _pumpSettings(tester, physicalSize: const Size(1080, 1200));
+      expect(
+        tester.getRect(find.text('SECURITY')).top,
+        greaterThanOrEqualTo(0),
+      );
+      final relays = find.byKey(const ValueKey('chat_setting_publish_relays'));
+      expect(
+        tester.getRect(relays).top,
+        greaterThan(tester.view.physicalSize.height / 3),
+      );
     });
   });
 }
