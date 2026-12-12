@@ -1349,6 +1349,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.4"
+  shorguard:
+    dependency: "direct main"
+    description:
+      path: dart
+      ref: cc6bcb3ab93f3b51625274f2ad0937fa0caf256b
+      resolved-ref: cc6bcb3ab93f3b51625274f2ad0937fa0caf256b
+      url: "https://github.com/auwalrg8/shorguard"
+    source: git
+    version: "0.2.0"
   skeletonizer:
     dependency: "direct main"
     description:

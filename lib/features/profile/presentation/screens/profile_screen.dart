@@ -17,6 +17,7 @@ import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_onboarding
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
+import 'package:sabi_wallet/features/shorguard/presentation/screens/quantum_exposure_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
@@ -903,8 +904,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   }
 }
 
-/// Settings, Backup & Recovery and (behind [FeatureFlags.ecashBeta]) the
-/// Ecash beta wallet.
+/// Settings, Backup & Recovery, the quantum exposure check and (behind
+/// [FeatureFlags.ecashBeta]) the Ecash beta wallet.
 class ProfileMenuSection extends StatelessWidget {
   const ProfileMenuSection({super.key});
 
@@ -929,6 +930,13 @@ class ProfileMenuSection extends StatelessWidget {
           title: 'Backup & recovery',
           subtitle: 'Your recovery phrase',
           onTap: () => _open(context, const BackupRecoveryScreen()),
+        ),
+        SabiSettingsRow(
+          icon: Iconsax.security_safe,
+          tone: SabiTone.purple,
+          title: 'Quantum exposure check',
+          subtitle: 'See which addresses reveal their public key. Offline',
+          onTap: () => _open(context, const QuantumExposureScreen()),
         ),
         // Hidden behind a compile-time flag (off by default).
         if (FeatureFlags.ecashBeta)

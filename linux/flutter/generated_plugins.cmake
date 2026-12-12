@@ -10,6 +10,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   sabi_cashu_ffi
+  shorguard
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)
