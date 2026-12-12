@@ -80,6 +80,15 @@ dependencies:
   flutter_rust_bridge: 2.13.0
   sabi_cashu_ffi:
     path: rust_builder
+  # Offline public-key exposure check (draft BIP-362 levels). Rust core built
+  # by cargokit during `flutter build`, like sabi_cashu_ffi. Same
+  # flutter_rust_bridge version (2.13.0). Pinned to the commit that merged the
+  # cargokit library-name fix (shorguard PR #9); bump deliberately.
+  shorguard:
+    git:
+      url: https://github.com/auwalrg8/shorguard
+      path: dart
+      ref: cc6bcb3ab93f3b51625274f2ad0937fa0caf256b
 
 dev_dependencies:
   flutter_test:
