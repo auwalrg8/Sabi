@@ -132,30 +132,10 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
             onTap: _toggleCurrency,
             child: Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(20.w, 18.h, 20.w, 18.h),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24.r),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.22),
-                ),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF1F1F3A), Color(0xFF15152A)],
-                ),
-              ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24.r),
-                gradient: RadialGradient(
-                  center: const Alignment(1.1, -1.2),
-                  radius: 1.3,
-                  colors: [
-                    AppColors.primary.withValues(alpha: 0.28),
-                    AppColors.primary.withValues(alpha: 0),
-                  ],
-                  stops: const [0, 0.6],
-                ),
-              ),
+              key: const ValueKey('balance_hero'),
+              // Hero: sits directly on the canvas, no card or gradient.
+              padding: EdgeInsets.symmetric(vertical: 4.h),
+              color: Colors.transparent,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -197,8 +177,8 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                             decoration: BoxDecoration(
                               color:
                                   _showStable
-                                      ? AppColors.primary
-                                      : Colors.white.withValues(alpha: 0.06),
+                                      ? AppColors.ctaPrimaryBg
+                                      : AppColors.surfaceElevated,
                               borderRadius: BorderRadius.circular(20.r),
                             ),
                             child: Text(
@@ -206,7 +186,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                               style: TextStyle(
                                 color:
                                     _showStable
-                                        ? AppColors.onPrimary
+                                        ? AppColors.ctaPrimaryFg
                                         : AppColors.textSecondary,
                                 fontSize: 11.sp,
                                 fontWeight: FontWeight.w700,
@@ -216,7 +196,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                         ),
                     ],
                   ),
-                  SizedBox(height: 10.h),
+                  SizedBox(height: 6.h),
                   // Headline amount
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
@@ -248,7 +228,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: const Color(0xFF9A9AB2),
+                            color: AppColors.textSecondary,
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w500,
                           ),
@@ -260,7 +240,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                           vertical: 4.h,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.14),
+                          color: AppColors.surfaceElevated,
                           borderRadius: BorderRadius.circular(20.r),
                         ),
                         child: Row(
@@ -269,13 +249,13 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                             Icon(
                               Iconsax.refresh,
                               size: 11.sp,
-                              color: AppColors.primary,
+                              color: AppColors.textSecondary,
                             ),
                             SizedBox(width: 4.w),
                             Text(
                               'Tap to switch',
                               style: TextStyle(
-                                color: AppColors.primary,
+                                color: AppColors.textSecondary,
                                 fontSize: 11.sp,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -359,7 +339,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
 
   /// Big headline: hidden dots, USDB, fiat (default) or sats.
   Widget _buildHeadline() {
-    final big = AppText.display(36.sp);
+    final big = AppText.display(42.sp);
     final unit = AppText.display(20.sp, color: AppColors.textSecondary);
 
     if (widget.isBalanceHidden) {
@@ -374,7 +354,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
         textBaseline: TextBaseline.alphabetic,
         children: [
           if (prefix.isNotEmpty)
-            Text(prefix, style: unit.copyWith(color: AppColors.primary)),
+            Text(prefix, style: unit.copyWith(color: AppColors.textPrimary)),
           if (prefix.isNotEmpty) SizedBox(width: 2.w),
           Text(value, style: big),
           if (suffix != null) Text(' $suffix', style: unit),

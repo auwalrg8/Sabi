@@ -38,6 +38,12 @@ class AppColors {
   static const statusSuccess = Color(0xFF22C55E);
   static const statusDanger = Color(0xFFEF4444);
 
+  /// Wallet card fills (Home card stack and Wallet tab). Bitcoin uses
+  /// [surfaceCard]; the other rails get a deep tint so the peeking edges of
+  /// the stack read as different wallets.
+  static const railUsdb = Color(0xFF262F3F); // cool slate
+  static const railEcash = Color(0xFF25352D); // emerald slate
+
   // ---------------------------------------------------------------------------
   // Existing names (kept so current screens keep compiling)
   // ---------------------------------------------------------------------------

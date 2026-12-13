@@ -67,25 +67,23 @@ class _AmountChip extends StatelessWidget {
       button: true,
       selected: isSelected,
       child: GestureDetector(
+        key: ValueKey('amount_chip_$label'),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 9.h),
+          // Selected: white pill, dark text (like the primary CTA).
           decoration: BoxDecoration(
             color:
-                isSelected
-                    ? AppColors.primary.withValues(alpha: 0.14)
-                    : AppColors.surface,
+                isSelected ? AppColors.ctaPrimaryBg : AppColors.surfaceElevated,
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: isSelected ? AppColors.primary : AppColors.line,
-            ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              color:
+                  isSelected ? AppColors.ctaPrimaryFg : AppColors.textPrimary,
               fontSize: 13.sp,
               fontWeight: FontWeight.w600,
             ),

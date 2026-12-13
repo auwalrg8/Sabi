@@ -21,6 +21,8 @@ import '../config/breez_config.dart';
 import '../core/constants/lightning_address.dart';
 import 'app_state_service.dart';
 import 'payment_error_messages.dart';
+import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart'
+    show tokenUnits;
 import 'lightning_address_manager.dart';
 import 'profile_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -785,6 +787,25 @@ class BreezSparkService {
   }
 
   static int _lastKnownBalance = 0;
+
+  /// USDB stable balance in dollars, read from the SDK's token balances.
+  /// 0 when the wallet holds no USDB; null when the SDK is not ready or the
+  /// balance cannot be read (callers show "unavailable", not 0).
+  static Future<double?> getUsdbBalance() async {
+    final sdk = _sdk;
+    if (sdk == null) return null;
+    try {
+      final info = await sdk
+          .getInfo(request: GetInfoRequest(ensureSynced: false))
+          .timeout(const Duration(seconds: 5));
+      final token = info.tokenBalances[usdbTokenIdentifier];
+      if (token == null) return 0;
+      return tokenUnits(token.balance, token.tokenMetadata.decimals);
+    } catch (e) {
+      LoggerService.warn('Get USDB balance error: ${e.runtimeType}');
+      return null;
+    }
+  }
 
   // ============================================================================
   // Lightning address helpers

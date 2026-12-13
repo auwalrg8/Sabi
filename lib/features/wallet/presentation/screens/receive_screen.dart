@@ -20,8 +20,29 @@ enum ReceiveMethod { lightning, bitcoin }
 
 enum ReceiveUnit { sats, usdb }
 
+/// Where the Receive screen opens (chosen in the Receive sheet on Home).
+enum ReceiveEntry {
+  /// Lightning tab, entering an amount for an invoice (the default).
+  lightningAmount,
+
+  /// Lightning tab, showing the reusable Lightning address.
+  lightningAddress,
+
+  /// Bitcoin (on-chain) tab.
+  bitcoin,
+}
+
 class ReceiveScreen extends ConsumerStatefulWidget {
-  const ReceiveScreen({super.key});
+  const ReceiveScreen({
+    super.key,
+    this.initialEntry = ReceiveEntry.lightningAmount,
+    this.initialUnit = ReceiveUnit.sats,
+  });
+
+  final ReceiveEntry initialEntry;
+
+  /// Unit of the Lightning amount (USDB from the USDB wallet card).
+  final ReceiveUnit initialUnit;
 
   @override
   ConsumerState<ReceiveScreen> createState() => _ReceiveScreenState();
@@ -30,13 +51,15 @@ class ReceiveScreen extends ConsumerStatefulWidget {
 class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  ReceiveMethod _selectedMethod = ReceiveMethod.lightning;
+  late ReceiveMethod _selectedMethod;
+
+  /// Lightning tab shows the Lightning address instead of the amount entry.
+  late bool _showAddress;
 
   // Lightning state
   int? selectedAmount;
   String _amountInput = '';
-  ReceiveUnit _receiveUnit = ReceiveUnit.sats;
-  final TextEditingController _amountController = TextEditingController();
+  late ReceiveUnit _receiveUnit = widget.initialUnit;
   final TextEditingController _descriptionController = TextEditingController();
   String? _bolt11;
   String? _invoiceLabel;
@@ -55,9 +78,17 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    final bitcoin = widget.initialEntry == ReceiveEntry.bitcoin;
+    _selectedMethod = bitcoin ? ReceiveMethod.bitcoin : ReceiveMethod.lightning;
+    _showAddress = widget.initialEntry == ReceiveEntry.lightningAddress;
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: bitcoin ? 1 : 0,
+    );
     _tabController.addListener(_onTabChanged);
     _loadUserProfile();
+    if (bitcoin) _loadBitcoinAddress();
   }
 
   void _onTabChanged() {
@@ -167,7 +198,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   void dispose() {
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
-    _amountController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -249,135 +279,261 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   // ---------------------------------------------------------------------
 
   Widget _buildLightningTab() {
-    final data = _lightningQrData;
-    final hasInvoice = _bolt11 != null;
+    if (_bolt11 != null) return _buildInvoiceView();
+    if (_showAddress) return _buildAddressView();
+    return _buildAmountEntry();
+  }
+
+  Widget _qrCard(String? data, String copyLabel, String emptyMessage) {
+    return Center(
+      child: SabiQrCard(
+        data: data,
+        caption: data == null ? null : 'Tap to copy',
+        onTap: data == null ? null : () => sabiCopy(context, data, copyLabel),
+        placeholder:
+            _profileLoaded
+                ? SabiQrPlaceholder(message: emptyMessage)
+                : const SabiQrPlaceholder(
+                  message: 'Loading your Lightning address…',
+                  loading: true,
+                ),
+      ),
+    );
+  }
+
+  /// Reusable Lightning address: QR, copy / share.
+  Widget _buildAddressView() {
+    final address = _lightningAddress;
     return ListView(
+      key: const ValueKey('receive_address_view'),
       padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 28.h),
       children: [
-        Center(
-          child: SabiQrCard(
-            data: data,
-            caption: data == null ? null : 'Tap to copy',
-            onTap:
-                data == null
-                    ? null
-                    : () => sabiCopy(
-                      context,
-                      data,
-                      hasInvoice ? 'Invoice' : 'Lightning address',
-                    ),
-            placeholder:
-                _profileLoaded
-                    ? const SabiQrPlaceholder(
-                      message: 'Request an amount below to get a QR code.',
-                    )
-                    : const SabiQrPlaceholder(
-                      message: 'Loading your Lightning address…',
-                      loading: true,
-                    ),
-          ),
+        _qrCard(
+          address,
+          'Lightning address',
+          'No Lightning address yet. Set one up in Profile.',
         ),
         SizedBox(height: 18.h),
-        if (hasInvoice)
+        if (address != null)
           _ShareBlock(
-            title: 'Invoice · ${_invoiceLabel ?? ''}',
-            subtitle: 'One-time invoice. Expires if unpaid.',
-            value: _bolt11!,
-            onCopy: () => sabiCopy(context, _bolt11!, 'Invoice'),
-            onShare: () => _share(_bolt11!),
-            footer: TextButton.icon(
-              onPressed:
-                  () => setState(() {
-                    _bolt11 = null;
-                    _invoiceLabel = null;
-                  }),
-              icon: Icon(Iconsax.flash_1, size: 16.sp),
-              label: const Text('Show my Lightning address'),
-            ),
-          )
-        else if (_lightningAddress != null)
-          _ShareBlock(
-            title: _lightningAddress!,
+            title: address,
             subtitle: 'Your Lightning address. Reuse it as often as you like.',
-            onCopy:
-                () => sabiCopy(context, _lightningAddress!, 'Lightning address'),
-            onShare: () => _share(_lightningAddress!),
+            onCopy: () => sabiCopy(context, address, 'Lightning address'),
+            onShare: () => _share(address),
           ),
-        SizedBox(height: 28.h),
-        Text('Request an amount', style: AppText.h2),
-        SizedBox(height: 4.h),
-        Text(
-          'Create an invoice for an exact amount.',
-          style: AppText.body,
+        SizedBox(height: 18.h),
+        SabiSecondaryButton(
+          key: const ValueKey('request_amount_button'),
+          label: 'Request an amount',
+          icon: Iconsax.receipt_add,
+          onPressed: () => setState(() => _showAddress = false),
         ),
-        SizedBox(height: 14.h),
-        SabiSegmented(
-          labels: const ['sats', 'USDB'],
-          index: _receiveUnit == ReceiveUnit.sats ? 0 : 1,
-          onChanged:
-              (i) => setState(() {
-                _receiveUnit = i == 0 ? ReceiveUnit.sats : ReceiveUnit.usdb;
-                selectedAmount = null;
-                _amountInput = '';
-                _amountController.clear();
-              }),
-        ),
-        SizedBox(height: 12.h),
-        SabiTextField(
-          controller: _amountController,
-          hint: 'Amount',
-          large: true,
-          suffixText: _receiveUnit == ReceiveUnit.sats ? 'sats' : 'USDB',
-          keyboardType:
-              _receiveUnit == ReceiveUnit.usdb
-                  ? const TextInputType.numberWithOptions(decimal: true)
-                  : TextInputType.number,
-          inputFormatters: [
-            _receiveUnit == ReceiveUnit.sats
-                ? FilteringTextInputFormatter.digitsOnly
-                : FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-          ],
-          onChanged:
-              (value) => setState(() {
-                _amountInput = value;
-                selectedAmount = null; // a typed amount replaces the preset
-              }),
-        ),
-        if (_receiveUnit == ReceiveUnit.sats) ...[
-          SizedBox(height: 12.h),
-          AmountChips(
-            amounts: presetAmounts,
-            selectedAmount: selectedAmount,
-            formatAmount: (amount) => '${sabiCompact(amount)} sats',
-            onSelected:
-                (amount) => setState(() {
-                  selectedAmount = amount;
-                  _amountInput = '';
-                  _amountController.clear();
-                }),
-          ),
-        ],
-        SizedBox(height: 12.h),
-        SabiTextField(
-          controller: _descriptionController,
-          hint: 'What is it for? (optional)',
-          icon: Iconsax.note_2,
-          maxLines: 2,
-          minLines: 1,
+      ],
+    );
+  }
+
+  /// A created invoice: QR, copy / share, and a way to start over.
+  Widget _buildInvoiceView() {
+    final invoice = _bolt11!;
+    return ListView(
+      key: const ValueKey('receive_invoice_view'),
+      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 28.h),
+      children: [
+        _qrCard(invoice, 'Invoice', ''),
+        SizedBox(height: 18.h),
+        _ShareBlock(
+          title: 'Invoice · ${_invoiceLabel ?? ''}',
+          subtitle: 'One-time invoice. Expires if unpaid.',
+          value: invoice,
+          onCopy: () => sabiCopy(context, invoice, 'Invoice'),
+          onShare: () => _share(invoice),
         ),
         SizedBox(height: 18.h),
-        SabiButton(
-          label: hasInvoice ? 'Create new invoice' : 'Create invoice',
+        SabiSecondaryButton(
+          label: 'New amount',
           icon: Iconsax.receipt_add,
-          loading: _creating,
           onPressed:
-              _canCreate
-                  ? () {
-                    HapticFeedback.mediumImpact();
-                    FocusScope.of(context).unfocus();
-                    _createInvoice();
-                  }
-                  : null,
+              () => setState(() {
+                _bolt11 = null;
+                _invoiceLabel = null;
+              }),
+        ),
+        SizedBox(height: 6.h),
+        TextButton.icon(
+          onPressed:
+              () => setState(() {
+                _bolt11 = null;
+                _invoiceLabel = null;
+                _showAddress = true;
+              }),
+          icon: Icon(Iconsax.flash_1, size: 16.sp),
+          label: const Text('Show my Lightning address'),
+        ),
+      ],
+    );
+  }
+
+  /// Amount on the big display: grouped sats, or dollars as typed.
+  String get _amountDisplay {
+    if (_amountInput.isEmpty) return '0';
+    if (_receiveUnit == ReceiveUnit.usdb) return _amountInput;
+    return sabiGroup(int.tryParse(_amountInput) ?? 0);
+  }
+
+  void _keypadDigit(String digit) {
+    setState(() {
+      var next = _amountInput;
+      if (digit == '.') {
+        if (_receiveUnit == ReceiveUnit.sats || next.contains('.')) return;
+        next = next.isEmpty ? '0.' : '$next.';
+      } else {
+        final cents = next.contains('.') ? next.split('.')[1].length : 0;
+        if (_receiveUnit == ReceiveUnit.usdb && cents >= 2) return;
+        if (next.replaceAll('.', '').length >= 12) return;
+        next = next == '0' ? digit : '$next$digit';
+      }
+      _setAmountInput(next);
+    });
+  }
+
+  void _keypadDelete() {
+    if (_amountInput.isEmpty) return;
+    setState(
+      () => _setAmountInput(_amountInput.substring(0, _amountInput.length - 1)),
+    );
+  }
+
+  /// Sets the typed amount and highlights the matching preset, if any.
+  void _setAmountInput(String value) {
+    _amountInput = value;
+    final sats = int.tryParse(value);
+    selectedAmount =
+        _receiveUnit == ReceiveUnit.sats && presetAmounts.contains(sats)
+            ? sats
+            : null;
+  }
+
+  /// Amount entry: big amount, sats / USDB toggle, preset pills, dark
+  /// keypad, optional memo, and the create button.
+  Widget _buildAmountEntry() {
+    final usdb = _receiveUnit == ReceiveUnit.usdb;
+    return Column(
+      key: const ValueKey('receive_amount_view'),
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 8.h),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Request an amount', style: AppText.h2),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('show_address_button'),
+                    onPressed: () => setState(() => _showAddress = true),
+                    icon: Icon(Iconsax.flash_1, size: 15.sp),
+                    label: const Text('My address'),
+                  ),
+                ],
+              ),
+              SizedBox(height: 14.h),
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        if (usdb)
+                          TextSpan(
+                            text: '\$',
+                            style: AppText.display(
+                              26.sp,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        TextSpan(
+                          text: _amountDisplay,
+                          style: AppText.display(
+                            44.sp,
+                            color:
+                                _amountInput.isEmpty
+                                    ? AppColors.textMuted
+                                    : AppColors.textPrimary,
+                          ),
+                        ),
+                        TextSpan(
+                          text: usdb ? ' USDB' : ' sats',
+                          style: AppText.display(
+                            20.sp,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    key: const ValueKey('receive_amount_display'),
+                  ),
+                ),
+              ),
+              SizedBox(height: 16.h),
+              SabiSegmented(
+                labels: const ['sats', 'USDB'],
+                index: usdb ? 1 : 0,
+                onChanged:
+                    (i) => setState(() {
+                      _receiveUnit = i == 0 ? ReceiveUnit.sats : ReceiveUnit.usdb;
+                      selectedAmount = null;
+                      _amountInput = '';
+                    }),
+              ),
+              if (!usdb) ...[
+                SizedBox(height: 12.h),
+                AmountChips(
+                  key: const ValueKey('receive_presets'),
+                  amounts: presetAmounts,
+                  selectedAmount: selectedAmount,
+                  formatAmount: sabiSats,
+                  onSelected:
+                      (amount) => setState(
+                        () => _setAmountInput(amount?.toString() ?? ''),
+                      ),
+                ),
+              ],
+              SizedBox(height: 12.h),
+              SabiTextField(
+                controller: _descriptionController,
+                hint: 'What is it for? (optional)',
+                icon: Iconsax.note_2,
+                maxLines: 2,
+                minLines: 1,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12.w),
+          child: AmountKeypad(
+            showDecimal: usdb,
+            onDigit: _keypadDigit,
+            onDelete: _keypadDelete,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 16.h),
+          child: SabiPrimaryButton(
+            key: const ValueKey('create_invoice_button'),
+            label: 'Create invoice',
+            icon: Iconsax.receipt_add,
+            loading: _creating,
+            onPressed:
+                _canCreate
+                    ? () {
+                      HapticFeedback.mediumImpact();
+                      FocusScope.of(context).unfocus();
+                      _createInvoice();
+                    }
+                    : null,
+          ),
         ),
       ],
     );
@@ -428,8 +584,14 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
       });
     } catch (e) {
       if (!mounted) return;
+      LoggerService.warn('Create invoice failed: ${e.runtimeType}');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create invoice: $e')),
+        SnackBar(
+          content: Text(
+            'Couldn\'t create the invoice. '
+            '${BreezSparkService.getUserFriendlyErrorMessage(e)}',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -576,7 +738,6 @@ class _ShareBlock extends StatelessWidget {
     required this.onCopy,
     required this.onShare,
     this.value,
-    this.footer,
   });
 
   final String title;
@@ -584,7 +745,6 @@ class _ShareBlock extends StatelessWidget {
   final String? value;
   final VoidCallback onCopy;
   final VoidCallback onShare;
-  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -641,7 +801,6 @@ class _ShareBlock extends StatelessWidget {
             ),
           ],
         ),
-        if (footer != null) ...[SizedBox(height: 6.h), footer!],
       ],
     );
   }

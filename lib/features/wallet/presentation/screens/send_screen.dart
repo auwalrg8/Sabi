@@ -652,26 +652,23 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 controller: _recipientController,
                 hint: 'Address or invoice',
                 onSubmitted: _selectRecipientFromInput,
-                suffix: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SabiFieldButton(
-                      icon: Iconsax.clipboard_text,
-                      tooltip: 'Paste',
-                      onTap: _pasteRecipient,
-                    ),
-                    SizedBox(width: 6.w),
-                    SabiFieldButton(
-                      icon: Iconsax.scan,
-                      tooltip: 'Scan QR code',
-                      onTap: _openQRScanner,
-                    ),
-                  ],
-                ),
               ),
               SizedBox(height: 12.h),
               Row(
+                key: const ValueKey('send_entry_pills'),
                 children: [
+                  Expanded(
+                    child: _chipButton(
+                      'Paste',
+                      Iconsax.clipboard_text,
+                      _pasteRecipient,
+                    ),
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: _chipButton('Scan', Iconsax.scan, _openQRScanner),
+                  ),
+                  SizedBox(width: 8.w),
                   Expanded(
                     child: _chipButton(
                       'Contacts',
@@ -679,7 +676,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                       _importContacts,
                     ),
                   ),
-                  SizedBox(width: 10.w),
+                  SizedBox(width: 8.w),
                   Expanded(
                     child: _chipButton('Recent', Iconsax.clock, () {
                       if (_recent.isEmpty) {
@@ -744,21 +741,35 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     );
   }
 
+  /// Stadium entry pill (Paste / Scan / Contacts / Recent).
   Widget _chipButton(String label, IconData icon, VoidCallback onTap) {
-    return SabiCard(
-      radius: AppRadius.pill,
-      padding: EdgeInsets.symmetric(vertical: 12.h),
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 17.sp, color: AppColors.primary),
-          SizedBox(width: 8.w),
-          Text(label, style: AppText.title.copyWith(fontSize: 14.sp)),
-        ],
+    return Material(
+      key: ValueKey('send_pill_${label.toLowerCase()}'),
+      color: AppColors.surfaceElevated,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 11.h),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15.sp, color: AppColors.textPrimary),
+                SizedBox(width: 6.w),
+                Text(
+                  label,
+                  style: AppText.title.copyWith(fontSize: 13.sp),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
