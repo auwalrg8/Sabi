@@ -25,9 +25,9 @@ enum EcashMintStage {
 /// What the ecash beta screen needs. The UI depends only on this interface,
 /// so widget tests can swap in a fake.
 ///
-/// Several mints: the user's list ([mintList]) always holds the test mint
-/// and any mint the user added. One of them is *active*: Add, Send and
-/// Withdraw use it. Receive claims a token at whichever listed mint issued
+/// Several mints: the user's list ([mintList]) holds Sabi's built-in mints
+/// and any mint the user added. One of them is the *default* (active): Add,
+/// Send and Withdraw use it. Receive claims a token at whichever listed mint issued
 /// it. The beta cap applies to the total over all mints.
 abstract class EcashService {
   /// URL of the active mint.
@@ -64,10 +64,15 @@ abstract class EcashService {
   /// Refuses mints whose [EcashMintInfo.isSupported] is false.
   Future<void> addMint(EcashMintInfo info, {bool makeActive = false});
 
-  /// Remove a user-added mint. If it still holds ecash, [confirmed] must be
-  /// true (the ecash stays at the mint and can be found again with the
-  /// recovery words after re-adding it). The test mint can't be removed.
+  /// Remove a mint. Refused while it holds ecash, and for the default mint
+  /// (make another mint the default first). When its balance can't be read,
+  /// [confirmed] must be true.
   Future<void> removeMint(String url, {bool confirmed = false});
+
+  /// The mint's `/v1/info` (NUT-06), for the mint picker and detail
+  /// screen. Cached per session; [refresh] fetches again. Throws
+  /// [EcashMintCheckException] when the mint can't be reached.
+  Future<EcashMintInfo> mintInfo(String url, {bool refresh = false});
 
   /// Beta balance cap in sats (from [EcashLimits.betaCapNgn]), over all
   /// mints.
@@ -172,7 +177,7 @@ class EcashServiceImpl implements EcashService {
 
   static EcashMintList _listFor(String url) {
     final initial = EcashMintList.initial();
-    if (initial.contains(url)) return initial;
+    if (initial.contains(url)) return initial.withActive(url);
     return initial.withMint(EcashMint(url: url, name: url), makeActive: true);
   }
 
@@ -313,23 +318,46 @@ class EcashServiceImpl implements EcashService {
     if (_mints.isDefault(mint.url)) {
       throw const EcashUserException(
         CashuErrorCode.mintNotAllowed,
-        'The test mint cannot be removed.',
+        'This is your default mint. Set another mint as default first.',
       );
     }
     final sats = await _tryBalance(mint.url);
-    if ((sats == null || sats > 0) && !confirmed) {
+    if (sats != null && sats > 0) {
       throw EcashUserException(
         CashuErrorCode.insufficientBalance,
-        sats == null
-            ? 'Could not read the balance at ${mint.host}. Confirm to remove '
-                'it anyway.'
-            : 'You still have ${sabiSats(sats)} at ${mint.host}. Confirm to '
-                'remove it anyway.',
+        'You still have ${sabiSats(sats)} at ${mint.host}. Move it out '
+        'before removing this mint.',
+      );
+    }
+    if (sats == null && !confirmed) {
+      throw EcashUserException(
+        CashuErrorCode.insufficientBalance,
+        'Could not read the balance at ${mint.host}. Confirm to remove it '
+        'anyway.',
       );
     }
     _mints = _mints.withoutMint(mint.url);
     _wallets.remove(_key(mint.url));
     await _saveMints();
+  }
+
+  final Map<String, EcashMintInfo> _infos = {};
+
+  @override
+  Future<EcashMintInfo> mintInfo(String url, {bool refresh = false}) async {
+    final key = _key(url);
+    final cached = _infos[key];
+    if (cached != null && !refresh) return cached;
+    final fetcher = _fetcher;
+    if (fetcher == null) {
+      throw const EcashMintCheckException('Mint details are not available.');
+    }
+    final mint = _mints.find(url);
+    final info = EcashMintInfo.parse(
+      mint?.url ?? url,
+      await fetcher.fetchInfo(mint?.url ?? url),
+    );
+    return _infos[key] = info;
   }
 
   @override
@@ -483,7 +511,7 @@ class EcashServiceImpl implements EcashService {
     );
     for (final entry in pending) {
       // Entries from before several mints were supported are test-mint ones.
-      final url = entry.mintUrl ?? EcashMintList.defaultMintUrl;
+      final url = entry.mintUrl ?? EcashMintList.testMintUrl;
       // A removed mint is skipped; re-adding it resumes the entry.
       if (!_mints.contains(url)) continue;
       try {

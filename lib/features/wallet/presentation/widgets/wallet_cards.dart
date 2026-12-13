@@ -39,7 +39,15 @@ class RailBalanceView {
     this.secondary,
     this.badge,
     this.isSetup = false,
+    this.loading = false,
   });
+
+  /// Still loading: cards show a grey placeholder instead of [primary].
+  const RailBalanceView.loading({this.badge})
+    : primary = 'Loading',
+      secondary = null,
+      isSetup = false,
+      loading = true;
 
   /// Native unit: "25,000 sats", "$12.50".
   final String primary;
@@ -52,6 +60,8 @@ class RailBalanceView {
 
   /// True when the rail is not set up yet (the card invites setup).
   final bool isSetup;
+
+  final bool loading;
 
   static const hidden = '••••••';
 }
@@ -74,8 +84,12 @@ RailBalanceView watchRailBalance(
 
   switch (rail) {
     case WalletRail.bitcoin:
-      final sats = ref.watch(balanceNotifierProvider).valueOrNull ?? 0;
+      final btc = ref.watch(balanceNotifierProvider);
       if (hidden) return const RailBalanceView(primary: RailBalanceView.hidden);
+      if (btc.isLoading && !btc.hasValue) {
+        return const RailBalanceView.loading();
+      }
+      final sats = btc.valueOrNull ?? 0;
       return RailBalanceView(primary: sabiSats(sats), secondary: fiatOfSats(sats));
 
     case WalletRail.usdb:
@@ -90,7 +104,7 @@ RailBalanceView watchRailBalance(
       }
       if (hidden) return const RailBalanceView(primary: RailBalanceView.hidden);
       if (usdb == null) {
-        return const RailBalanceView(primary: '—', secondary: 'Updating…');
+        return const RailBalanceView.loading();
       }
       String? secondary;
       if (currency == FiatCurrency.ngn) {
@@ -120,11 +134,13 @@ RailBalanceView watchRailBalance(
       }
       final sats = async.valueOrNull;
       if (sats == null) {
-        return RailBalanceView(
-          primary: '—',
-          secondary: async.isLoading ? 'Loading…' : 'Tap to open',
-          badge: 'Beta',
-        );
+        return async.isLoading
+            ? const RailBalanceView.loading(badge: 'Beta')
+            : const RailBalanceView(
+              primary: '0 sats',
+              secondary: 'Tap to open',
+              badge: 'Beta',
+            );
       }
       return RailBalanceView(
         primary: sabiSats(sats),
@@ -188,6 +204,14 @@ class WalletRailCard extends ConsumerWidget {
                     ],
                   ),
                   SizedBox(height: 6.h),
+                  if (view.loading)
+                    SabiSkeleton(
+                      key: ValueKey('wallet_card_${rail.name}_loading'),
+                      width: 120.w,
+                      height: 24.h,
+                      color: Colors.white.withValues(alpha: 0.08),
+                    )
+                  else
                   Text(
                     view.primary,
                     key: ValueKey('wallet_card_${rail.name}_amount'),
@@ -250,7 +274,7 @@ class _RailIcon extends StatelessWidget {
 /// Bitnob-style wallet stack: the front card shows [front] in full and the
 /// other rails peek out above it as coloured top edges. Tapping any card
 /// (front or a peeking edge) calls [onSelect] with its rail.
-class WalletStackDeck extends StatelessWidget {
+class WalletStackDeck extends ConsumerWidget {
   const WalletStackDeck({
     super.key,
     required this.onSelect,
@@ -266,10 +290,10 @@ class WalletStackDeck extends StatelessWidget {
   static const double peek = 30;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Back to front: the farthest card is drawn first and sits highest.
     final behind = [
-      for (final r in WalletRail.values.reversed)
+      for (final r in ref.watch(visibleWalletRailsProvider).reversed)
         if (r != front) r,
     ];
     return Stack(
@@ -359,11 +383,18 @@ class _PeekCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              Text(
-                view.primary,
-                maxLines: 1,
-                style: AppText.label.copyWith(fontSize: 12.sp),
-              ),
+              if (view.loading)
+                SabiSkeleton(
+                  width: 56.w,
+                  height: 10.h,
+                  color: Colors.white.withValues(alpha: 0.08),
+                )
+              else
+                Text(
+                  view.primary,
+                  maxLines: 1,
+                  style: AppText.label.copyWith(fontSize: 12.sp),
+                ),
             ],
           ),
         ),

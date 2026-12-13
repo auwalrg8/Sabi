@@ -106,6 +106,9 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
                           ],
                         ),
                         SizedBox(height: 14.h),
+                        if (view.loading)
+                          SabiSkeleton(width: 160.w, height: 34.h)
+                        else
                         Text(
                           view.primary,
                           style: AppText.display(

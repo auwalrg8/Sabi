@@ -1,15 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
+import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/features/vtu/presentation/providers/vtu_providers.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/balance_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
-/// Whether the Cashu ecash rail can be opened. Mirrors the compile-time
-/// [FeatureFlags.ecashBeta]; tests override it.
-final ecashAvailableProvider = Provider<bool>((ref) => FeatureFlags.ecashBeta);
+/// Whether the Cashu ecash rail is shown: on for everyone unless the user
+/// hid it in Settings (Show Ecash). Tests override it.
+final ecashAvailableProvider = Provider<bool>(
+  (ref) => ref.watch(settingsNotifierProvider.select((s) => s.showEcash)),
+);
+
+/// The wallets to show, in order: Ecash is left out when the user hid it.
+final visibleWalletRailsProvider = Provider<List<WalletRail>>((ref) {
+  final ecash = ref.watch(ecashAvailableProvider);
+  return [
+    for (final r in WalletRail.values)
+      if (r != WalletRail.ecash || ecash) r,
+  ];
+});
 
 /// USDB balance in dollars (see [BreezSparkService.getUsdbBalance]).
 /// Re-read whenever the sats balance changes, i.e. after every sync or

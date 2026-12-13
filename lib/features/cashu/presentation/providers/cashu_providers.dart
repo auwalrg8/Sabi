@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
+import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 
-/// The ecash beta service: CDK via flutter_rust_bridge; the test mint plus
-/// any mint the user added.
-/// Only read from the beta screen (behind `FeatureFlags.ecashBeta`), so the
-/// native library and the ecash key are never touched when the flag is off.
-/// Tests override this with a fake.
+/// The ecash service: CDK via flutter_rust_bridge, over Sabi's built-in
+/// mints plus any mint the user added. Read only when Ecash is shown (see
+/// `ecashAvailableProvider`), so the native library and the ecash key are
+/// not touched when the user hides Ecash. Tests override this with a fake.
 final ecashServiceProvider = FutureProvider<EcashService>(
   (ref) => createEcashService(),
 );
@@ -18,3 +18,8 @@ final ecashRecoveryProvider = FutureProvider<EcashRecovery>((ref) async {
   final service = await ref.watch(ecashServiceProvider.future);
   return createEcashRecovery(() => service.mintList.allowList);
 });
+
+/// The one-time ecash note flag. Tests override this.
+final ecashIntroStoreProvider = Provider<EcashIntroStore>(
+  (ref) => SecureEcashIntroStore(),
+);

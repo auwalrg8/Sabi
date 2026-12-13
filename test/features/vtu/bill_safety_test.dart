@@ -7,6 +7,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
+import 'package:sabi_wallet/core/widgets/amount_keypad.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/features/vtu/data/models/models.dart';
 import 'package:sabi_wallet/features/vtu/presentation/screens/vtu_order_history_screen.dart';
@@ -23,6 +24,18 @@ Widget _app(Widget child) => ProviderScope(
 Future<void> _pumpFor(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<void> _typePin(WidgetTester tester, String pin) async {
+  for (final digit in pin.split('')) {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AmountKeypad),
+        matching: find.text(digit),
+      ),
+    );
+    await tester.pump();
   }
 }
 
@@ -64,7 +77,7 @@ void main() {
 
     testWidgets('rejects a wrong PIN and stays open', (tester) async {
       await open(tester, '1234');
-      await tester.enterText(find.byType(TextField), '9999');
+      await _typePin(tester, '9999');
       await _pumpFor(tester);
       expect(find.text('Incorrect PIN'), findsOneWidget);
       expect(find.byType(SabiPinSheet), findsOneWidget);
@@ -101,7 +114,7 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await _pumpFor(tester);
-      await tester.enterText(find.byType(TextField), '1234');
+      await _typePin(tester, '1234');
       await _pumpFor(tester);
       expect(find.byType(SabiPinSheet), findsNothing);
       expect(result, isTrue);

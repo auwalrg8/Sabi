@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 import 'package:sabi_wallet/features/cashu/data/fake_cashu_wallet.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mints.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_flow_screens.dart';
@@ -91,15 +93,30 @@ void main() {
     expect(find.byKey(const Key('ecash-mint-add')), findsNothing);
   });
 
-  testWidgets('mint list: balances, switch active, remove with warning', (
+  testWidgets('mint picker: built-in mints, Default pill, balance, status', (
     tester,
   ) async {
     _usePhoneSize(tester);
-    final h = EcashHarness(extraMints: [otherMintUrl]);
+    final h = EcashHarness();
+    h.fetcher.infos[realMintUrl] = satMintInfo(name: 'Example mint');
     await h.service.mintFromLightning(250);
-    await tester.pumpWidget(_app(EcashMintsScreen(service: h.service)));
+    await tester.pumpWidget(
+      _app(Scaffold(body: SingleChildScrollView(child: EcashMintPicker(service: h.service)))),
+    );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('ecash-mint-picker')), findsOneWidget);
+    for (final host in [
+      'mint.minibits.cash/Bitcoin',
+      'kashu.me',
+      'mint.cashu.chat',
+      'mint.example.com',
+    ]) {
+      expect(find.byKey(Key('ecash-mint-$host')), findsOneWidget, reason: host);
+    }
+    expect(find.text('Minibits'), findsOneWidget);
+    expect(find.text('Kashu'), findsOneWidget);
+    expect(find.text('cashu.chat'), findsOneWidget);
     expect(
       tester
           .widget<Text>(
@@ -108,59 +125,164 @@ void main() {
           .data,
       '250 sats',
     );
+    // The harness makes the example mint the default.
     expect(
-      find.byKey(const Key('ecash-mint-remove-testnut.cashudevkit.org')),
-      findsNothing,
-      reason: 'the test mint cannot be removed',
+      find.byKey(const Key('ecash-mint-default-mint.example.com')),
+      findsOneWidget,
     );
+    expect(find.text('DEFAULT'), findsOneWidget);
+    // Answered /v1/info: online. The built-ins are unknown to the fake
+    // fetcher: offline.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('ecash-mint-status-mint.example.com')),
+        matching: find.text('Online'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('ecash-mint-status-kashu.me')),
+        matching: find.text('Offline'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Add mint by URL'), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const Key('ecash-mint-testnut.cashudevkit.org')),
-    );
+    await tester.tap(find.byKey(const Key('ecash-mint-kashu.me')));
     await tester.pumpAndSettle();
-    expect(h.service.mintUrl, testMintUrl);
-
-    // Funded mint: warning dialog; cancel keeps it.
-    await tester.tap(
-      find.byKey(const Key('ecash-mint-remove-mint.example.com')),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ecash-remove-mint-dialog')), findsOneWidget);
-    expect(find.textContaining('You still have 250 sats'), findsOneWidget);
-    expect(find.textContaining('recovery words'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(h.service.mintList.contains(realMintUrl), isTrue);
-
-    await tester.tap(
-      find.byKey(const Key('ecash-mint-remove-mint.example.com')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('ecash-remove-mint-confirm')));
-    await tester.pumpAndSettle();
-    expect(h.service.mintList.contains(realMintUrl), isFalse);
-
-    // Empty mint: removed without a dialog.
-    await tester.tap(
-      find.byKey(const Key('ecash-mint-remove-other-mint.example.com')),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ecash-remove-mint-dialog')), findsNothing);
-    expect(h.service.mintList.allowList, [testMintUrl]);
+    expect(find.byType(EcashMintDetailScreen), findsOneWidget);
   });
 
-  testWidgets('home shows the total over all mints and opens the list', (
+  testWidgets('mint detail: about, methods, set as default, remove', (
     tester,
   ) async {
     _usePhoneSize(tester);
     final h = EcashHarness();
+    h.fetcher.infos[EcashMintList.minibitsUrl] = {
+      ...satMintInfo(name: 'Minibits mint'),
+      'description': 'Minibits is an active research project in BETA.',
+      'description_long': 'Do not use with large amounts of ecash.',
+      'tos_url': 'https://minibits.cash/terms',
+      'contact': [
+        {'method': 'email', 'info': 'support@minibits.cash'},
+      ],
+    };
+    await tester.pumpWidget(
+      _app(
+        EcashMintDetailScreen(
+          service: h.service,
+          url: EcashMintList.minibitsUrl,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Minibits'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('ecash-mint-detail-url'))).data,
+      EcashMintList.minibitsUrl,
+    );
+    expect(find.textContaining('research project in BETA'), findsOneWidget);
+    expect(find.textContaining('Do not use with large amounts'), findsOneWidget);
+    expect(find.text('LIGHTNING (BOLT11)'), findsOneWidget);
+    expect(find.byKey(const Key('ecash-nut-9')), findsOneWidget);
+    expect(find.text('support@minibits.cash'), findsOneWidget);
+    expect(find.byKey(const Key('ecash-mint-terms')), findsOneWidget);
+    expect(find.byTooltip('Copy mint address'), findsOneWidget);
+    expect(find.byKey(const Key('ecash-mint-detail-default')), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('ecash-mint-set-default')),
+      200,
+    );
+    await tester.tap(find.byKey(const Key('ecash-mint-set-default')));
+    await tester.pumpAndSettle();
+    expect(h.service.mintUrl, EcashMintList.minibitsUrl);
+    expect(
+      find.byKey(const Key('ecash-mint-detail-default'), skipOffstage: false),
+      findsOneWidget,
+    );
+    // The default mint can't be removed.
+    expect(find.byKey(const Key('ecash-mint-remove')), findsNothing);
+    expect(find.byKey(const Key('ecash-mint-is-default')), findsOneWidget);
+  });
+
+  testWidgets('remove is blocked while the mint holds ecash', (tester) async {
+    _usePhoneSize(tester);
+    final h = EcashHarness(extraMints: [otherMintUrl]);
+    await h.service.mintFromLightning(250); // at the example (default) mint
+    await h.service.setActiveMint(otherMintUrl);
+    await tester.pumpWidget(
+      _app(EcashMintDetailScreen(service: h.service, url: realMintUrl)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('ecash-mint-remove')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-remove-blocked')), findsOneWidget);
+    expect(find.textContaining('You still have 250 sats'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(h.service.mintList.contains(realMintUrl), isTrue);
+  });
+
+  testWidgets('remove an empty mint after confirming in a sheet', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final h = EcashHarness();
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder:
+              (context) => Scaffold(
+                body: TextButton(
+                  onPressed:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => EcashMintDetailScreen(
+                                service: h.service,
+                                url: EcashMintList.kashuUrl,
+                              ),
+                        ),
+                      ),
+                  child: const Text('open'),
+                ),
+              ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ecash-mint-remove')));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Kashu?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm_sheet_confirm')));
+    await tester.pumpAndSettle();
+    expect(h.service.mintList.contains(EcashMintList.kashuUrl), isFalse);
+    expect(h.service.mintList.removedBuiltIns, {'https://kashu.me'});
+    expect(find.byType(EcashMintDetailScreen), findsNothing);
+  });
+
+  testWidgets('home shows the total over all mints and opens the picker', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final h = EcashHarness(extraMints: [otherMintUrl]);
     await h.service.mintFromLightning(300);
-    await h.service.setActiveMint(testMintUrl);
+    await h.service.setActiveMint(otherMintUrl);
     await h.service.mintFromLightning(20);
     await tester.pumpWidget(
       _app(
         const EcashBetaScreen(),
-        overrides: [ecashServiceProvider.overrideWith((ref) => h.service)],
+        overrides: [
+          ecashServiceProvider.overrideWith((ref) => h.service),
+          ecashIntroStoreProvider.overrideWithValue(
+            InMemoryEcashIntroStore(value: true),
+          ),
+        ],
       ),
     );
     await tester.pumpAndSettle();
@@ -171,7 +293,34 @@ void main() {
     expect(find.textContaining('Beta limit (all mints)'), findsOneWidget);
     await tester.tap(find.byKey(const Key('ecash-mints')));
     await tester.pumpAndSettle();
-    expect(find.byType(EcashMintsScreen), findsOneWidget);
+    expect(find.byKey(const Key('ecash-mint-picker')), findsOneWidget);
+  });
+
+  testWidgets('first open shows the "keep small amounts" note once', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final h = EcashHarness();
+    final intro = InMemoryEcashIntroStore();
+    Widget app() => _app(
+      const EcashBetaScreen(),
+      overrides: [
+        ecashServiceProvider.overrideWith((ref) => h.service),
+        ecashIntroStoreProvider.overrideWithValue(intro),
+      ],
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-intro')), findsOneWidget);
+    expect(find.text(ecashIntroCopy), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ecash-intro-ok')));
+    await tester.pumpAndSettle();
+    expect(intro.value, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-intro')), findsNothing);
   });
 
   testWidgets('real-mint Add screen shows the custodial risk copy', (

@@ -11,9 +11,7 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
@@ -325,17 +323,12 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
                 ),
               ),
             ),
-            TextButton.icon(
-              onPressed: _pasteFromClipboard,
-              icon: Icon(
-                Iconsax.clipboard_text,
-                size: 18.sp,
-                color: AppColors.primary,
-              ),
-              label: Text(
-                'Paste',
-                style: AppText.label.copyWith(color: AppColors.primary),
-              ),
+            SizedBox(width: 8.w),
+            SabiFilterPill(
+              label: 'Paste',
+              icon: Iconsax.clipboard_text,
+              selected: false,
+              onTap: _pasteFromClipboard,
             ),
           ],
         ),
@@ -374,24 +367,10 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
             for (final n in const [12, 24])
               Padding(
                 padding: EdgeInsets.only(left: 8.w),
-                child: ChoiceChip(
-                  label: Text('$n'),
+                child: SabiFilterPill(
+                  label: '$n',
                   selected: _wordCount == n,
-                  onSelected: (_) => _setWordCount(n),
-                  showCheckmark: false,
-                  labelStyle: AppText.label.copyWith(
-                    color:
-                        _wordCount == n
-                            ? AppColors.onPrimary
-                            : AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  selectedColor: AppColors.primary,
-                  backgroundColor: AppColors.surface,
-                  side: BorderSide(
-                    color: _wordCount == n ? AppColors.primary : AppColors.line,
-                  ),
-                  shape: const StadiumBorder(),
+                  onTap: () => _setWordCount(n),
                 ),
               ),
           ],
@@ -434,11 +413,13 @@ class _WordField extends StatelessWidget {
     return Container(
       height: 46.h,
       decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
+        color: AppColors.surfaceCard,
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
           color:
-              bad ? AppColors.accentRed.withValues(alpha: 0.7) : AppColors.line,
+              bad
+                  ? AppColors.statusDanger.withValues(alpha: 0.7)
+                  : Colors.transparent,
         ),
       ),
       child: Row(
@@ -461,7 +442,7 @@ class _WordField extends StatelessWidget {
               keyboardType: TextInputType.visiblePassword,
               textInputAction:
                   last ? TextInputAction.done : TextInputAction.next,
-              cursorColor: AppColors.primary,
+              cursorColor: AppColors.textPrimary,
               style: AppText.title,
               decoration: InputDecoration(
                 isDense: true,

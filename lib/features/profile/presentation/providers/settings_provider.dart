@@ -10,6 +10,9 @@ class SettingsState {
   final bool stableBalanceEnabled;
   final String networkFee;
 
+  /// Show the Ecash (Cashu) wallet. On by default; users can hide it.
+  final bool showEcash;
+
   SettingsState({
     this.biometricEnabled = false,
     this.currency = 'NGN',
@@ -18,6 +21,7 @@ class SettingsState {
     this.notificationsEnabled = true,
     this.stableBalanceEnabled = false,
     this.networkFee = 'Economy',
+    this.showEcash = true,
   });
 
   SettingsState copyWith({
@@ -28,6 +32,7 @@ class SettingsState {
     bool? notificationsEnabled,
     bool? stableBalanceEnabled,
     String? networkFee,
+    bool? showEcash,
   }) {
     return SettingsState(
       biometricEnabled: biometricEnabled ?? this.biometricEnabled,
@@ -37,6 +42,7 @@ class SettingsState {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       stableBalanceEnabled: stableBalanceEnabled ?? this.stableBalanceEnabled,
       networkFee: networkFee ?? this.networkFee,
+      showEcash: showEcash ?? this.showEcash,
     );
   }
 }
@@ -49,25 +55,37 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   Future<void> _loadSettings() async {
-    final biometric = await _storage.read(key: 'biometric_enabled') == 'true';
-    final currency = await _storage.read(key: 'currency') ?? 'NGN';
-    final transactionLimit =
-        await _storage.read(key: 'transaction_limit') ?? '₦100,000';
-    final language = await _storage.read(key: 'language') ?? 'English';
-    final notifications =
-        await _storage.read(key: 'notifications_enabled') != 'false';
-    final networkFee = await _storage.read(key: 'network_fee') ?? 'Economy';
-    final stableEnabled = await _storage.read(key: 'stable_balance_active') == 'true';
+    try {
+      final biometric = await _storage.read(key: 'biometric_enabled') == 'true';
+      final currency = await _storage.read(key: 'currency') ?? 'NGN';
+      final transactionLimit =
+          await _storage.read(key: 'transaction_limit') ?? '₦100,000';
+      final language = await _storage.read(key: 'language') ?? 'English';
+      final notifications =
+          await _storage.read(key: 'notifications_enabled') != 'false';
+      final networkFee = await _storage.read(key: 'network_fee') ?? 'Economy';
+      final stableEnabled =
+          await _storage.read(key: 'stable_balance_active') == 'true';
+      final showEcash = await _storage.read(key: 'show_ecash') != 'false';
+      if (!mounted) return;
+      state = SettingsState(
+        biometricEnabled: biometric,
+        currency: currency,
+        transactionLimit: transactionLimit,
+        language: language,
+        notificationsEnabled: notifications,
+        stableBalanceEnabled: stableEnabled,
+        networkFee: networkFee,
+        showEcash: showEcash,
+      );
+    } catch (_) {
+      // Keep the defaults when secure storage can't be read.
+    }
+  }
 
-    state = SettingsState(
-      biometricEnabled: biometric,
-      currency: currency,
-      transactionLimit: transactionLimit,
-      language: language,
-      notificationsEnabled: notifications,
-      stableBalanceEnabled: stableEnabled,
-      networkFee: networkFee,
-    );
+  Future<void> setShowEcash(bool show) async {
+    state = state.copyWith(showEcash: show);
+    await _storage.write(key: 'show_ecash', value: show.toString());
   }
 
   Future<void> toggleBiometric(bool enabled) async {

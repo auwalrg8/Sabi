@@ -276,6 +276,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                         ),
                         SabiSettingsRow.toggle(
+                          key: const ValueKey('setting_show_ecash'),
+                          icon: Iconsax.coin_1,
+                          title: 'Show Ecash',
+                          subtitle: 'Cashu wallet on Home and Wallet',
+                          value: settings.showEcash,
+                          onChanged:
+                              (v) => ref
+                                  .read(settingsNotifierProvider.notifier)
+                                  .setShowEcash(v),
+                        ),
+                        SabiSettingsRow.toggle(
                           icon: Iconsax.dollar_circle,
                           title: 'Stable Balance (USDB)',
                           subtitle: 'Keep received money in dollars',

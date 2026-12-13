@@ -11,11 +11,16 @@ class AmountKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final bool showDecimal;
 
+  /// Fill of the digit keys. Defaults to [AppColors.surfaceCard] for the
+  /// canvas; sheets (already surfaceCard) pass [AppColors.surfaceElevated].
+  final Color? keyColor;
+
   const AmountKeypad({
     super.key,
     required this.onDelete,
     required this.onDigit,
     this.showDecimal = true,
+    this.keyColor,
   });
 
   static const _delete = 'del';
@@ -39,6 +44,7 @@ class AmountKeypad extends StatelessWidget {
                 Expanded(
                   child: _KeypadButton(
                     value: key,
+                    color: keyColor ?? AppColors.surfaceCard,
                     onTap:
                         key.isEmpty
                             ? null
@@ -57,8 +63,13 @@ class AmountKeypad extends StatelessWidget {
 class _KeypadButton extends StatelessWidget {
   final String value;
   final VoidCallback? onTap;
+  final Color color;
 
-  const _KeypadButton({required this.value, this.onTap});
+  const _KeypadButton({
+    required this.value,
+    required this.color,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +86,7 @@ class _KeypadButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: Material(
-          color: isDelete ? Colors.transparent : AppColors.surfaceCard,
+          color: isDelete ? Colors.transparent : color,
           borderRadius: radius,
           child: InkWell(
             borderRadius: radius,

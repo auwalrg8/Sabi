@@ -121,15 +121,10 @@ class _NostrIdentityScreenState extends ConsumerState<NostrIdentityScreen> {
   }
 
   Future<void> _editNostrKeys() async {
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder:
-          (context) => NostrEditModal(
-            initialNpub: _nostrNpub,
-            onSaved: () async => _loadProfile(),
-          ),
+    final result = await NostrEditModal.show(
+      context,
+      initialNpub: _nostrNpub,
+      onSaved: () async => _loadProfile(),
     );
     if (result == true) await _loadProfile();
   }

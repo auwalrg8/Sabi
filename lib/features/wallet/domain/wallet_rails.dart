@@ -9,7 +9,7 @@ enum WalletRail {
   /// USDB stable balance (a Spark token), balance in dollars.
   usdb,
 
-  /// Cashu ecash (beta, behind `FeatureFlags.ecashBeta`), balance in sats
+  /// Cashu ecash (beta; users can hide it in Settings), balance in sats
   /// across all mints.
   ecash;
 

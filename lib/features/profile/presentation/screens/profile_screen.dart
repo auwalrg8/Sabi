@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/config/app_info.dart';
-import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
@@ -374,22 +373,8 @@ class ProfileMenuSection extends ConsumerWidget {
   /// Lightning address).
   final VoidCallback? onChanged;
 
-  Future<void> _ecash(BuildContext context) async {
-    if (FeatureFlags.ecashBeta) {
-      await _push(context, const EcashBetaScreen());
-      return;
-    }
-    await _infoSheet(
-      context,
-      key: 'ecash_sheet',
-      icon: Iconsax.coin_1,
-      title: 'Ecash is coming',
-      body:
-          'Cashu ecash lets you hold small amounts privately, backed by a '
-          'mint you choose. It is still in testing and will arrive in a '
-          'later update.',
-    );
-  }
+  Future<void> _ecash(BuildContext context) =>
+      _push(context, const EcashBetaScreen());
 
   Future<void> _pickCurrency(BuildContext context, WidgetRef ref) async {
     final current = ref.read(settingsNotifierProvider).currency;
@@ -539,7 +524,7 @@ class ProfileMenuSection extends ConsumerWidget {
               icon: Iconsax.coin_1,
               title: 'Ecash',
               subtitle: 'Cashu mints',
-              value: FeatureFlags.ecashBeta ? 'Beta' : 'Soon',
+              value: 'Beta',
               onTap: () => _ecash(context),
             ),
             SabiSettingsRow(

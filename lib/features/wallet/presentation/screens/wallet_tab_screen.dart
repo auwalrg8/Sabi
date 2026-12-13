@@ -67,7 +67,7 @@ class _WalletTabScreenState extends ConsumerState<WalletTabScreen> {
               SizedBox(height: 14.h),
               const _TotalSummary(),
               SizedBox(height: 18.h),
-              for (final rail in WalletRail.values) ...[
+              for (final rail in ref.watch(visibleWalletRailsProvider)) ...[
                 WalletRailCard(
                   rail: rail,
                   onTap: () => openWalletRail(context, ref, rail),

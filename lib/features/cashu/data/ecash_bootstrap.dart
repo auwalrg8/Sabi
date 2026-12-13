@@ -46,30 +46,23 @@ Future<EcashService> createEcashService() async {
   if (!hadKey) await state.writeBackedUpAt(null);
   final dir = await ecashDataDir();
   final files = ecashWalletFileNames(await state.readWalletId());
-  final mints = EcashMintList.decode(await mintStore.read());
+  final stored = await mintStore.read();
+  final mints = EcashMintList.decode(stored);
+  // Save the built-in list (and any beta list moved to Minibits) right
+  // away, so the next start reads the same list.
+  if (stored != mints.encode()) await mintStore.write(mints.encode());
   late final EcashServiceImpl service;
+  // The root wallet is opened at the default mint; other mints are siblings
+  // sharing its key and database. Opening does not contact any mint.
   final opener = await CdkEcashWalletOpener.create(
     dbPath: '${dir.path}/${files.db}',
     mnemonic: mnemonic,
+    rootUrl: mints.activeUrl,
     allowList: mints.allowList,
     currentAllowList: () => service.mintList.allowList,
   );
-  final CashuWallet active;
-  try {
-    active = await opener.open(mints.activeUrl, mints.allowList);
-  } catch (_) {
-    // The active mint can't be opened: fall back to the test mint.
-    return service = _service(
-      opener.root,
-      mints.withActive(EcashMintList.defaultMintUrl),
-      opener,
-      mintStore,
-      dir,
-      files.history,
-    );
-  }
   return service = _service(
-    active,
+    opener.root,
     mints,
     opener,
     mintStore,
@@ -96,29 +89,38 @@ EcashServiceImpl _service(
   capSats: () async => EcashLimits.capSats(await RateService.getBtcToNgnRate()),
 );
 
-/// [EcashWalletOpener] over CDK. [root] is the test-mint wallet (always in
-/// the list); other mints are siblings from `EcashWallet.forMint`, sharing
-/// its key and SQLite database. Every wallet decodes tokens against the
+/// [EcashWalletOpener] over CDK. [root] is the wallet of the mint that was
+/// the default at start-up; other mints are siblings from
+/// `EcashWallet.forMint`, sharing its key and SQLite database. Every wallet decodes tokens against the
 /// user's current list.
 class CdkEcashWalletOpener implements EcashWalletOpener {
   /// Over an already-open test-mint FFI wallet (tests pass a fake).
-  CdkEcashWalletOpener.withRoot(this._root, this._currentAllowList)
-    : root = CdkCashuWallet(_root, allowedMints: _currentAllowList);
+  CdkEcashWalletOpener.withRoot(
+    this._root,
+    this._currentAllowList, {
+    String rootUrl = EcashMintList.defaultMintUrl,
+  }) : _rootUrl = rootUrl,
+       root = CdkCashuWallet(_root, allowedMints: _currentAllowList);
 
   static Future<CdkEcashWalletOpener> create({
     required String dbPath,
     required String mnemonic,
+    required String rootUrl,
     required List<String> allowList,
     required List<String> Function() currentAllowList,
   }) async {
     try {
       final root = await ffi.EcashWallet.open(
         dbPath: dbPath,
-        mintUrl: EcashMintList.defaultMintUrl,
+        mintUrl: rootUrl,
         mnemonic: mnemonic,
         allowedMints: allowList,
       );
-      return CdkEcashWalletOpener.withRoot(root, currentAllowList);
+      return CdkEcashWalletOpener.withRoot(
+        root,
+        currentAllowList,
+        rootUrl: rootUrl,
+      );
     } on ffi.EcashError catch (e) {
       throw mapEcashError(e);
     }
@@ -126,14 +128,15 @@ class CdkEcashWalletOpener implements EcashWalletOpener {
 
   final ffi.EcashWallet _root;
   final List<String> Function() _currentAllowList;
+  final String _rootUrl;
 
-  /// The test-mint wallet.
+  /// The wallet of the start-up default mint.
   final CdkCashuWallet root;
 
   @override
   Future<CashuWallet> open(String mintUrl, List<String> allowList) async {
     if (EcashMintProfile.normalizeUrl(mintUrl) ==
-        EcashMintProfile.normalizeUrl(EcashMintList.defaultMintUrl)) {
+        EcashMintProfile.normalizeUrl(_rootUrl)) {
       return root;
     }
     try {

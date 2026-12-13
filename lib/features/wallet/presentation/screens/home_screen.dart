@@ -799,19 +799,14 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                             const BackupChoiceScreen(isExistingWallet: true),
                           );
                         case SuggestionType.nostr:
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder:
-                                (_) => NostrEditModal(
-                                  onSaved: () {
-                                    // Mark nostr suggestion as completed
-                                    ref
-                                        .read(suggestionsProvider.notifier)
-                                        .markCompleted(SuggestionType.nostr);
-                                  },
-                                ),
+                          NostrEditModal.show(
+                            context,
+                            onSaved: () {
+                              // Mark nostr suggestion as completed
+                              ref
+                                  .read(suggestionsProvider.notifier)
+                                  .markCompleted(SuggestionType.nostr);
+                            },
                           );
                         case SuggestionType.pin:
                           _push(const ChangePinScreen(isCreate: true));

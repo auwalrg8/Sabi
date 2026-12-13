@@ -165,3 +165,36 @@ class InMemoryEcashMintStore implements EcashMintStore {
   @override
   Future<void> write(String json) async => value = json;
 }
+
+/// Whether the user has seen the one-time "how ecash works" note.
+abstract class EcashIntroStore {
+  Future<bool> seen();
+  Future<void> markSeen();
+}
+
+class SecureEcashIntroStore implements EcashIntroStore {
+  SecureEcashIntroStore([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const key = 'sabi_ecash_intro_seen';
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<bool> seen() async => await _storage.read(key: key) == 'true';
+
+  @override
+  Future<void> markSeen() => _storage.write(key: key, value: 'true');
+}
+
+class InMemoryEcashIntroStore implements EcashIntroStore {
+  InMemoryEcashIntroStore({this.value = false});
+
+  bool value;
+
+  @override
+  Future<bool> seen() async => value;
+
+  @override
+  Future<void> markSeen() async => value = true;
+}

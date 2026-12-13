@@ -2,8 +2,10 @@ import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_buttons.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 /// Recover funds that left the wallet balance (Breez SDK 0.27+).
@@ -99,27 +101,37 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
     }
   }
 
+  Future<void> _pasteAddress() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null) {
+      _addressController.text = data!.text!.trim();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
-      appBar: AppBar(
-        backgroundColor: AppColors.bgCanvas,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          'Recover funds',
-          style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w700),
-        ),
-      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(20.w),
-          child: switch (_step) {
-            _Step.enterAddress || _Step.quoting => _buildAddressStep(),
-            _Step.review || _Step.recovering => _buildReviewStep(),
-            _Step.done => _buildDoneStep(),
-          },
+        child: Column(
+          children: [
+            SabiTopBar(
+              title: 'Recover funds',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
+                child: switch (_step) {
+                  _Step.enterAddress || _Step.quoting => _buildAddressStep(),
+                  _Step.review || _Step.recovering => _buildReviewStep(),
+                  _Step.done => _buildDoneStep(),
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -129,46 +141,44 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
     final recoverable = BreezSparkService.currentSyncStatus.recoverableFundsSats;
     final busy = _step == _Step.quoting;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AmountHeader(label: 'Funds to recover', sats: recoverable),
+        SabiAmountHero(
+          label: 'Funds to recover',
+          amount: sabiGroup(recoverable),
+          suffix: 'sats',
+        ),
         SizedBox(height: 16.h),
         Text(
           'Some of your funds were moved onto the Bitcoin blockchain, where '
           'your wallet can no longer spend them. You can send them to a '
           'Bitcoin address you control. The network fee is taken from the '
           'recovered amount.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
+          style: AppText.body,
         ),
         SizedBox(height: 24.h),
-        TextField(
-          controller: _addressController,
-          enabled: !busy,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: 'Your Bitcoin address',
-            hintStyle: TextStyle(color: AppColors.textSecondary),
-            filled: true,
-            fillColor: AppColors.surface,
-            suffixIcon: IconButton(
-              icon: Icon(Icons.paste_rounded, color: AppColors.textSecondary),
-              onPressed: () async {
-                final data = await Clipboard.getData(Clipboard.kTextPlain);
-                if (data?.text != null) {
-                  _addressController.text = data!.text!.trim();
-                }
-              },
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12.r),
-              borderSide: BorderSide.none,
+        // AbsorbPointer stands in for TextField.enabled while checking.
+        AbsorbPointer(
+          absorbing: busy,
+          child: SabiTextField(
+            controller: _addressController,
+            hint: 'Your Bitcoin address',
+            suffix: IconButton(
+              tooltip: 'Paste',
+              icon: Icon(
+                Iconsax.clipboard_text,
+                size: 20.sp,
+                color: AppColors.textSecondary,
+              ),
+              onPressed: _pasteAddress,
             ),
           ),
         ),
-        if (_error != null) _ErrorText(_error!),
+        if (_error != null) _ErrorNotice(_error!),
         SizedBox(height: 24.h),
-        _PrimaryButton(
+        SabiPrimaryButton(
           label: busy ? 'Checking...' : 'Continue',
+          loading: busy,
           onPressed: busy ? null : _getQuote,
         ),
       ],
@@ -182,46 +192,66 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
         (quote.cooperativeFeeSats + quote.refundFeeSats + quote.sweepFeeSats)
             .toInt();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AmountHeader(
+        SabiAmountHero(
           label: 'You will receive',
-          sats: BreezSparkService.recoveryArrivingSats(quote),
+          amount: sabiGroup(BreezSparkService.recoveryArrivingSats(quote)),
+          suffix: 'sats',
         ),
-        SizedBox(height: 20.h),
-        _Row('Recovering', '${quote.recoverableValueSats} sats'),
-        _Row('Network fee', '$networkFee sats'),
-        _Row('Fee rate', '${quote.feeRateSatPerVbyte} sat/vB'),
-        _Row('To', quote.destination, mono: true),
+        SizedBox(height: 16.h),
+        SabiDetailsCard(
+          rows: [
+            SabiDetail('Recovering', '${quote.recoverableValueSats} sats'),
+            SabiDetail('Network fee', '$networkFee sats'),
+            SabiDetail('Fee rate', '${quote.feeRateSatPerVbyte} sat/vB'),
+          ],
+        ),
+        SizedBox(height: 12.h),
+        // The full destination, never truncated, so it can be checked.
+        SabiCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('To', style: AppText.label),
+              SizedBox(height: 6.h),
+              Text(
+                quote.destination,
+                style: AppText.title.copyWith(
+                  fontSize: 13.sp,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ],
+          ),
+        ),
         if (quote.skipped.isNotEmpty) ...[
           SizedBox(height: 12.h),
-          Text(
-            '${quote.skipped.length} small amount(s) can\'t be recovered at '
-            'today\'s network fee and will stay for later.',
-            style: TextStyle(color: AppColors.accentYellow, fontSize: 12.sp),
+          SabiNotice(
+            icon: Iconsax.info_circle,
+            tone: SabiTone.yellow,
+            message:
+                '${quote.skipped.length} small amount(s) can\'t be recovered '
+                'at today\'s network fee and will stay for later.',
           ),
         ],
-        if (_error != null) _ErrorText(_error!),
+        if (_error != null) _ErrorNotice(_error!),
         SizedBox(height: 28.h),
-        _PrimaryButton(
+        SabiPrimaryButton(
           label: busy ? 'Recovering...' : 'Recover funds',
+          loading: busy,
           onPressed: busy ? null : _recover,
         ),
-        SizedBox(height: 8.h),
-        Center(
-          child: TextButton(
-            onPressed:
-                busy
-                    ? null
-                    : () => setState(() {
-                      _step = _Step.enterAddress;
-                      _error = null;
-                    }),
-            child: Text(
-              'Change address',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
+        SizedBox(height: 10.h),
+        SabiSecondaryButton(
+          label: 'Change address',
+          onPressed:
+              busy
+                  ? null
+                  : () => setState(() {
+                    _step = _Step.enterAddress;
+                    _error = null;
+                  }),
         ),
       ],
     );
@@ -229,39 +259,43 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
 
   Widget _buildDoneStep() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: 24.h),
-        Icon(
-          Icons.check_circle_rounded,
-          color: AppColors.accentGreen,
-          size: 72.sp,
+        SizedBox(height: 8.h),
+        const Center(
+          child: SabiResultBadge(icon: Icons.check_rounded),
         ),
-        SizedBox(height: 16.h),
+        SizedBox(height: 8.h),
         Text(
           'Recovery sent',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 20.sp,
-            fontWeight: FontWeight.w700,
-          ),
+          textAlign: TextAlign.center,
+          style: AppText.h2,
         ),
         SizedBox(height: 8.h),
         Text(
           'The funds will arrive at your address once the transaction is '
           'confirmed on the Bitcoin network, usually within an hour.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
+          style: AppText.body,
         ),
-        SizedBox(height: 20.h),
-        for (final txid in _txids)
-          _Row(
-            'Transaction',
-            '${txid.substring(0, 10)}...${txid.substring(txid.length - 10)}',
-            mono: true,
-            onCopy: () => Clipboard.setData(ClipboardData(text: txid)),
+        if (_txids.isNotEmpty) ...[
+          SizedBox(height: 20.h),
+          SabiDetailsCard(
+            rows: [
+              for (final txid in _txids)
+                SabiDetail(
+                  'Transaction',
+                  '${txid.substring(0, 10)}...'
+                      '${txid.substring(txid.length - 10)}',
+                  mono: true,
+                  copyable: true,
+                  copyValue: txid,
+                ),
+            ],
           ),
+        ],
         SizedBox(height: 28.h),
-        _PrimaryButton(
+        SabiPrimaryButton(
           label: 'Done',
           onPressed: () => Navigator.pop(context),
         ),
@@ -270,115 +304,20 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
   }
 }
 
-class _AmountHeader extends StatelessWidget {
-  final String label;
-  final int sats;
-
-  const _AmountHeader({required this.label, required this.sats});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(18.r),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            '$sats sats',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 26.sp,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool mono;
-  final VoidCallback? onCopy;
-
-  const _Row(this.label, this.value, {this.mono = false, this.onCopy});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 6.h),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 100.w,
-            child: Text(
-              label,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 13.sp,
-                fontFamily: mono ? 'monospace' : null,
-              ),
-            ),
-          ),
-          if (onCopy != null)
-            GestureDetector(
-              onTap: onCopy,
-              child: Icon(
-                Icons.copy_rounded,
-                color: AppColors.textSecondary,
-                size: 16.sp,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorText extends StatelessWidget {
+class _ErrorNotice extends StatelessWidget {
   final String message;
 
-  const _ErrorText(this.message);
+  const _ErrorNotice(this.message);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(top: 12.h),
-      child: Text(
-        message,
-        style: TextStyle(color: AppColors.accentRed, fontSize: 12.sp),
+      child: SabiNotice(
+        icon: Iconsax.warning_2,
+        tone: SabiTone.red,
+        message: message,
       ),
     );
-  }
-}
-
-class _PrimaryButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onPressed;
-
-  const _PrimaryButton({required this.label, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return SabiPrimaryButton(label: label, onPressed: onPressed);
   }
 }

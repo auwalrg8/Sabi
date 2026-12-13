@@ -8,6 +8,12 @@ import 'package:sabi_wallet/features/cashu/domain/ecash_mints.dart';
 
 import 'ecash_test_fakes.dart';
 
+const _builtIns = [
+  EcashMintList.minibitsUrl,
+  EcashMintList.kashuUrl,
+  EcashMintList.cashuChatUrl,
+];
+
 Matcher _code(CashuErrorCode c) =>
     throwsA(isA<CashuException>().having((e) => e.code, 'code', c));
 
@@ -119,6 +125,7 @@ void main() {
       await _fund(h, otherMintUrl, 70);
       final list = await h.service.mintBalances();
       expect(list.map((m) => (m.mint.url, m.sats, m.active)), [
+        for (final url in _builtIns) (url, 0, false),
         (testMintUrl, 0, false),
         (realMintUrl, 0, true),
         (otherMintUrl, 70, false),
@@ -131,7 +138,12 @@ void main() {
       final h = EcashHarness(extraMints: [otherMintUrl]);
       await h.service.setActiveMint(otherMintUrl);
       expect(h.opener.opened.last.$1, otherMintUrl);
-      expect(h.opener.opened.last.$2, [testMintUrl, realMintUrl, otherMintUrl]);
+      expect(h.opener.opened.last.$2, [
+        ..._builtIns,
+        testMintUrl,
+        realMintUrl,
+        otherMintUrl,
+      ]);
     });
 
     test('adding a mint extends the list the wallets get', () async {
@@ -142,8 +154,18 @@ void main() {
       expect(info.url, url);
       await h.service.addMint(info);
       expect(h.opener.opened.last.$1, url);
-      expect(h.opener.opened.last.$2, [testMintUrl, realMintUrl, url]);
-      expect(h.service.mintList.allowList, [testMintUrl, realMintUrl, url]);
+      expect(h.opener.opened.last.$2, [
+        ..._builtIns,
+        testMintUrl,
+        realMintUrl,
+        url,
+      ]);
+      expect(h.service.mintList.allowList, [
+        ..._builtIns,
+        testMintUrl,
+        realMintUrl,
+        url,
+      ]);
       expect(h.service.mintUrl, realMintUrl, reason: 'not made active');
       final saved = EcashMintList.decode(h.mintStore.value);
       expect(saved.allowList, h.service.mintList.allowList);
@@ -204,20 +226,27 @@ void main() {
   });
 
   group('removeMint', () {
-    test('the test mint cannot be removed', () async {
+    test('the default mint cannot be removed', () async {
       final h = EcashHarness();
       await expectLater(
-        h.service.removeMint(testMintUrl, confirmed: true),
-        throwsA(isA<EcashUserException>()),
+        h.service.removeMint(realMintUrl, confirmed: true),
+        throwsA(
+          isA<EcashUserException>().having(
+            (e) => e.message,
+            'message',
+            contains('default'),
+          ),
+        ),
       );
-      expect(h.service.mintList.contains(testMintUrl), isTrue);
+      expect(h.service.mintList.contains(realMintUrl), isTrue);
     });
 
-    test('with a balance it needs confirmation', () async {
+    test('with a balance it is blocked, even when confirmed', () async {
       final h = EcashHarness();
       await h.service.mintFromLightning(80);
+      await h.service.setActiveMint(EcashMintList.minibitsUrl);
       await expectLater(
-        h.service.removeMint(realMintUrl),
+        h.service.removeMint(realMintUrl, confirmed: true),
         throwsA(
           isA<EcashUserException>().having(
             (e) => e.message,
@@ -227,13 +256,29 @@ void main() {
         ),
       );
       expect(h.service.mintList.contains(realMintUrl), isTrue);
+      expect(await h.service.totalBalance(), 80);
+    });
 
+    test('an unreadable balance needs confirmation', () async {
+      final h = EcashHarness();
+      await h.service.setActiveMint(EcashMintList.minibitsUrl);
+      h.walletAt(realMintUrl).failBalance = true;
+      await expectLater(
+        h.service.removeMint(realMintUrl),
+        throwsA(
+          isA<EcashUserException>().having(
+            (e) => e.message,
+            'message',
+            contains('Could not read'),
+          ),
+        ),
+      );
       await h.service.removeMint(realMintUrl, confirmed: true);
-      expect(h.service.mintList.allowList, [testMintUrl]);
-      expect(h.service.mintUrl, testMintUrl, reason: 'falls back');
-      expect(EcashMintList.decode(h.mintStore.value).allowList, [testMintUrl]);
-      // Its ecash no longer counts (it stays at the mint).
-      expect(await h.service.totalBalance(), 0);
+      expect(h.service.mintList.contains(realMintUrl), isFalse);
+      expect(
+        EcashMintList.decode(h.mintStore.value).contains(realMintUrl),
+        isFalse,
+      );
     });
 
     test('with a zero balance it goes ahead', () async {

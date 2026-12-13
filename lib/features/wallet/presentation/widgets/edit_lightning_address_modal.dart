@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_buttons.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/lightning_address_manager.dart';
 
@@ -14,11 +15,10 @@ Future<bool?> showEditLightningAddressModal({
   required BuildContext context,
   required String currentUsername,
   required bool hasExistingAddress,
-}) async {
-  return showModalBottomSheet<bool>(
+}) {
+  return showSabiBottomSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    scrollable: true,
     builder:
         (context) => EditLightningAddressModal(
           currentUsername: currentUsername,
@@ -27,6 +27,8 @@ Future<bool?> showEditLightningAddressModal({
   );
 }
 
+/// Content of the Lightning address sheet. The sheet itself (background,
+/// handle, safe area and keyboard inset) comes from [showSabiBottomSheet].
 class EditLightningAddressModal extends StatefulWidget {
   final String currentUsername;
   final bool hasExistingAddress;
@@ -138,131 +140,98 @@ class _EditLightningAddressModalState extends State<EditLightningAddressModal> {
   Widget build(BuildContext context) {
     final isProcessing = _isChecking || _isUpdating;
 
-    return Container(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(20.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          widget.hasExistingAddress
+              ? 'Change Lightning Address'
+              : 'Set Lightning Address',
+          style: AppText.h2,
+        ),
+        SizedBox(height: 6.h),
+        Text(
+          'Choose a unique username for your Lightning address',
+          style: AppText.body,
+        ),
+        SizedBox(height: 18.h),
+
+        // Username input: surfaceElevated because the sheet is surfaceCard.
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(AppRadius.nested),
+            border: Border.all(
+              color:
+                  _errorText != null
+                      ? AppColors.statusDanger.withValues(alpha: 0.7)
+                      : Colors.transparent,
+            ),
+          ),
+          child: TextField(
+            controller: _usernameController,
+            enabled: !isProcessing,
+            style: AppText.title,
+            cursorColor: AppColors.textPrimary,
+            textInputAction: TextInputAction.done,
+            autocorrect: false,
+            onSubmitted: (_) => _saveUsername(),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: false,
+              hintText: 'username',
+              hintStyle: AppText.body.copyWith(color: AppColors.textTertiary),
+              suffixText: '@${LightningAddressManager.domain}',
+              suffixStyle: AppText.label,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16.w,
+                vertical: 16.h,
+              ),
+            ),
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+          ),
+        ),
+
+        if (_errorText != null) ...[
+          SizedBox(height: 8.h),
+          Text(
+            _errorText!,
+            style: AppText.caption.copyWith(color: AppColors.statusDanger),
+          ),
+        ],
+
+        SizedBox(height: 20.h),
+
+        Row(
           children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40.w,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: AppColors.borderColor,
-                  borderRadius: BorderRadius.circular(2.r),
-                ),
+            Expanded(
+              child: SabiSecondaryButton(
+                label: 'Cancel',
+                onPressed:
+                    isProcessing ? null : () => Navigator.pop(context, false),
               ),
             ),
-            SizedBox(height: 20.h),
-
-            // Title
-            Text(
-              widget.hasExistingAddress
-                  ? 'Change Lightning Address'
-                  : 'Set Lightning Address',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w600,
+            SizedBox(width: 12.w),
+            Expanded(
+              child: SabiPrimaryButton(
+                key: const ValueKey('lightning_address_save'),
+                label: 'Save',
+                loading: isProcessing,
+                onPressed: isProcessing ? null : _saveUsername,
               ),
             ),
-            SizedBox(height: 8.h),
-            Text(
-              'Choose a unique username for your Lightning address',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
-            ),
-            SizedBox(height: 20.h),
-
-            // Username input
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(
-                  color:
-                      _errorText != null ? Colors.red : AppColors.borderColor,
-                ),
-              ),
-              child: TextField(
-                controller: _usernameController,
-                enabled: !isProcessing,
-                style: TextStyle(color: AppColors.textPrimary, fontSize: 14.sp),
-                textInputAction: TextInputAction.done,
-                autocorrect: false,
-                onSubmitted: (_) => _saveUsername(),
-                decoration: InputDecoration(
-                  hintText: 'username',
-                  hintStyle: TextStyle(
-                    color: AppColors.textTertiary,
-                    fontSize: 14.sp,
-                  ),
-                  suffixText: '@${LightningAddressManager.domain}',
-                  suffixStyle: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.sp,
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16.w,
-                    vertical: 14.h,
-                  ),
-                ),
-                onChanged: (_) {
-                  if (_errorText != null) {
-                    setState(() => _errorText = null);
-                  }
-                },
-              ),
-            ),
-
-            // Error text
-            if (_errorText != null) ...[
-              SizedBox(height: 8.h),
-              Text(
-                _errorText!,
-                style: TextStyle(color: Colors.red, fontSize: 12.sp),
-              ),
-            ],
-
-            SizedBox(height: 20.h),
-
-            // Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: SabiSecondaryButton(
-                    label: 'Cancel',
-                    onPressed:
-                        isProcessing
-                            ? null
-                            : () => Navigator.pop(context, false),
-                  ),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: SabiPrimaryButton(
-                    key: const ValueKey('lightning_address_save'),
-                    label: 'Save',
-                    loading: isProcessing,
-                    onPressed: isProcessing ? null : _saveUsername,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16.h),
           ],
         ),
-      ),
+      ],
     );
   }
 }

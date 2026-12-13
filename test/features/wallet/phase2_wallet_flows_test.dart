@@ -37,7 +37,7 @@ Future<void> _pumpFor(WidgetTester tester, [int frames = 10]) async {
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
-  bool ecash = false,
+  bool ecash = true,
   bool wrapInScaffold = true,
 }) async {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -228,17 +228,16 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('ecash is disabled when the beta is off', (tester) async {
+    testWidgets('ecash is left out when the user hides it', (tester) async {
       final picked = <ReceiveOption>[];
       await _pump(
         tester,
         ReceiveOptionsSheet(onSelected: picked.add),
+        ecash: false,
       );
 
-      expect(find.text('Coming soon · Beta'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('receive_option_ecash')));
-      await tester.pump();
-      expect(picked, isEmpty);
+      expect(find.byKey(const ValueKey('receive_option_ecash')), findsNothing);
+      expect(find.text('Lightning'), findsOneWidget);
 
       await _unmount(tester);
     });

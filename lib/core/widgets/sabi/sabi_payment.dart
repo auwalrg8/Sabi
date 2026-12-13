@@ -172,7 +172,7 @@ class SabiTextField extends StatelessWidget {
               maxLines: maxLines,
               minLines: minLines,
               inputFormatters: inputFormatters,
-              cursorColor: AppColors.primary,
+              cursorColor: AppColors.textPrimary,
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: large ? 18.sp : 15.sp,

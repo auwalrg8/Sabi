@@ -66,7 +66,7 @@ class ReceiveOptionsSheet extends ConsumerWidget {
         ReceiveOption.ecash,
         Iconsax.coin_1,
         'Cashu Ecash',
-        ecash ? 'Receive an ecash token · Beta' : 'Coming soon · Beta',
+        'Receive an ecash token · Beta',
         ecash,
       ),
       (
@@ -87,7 +87,9 @@ class ReceiveOptionsSheet extends ConsumerWidget {
         SizedBox(height: 4.h),
         Text('How do you want to get paid?', style: AppText.body),
         SizedBox(height: 16.h),
+        // Ecash is left out when the user hid it in Settings.
         for (final (option, icon, title, subtitle, enabled) in options)
+          if (enabled)
           Padding(
             padding: EdgeInsets.only(bottom: 8.h),
             child: _OptionRow(
