@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
-import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
@@ -25,13 +24,14 @@ class MyListingsView extends ConsumerWidget {
     final async = ref.watch(myListingsProvider);
 
     return RefreshIndicator(
-      color: AppColors.primary,
-      backgroundColor: AppColors.surface,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surfaceCard,
       onRefresh: () => ref.refresh(myListingsProvider.future),
       child: async.when(
         loading:
-            () => const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+            () => ListView(
+              padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
+              children: const [SabiSkeletonList(count: 4)],
             ),
         error:
             (e, _) => ListView(
@@ -54,23 +54,12 @@ class MyListingsView extends ConsumerWidget {
                       children: [
                         const PhoneSettingsTile(),
                         SizedBox(height: 52.h),
-                        const Center(
-                          child: SabiToneIcon(
-                            icon: Iconsax.shop,
-                            tone: SabiTone.neutral,
-                          ),
-                        ),
-                        SizedBox(height: 14.h),
-                        Text(
-                          'No listings yet',
-                          textAlign: TextAlign.center,
-                          style: AppText.title,
-                        ),
-                        SizedBox(height: 18.h),
-                        SabiButton(
-                          label: 'Create a listing',
-                          icon: Iconsax.add,
-                          onPressed: onCreate,
+                        SabiEmptyState(
+                          key: const ValueKey('my_listings_empty'),
+                          icon: Iconsax.shop,
+                          message: 'No listings yet',
+                          actionLabel: 'Create a listing',
+                          onAction: onCreate,
                         ),
                       ],
                     )

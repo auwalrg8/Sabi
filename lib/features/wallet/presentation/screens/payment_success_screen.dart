@@ -129,7 +129,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen> {
         if (!didPop) _done();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: Stack(
           children: [
             SafeArea(
@@ -155,7 +155,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen> {
                           color: AppColors.background,
                           child: Column(
                             children: [
-                              const SabiResultBadge(icon: Iconsax.flash_15),
+                              const SabiResultBadge(icon: Icons.check_rounded),
                               SizedBox(height: 6.h),
                               Text(l10n.paymentSuccess, style: AppText.h1),
                               SizedBox(height: 10.h),

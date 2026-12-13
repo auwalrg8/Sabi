@@ -3,25 +3,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:sabi_wallet/config/feature_flags.dart';
+import 'package:sabi_wallet/config/app_info.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
-import 'package:sabi_wallet/core/services/secure_storage_service.dart';
-import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
-import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_edit_modal.dart';
-import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_onboarding_screen.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
+import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_screen.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/nostr_identity_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
+import 'package:sabi_wallet/features/profile/presentation/widgets/security_status_card.dart';
+import 'package:sabi_wallet/features/profile/presentation/widgets/stable_balance.dart';
+import 'package:sabi_wallet/features/settings/presentation/screens/notification_settings_screen.dart';
 import 'package:sabi_wallet/features/shorguard/presentation/screens/quantum_exposure_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
+import 'package:sabi_wallet/l10n/language_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
-import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/services/rate_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Shortens a long key for display: first 12 and last 8 characters.
 String shortKey(String key) =>
@@ -29,8 +32,34 @@ String shortKey(String key) =>
         ? '${key.substring(0, 12)}…${key.substring(key.length - 8)}'
         : key;
 
-/// Profile tab: Lightning address, Nostr identity and links to Settings and
-/// Backup & recovery.
+void _copy(BuildContext context, String text, String message) {
+  Clipboard.setData(ClipboardData(text: text));
+  HapticFeedback.lightImpact();
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 2),
+      content: Text(message),
+    ),
+  );
+}
+
+Future<void> _push(BuildContext context, Widget screen) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
+/// Opens the claim / edit Lightning address sheet.
+Future<bool> _editLightningAddress(BuildContext context) async {
+  final details = BreezSparkService.lightningAddressDetails;
+  final result = await showEditLightningAddressModal(
+    context: context,
+    currentUsername: details?.username ?? '',
+    hasExistingAddress: details != null,
+  );
+  return result == true;
+}
+
+/// Profile tab: who you are (identity card), how safe the wallet is
+/// (Wallet security) and grouped links to every wallet setting.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, this.showBackButton = true});
 
@@ -42,187 +71,79 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  bool _isLoading = true;
-
-  String? _nostrNpub;
-  String? _nostrNsec;
-  bool _showNsec = false;
-  nostr_v2.NostrProfile? _nostrProfile;
-
-  int _zapCount = 0;
-  int _relaysConnected = 0;
+  bool _loading = true;
+  String? _npub;
+  nostr_v2.NostrProfile? _profile;
 
   @override
   void initState() {
     super.initState();
-    _loadProfile();
+    _load();
   }
 
-  @override
-  void dispose() {
-    if (_showNsec) SeedPhraseSecurity.disableSecureScreen();
-    super.dispose();
-  }
-
-  Future<void> _loadProfile() async {
+  Future<void> _load() async {
     try {
       await NostrService.init();
       final npub = await NostrService.getNpub();
-      final nsec = await NostrService.getNsec();
       if (!mounted) return;
       setState(() {
-        _nostrNpub = npub;
-        _nostrNsec = nsec;
+        _npub = npub;
+        _profile = nostr_v2.NostrProfileService().currentProfile ?? _profile;
       });
-
-      if (npub == null) return;
-      final profileService = nostr_v2.NostrProfileService();
-      final relayPool = nostr_v2.RelayPoolManager();
-      // Force reinit to pick up any newly created/imported keys.
-      await profileService.init(force: true);
-      if (!mounted) return;
-      setState(() {
-        _nostrProfile = profileService.currentProfile ?? _nostrProfile;
-        _relaysConnected = relayPool.connectedCount;
-      });
-      // Fetch a fresh profile in the background.
-      _refreshProfileFromNetwork(npub, profileService, relayPool);
     } catch (e) {
       LoggerService.warn('Error loading profile: $e');
     } finally {
-      // Always end the loading state: a new identity with no published
-      // profile used to leave the screen loading forever.
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _refreshProfileFromNetwork(
-    String npub,
-    nostr_v2.NostrProfileService profileService,
-    nostr_v2.RelayPoolManager relayPool,
-  ) async {
-    try {
-      final hexPubkey = nostr_v2.NostrProfileService.npubToHex(npub);
-      if (hexPubkey == null) return;
-      final freshProfile = await profileService.fetchProfile(hexPubkey);
-      final zapCount = nostr_v2.ZapService().recentZapsReceived.length;
-      if (!mounted) return;
-      setState(() {
-        if (freshProfile != null) _nostrProfile = freshProfile;
-        _zapCount = zapCount;
-        _relaysConnected = relayPool.connectedCount;
-      });
-    } catch (e) {
-      LoggerService.warn('Background profile refresh failed: $e');
-    }
+  Future<void> _refresh() async {
+    ref.invalidate(walletSecurityProvider);
+    await _load();
   }
 
-  void _toast(String message, {bool success = true}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: success ? AppColors.accentGreen : AppColors.accentRed,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-        content: Text(
-          message,
-          style: const TextStyle(color: AppColors.onPrimary),
-        ),
-      ),
-    );
+  Future<void> _openIdentity() async {
+    await _push(context, const NostrIdentityScreen());
+    if (mounted) await _load();
   }
 
-  Future<void> _editNostrKeys() async {
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder:
-          (context) => NostrEditModal(
-            initialNpub: _nostrNpub,
-            onSaved: () async => _loadProfile(),
-          ),
-    );
-    if (result == true) await _loadProfile();
+  Future<void> _claimAddress() async {
+    final saved = await _editLightningAddress(context);
+    if (saved && mounted) setState(() {});
   }
 
-  Future<void> _editProfile() async {
-    if (_nostrNpub == null) return;
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _EditProfileSheet(profile: _nostrProfile),
-    );
-    if (saved == true) {
-      await _loadProfile();
-      if (mounted) _toast('Profile updated');
-    }
-  }
-
-  Future<void> _showNostrOnboarding() async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const NostrOnboardingScreen(),
-        fullscreenDialog: true,
-      ),
-    );
-    if (result == true) await _loadProfile();
-  }
-
-  Future<void> _editLightningAddress() async {
-    final details = BreezSparkService.lightningAddressDetails;
-    final result = await showEditLightningAddressModal(
-      context: context,
-      currentUsername: details?.username ?? '',
-      hasExistingAddress: details != null,
-    );
-    if (result == true) {
-      await _loadProfile();
-      if (mounted) _toast('Lightning address saved');
-    }
-  }
-
-  /// The private key gives full control of the Nostr identity, so showing
-  /// it needs the same check as showing the recovery phrase.
-  Future<void> _toggleNsec() async {
-    if (_showNsec) {
-      SeedPhraseSecurity.disableSecureScreen();
-      setState(() => _showNsec = false);
-      return;
-    }
-    final allowed = await SeedPhraseSecurity.authenticate(
-      context,
-      ref.read(secureStorageServiceProvider),
-    );
-    if (!allowed || !mounted) return;
-    SeedPhraseSecurity.enableSecureScreen();
-    setState(() => _showNsec = true);
-  }
-
-  void _copy(String text, String message) {
-    Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.lightImpact();
-    _toast(message);
+  Future<void> _openStep(SecurityStep step) async {
+    final screen = switch (step) {
+      SecurityStep.backup => const BackupRecoveryScreen(),
+      SecurityStep.pin => const ChangePinScreen(isCreate: true),
+      SecurityStep.biometrics => const SettingsScreen(),
+      SecurityStep.quantum => const QuantumExposureScreen(),
+    };
+    await _push(context, screen);
+    if (mounted) ref.invalidate(walletSecurityProvider);
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasNostr = _nostrNpub != null && _nostrNpub!.isNotEmpty;
-    final displayName =
-        _nostrProfile?.displayName ??
-        _nostrProfile?.name ??
+    final security = ref.watch(walletSecurityProvider);
+    final name =
+        _profile?.displayName ??
+        _profile?.name ??
         nostr_v2.NostrProfileService.cachedDisplayName;
     final picture =
-        _nostrProfile?.picture ?? nostr_v2.NostrProfileService.cachedPicture;
+        _profile?.picture ?? nostr_v2.NostrProfileService.cachedPicture;
+    final address =
+        BreezSparkService.lightningAddressDetails?.address ?? _profile?.lud16;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: _loadProfile,
+          color: AppColors.textPrimary,
+          backgroundColor: AppColors.surfaceCard,
+          onRefresh: _refresh,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
+            padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 120.h),
             children: [
               Row(
                 children: [
@@ -235,66 +156,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     SizedBox(width: 12.w),
                   ],
                   Expanded(child: Text('Profile', style: AppText.h1)),
-                  if (hasNostr)
-                    SabiHeaderButton(
-                      icon: Iconsax.edit_2,
-                      tooltip: 'Edit profile',
-                      onTap: _editProfile,
-                    ),
                 ],
               ),
               SizedBox(height: 20.h),
-              // Before Nostr is set up there's no name or photo to show.
-              if (hasNostr || _isLoading) ...[
-                _IdentityCard(
-                  name: displayName,
-                  username: _nostrProfile?.name,
-                  bio: _nostrProfile?.about,
-                  picture: picture,
-                  loading: _isLoading,
-                  stats:
-                      hasNostr
-                          ? [
-                            ('Zaps', '$_zapCount'),
-                            ('Relays', '$_relaysConnected'),
-                          ]
-                          : null,
-                ),
-                SizedBox(height: 16.h),
-              ],
-              _LightningAddressCard(
-                address:
-                    BreezSparkService.lightningAddressDetails?.address ??
-                    _nostrProfile?.lud16,
-                onCopy: (address) => _copy(address, 'Lightning address copied'),
-                onEdit: _editLightningAddress,
+              ProfileIdentityCard(
+                name: name,
+                picture: picture,
+                lightningAddress: address,
+                npub: _npub,
+                loading: _loading,
+                onOpen: _openIdentity,
+                onClaimAddress: _claimAddress,
               ),
               SizedBox(height: 16.h),
-              if (_isLoading)
-                const SizedBox.shrink()
-              else if (!hasNostr)
-                _NostrSetupCard(
-                  onStart: _showNostrOnboarding,
-                  onImport: _editNostrKeys,
-                )
-              else
-                _NostrKeysCard(
-                  npub: _nostrNpub!,
-                  nsec: _nostrNsec,
-                  showNsec: _showNsec,
-                  connected: _relaysConnected > 0,
-                  onToggleNsec: _toggleNsec,
-                  onCopyNpub: () => _copy(_nostrNpub!, 'Public key copied'),
-                  onCopyNsec:
-                      () => _copy(
-                        _nostrNsec!,
-                        'Private key copied. Don\'t paste it anywhere you '
-                        'don\'t trust.',
-                      ),
-                  onManage: _editNostrKeys,
+              switch (security) {
+                AsyncData(:final value) => SecurityStatusCard(
+                  status: value,
+                  onOpen: _openStep,
                 ),
+                AsyncError() => const SizedBox.shrink(),
+                _ => SabiSkeleton(height: 180.h, radius: AppRadius.card),
+              },
               SizedBox(height: 24.h),
-              const ProfileMenuSection(),
+              ProfileMenuSection(onChanged: () => setState(() {})),
             ],
           ),
         ),
@@ -303,29 +187,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({
+/// Top card: avatar, name, Lightning address and Nostr public key, each
+/// with copy. Tapping the card opens the Nostr identity screen.
+class ProfileIdentityCard extends StatelessWidget {
+  const ProfileIdentityCard({
+    super.key,
     required this.name,
-    required this.username,
-    required this.bio,
     required this.picture,
-    required this.loading,
-    required this.stats,
+    required this.lightningAddress,
+    required this.npub,
+    required this.onOpen,
+    required this.onClaimAddress,
+    this.loading = false,
   });
 
   final String? name;
-  final String? username;
-  final String? bio;
   final String? picture;
+  final String? lightningAddress;
+  final String? npub;
   final bool loading;
-  final List<(String, String)>? stats;
+  final VoidCallback onOpen;
+  final VoidCallback onClaimAddress;
 
   @override
   Widget build(BuildContext context) {
     final shownName = (name == null || name!.trim().isEmpty) ? 'You' : name!;
-    final size = 64.w;
+    final hasAddress = lightningAddress != null && lightningAddress!.isNotEmpty;
+    final hasNpub = npub != null && npub!.isNotEmpty;
+    final size = 60.w;
     return SabiCard(
+      key: const ValueKey('profile_identity_card'),
       padding: EdgeInsets.all(18.w),
+      onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -341,613 +234,489 @@ class _IdentityCard extends StatelessWidget {
                           height: size,
                           fit: BoxFit.cover,
                           errorBuilder:
-                              (_, __, ___) => SabiInitialAvatar(
-                                name: shownName,
-                                size: size,
-                              ),
+                              (_, __, ___) =>
+                                  SabiInitialAvatar(name: shownName, size: size),
                         ),
               ),
               SizedBox(width: 14.w),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      shownName,
-                      style: AppText.h2,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (username != null && username!.isNotEmpty) ...[
-                      SizedBox(height: 2.h),
-                      Text('@$username', style: AppText.label),
-                    ],
-                  ],
-                ),
+                child:
+                    loading && name == null
+                        ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SabiSkeleton(width: 140.w, height: 18.h),
+                            SizedBox(height: 8.h),
+                            SabiSkeleton(width: 90.w, height: 12.h),
+                          ],
+                        )
+                        : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              shownName,
+                              style: AppText.h2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            SizedBox(height: 2.h),
+                            Text(
+                              hasNpub ? 'View profile' : 'Set up your profile',
+                              style: AppText.caption,
+                            ),
+                          ],
+                        ),
               ),
-              if (loading)
-                SizedBox(
-                  width: 18.w,
-                  height: 18.w,
-                  child: const CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                ),
-            ],
-          ),
-          if (bio != null && bio!.trim().isNotEmpty) ...[
-            SizedBox(height: 14.h),
-            Text(bio!, style: AppText.body),
-          ],
-          if (stats != null) ...[
-            SizedBox(height: 14.h),
-            Row(
-              children: [
-                for (final (label, value) in stats!) ...[
-                  Text(value, style: AppText.title),
-                  SizedBox(width: 4.w),
-                  Text(label, style: AppText.caption),
-                  SizedBox(width: 18.w),
-                ],
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _LightningAddressCard extends StatelessWidget {
-  const _LightningAddressCard({
-    required this.address,
-    required this.onCopy,
-    required this.onEdit,
-  });
-
-  final String? address;
-  final ValueChanged<String> onCopy;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final has = address != null && address!.isNotEmpty;
-    return SabiCard(
-      padding: EdgeInsets.all(14.w),
-      child: Row(
-        children: [
-          const SabiToneIcon(icon: Iconsax.flash_1),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Lightning address', style: AppText.caption),
-                SizedBox(height: 2.h),
-                Text(
-                  has ? address! : 'Not set up yet',
-                  style:
-                      has
-                          ? AppText.title
-                          : AppText.body.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          if (has) ...[
-            IconButton(
-              tooltip: 'Copy',
-              onPressed: () => onCopy(address!),
-              icon: Icon(Iconsax.copy, size: 20.sp, color: AppColors.primary),
-            ),
-            IconButton(
-              tooltip: 'Edit',
-              onPressed: onEdit,
-              icon: Icon(
-                Iconsax.edit_2,
-                size: 20.sp,
+              Icon(
+                Iconsax.arrow_right_3,
+                size: 18.sp,
                 color: AppColors.textSecondary,
               ),
-            ),
-          ] else
-            // Without this there was no way to create an address here.
-            TextButton(
-              onPressed: onEdit,
-              child: Text(
-                'Set up',
-                style: AppText.label.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NostrSetupCard extends StatelessWidget {
-  const _NostrSetupCard({required this.onStart, required this.onImport});
-
-  final VoidCallback onStart;
-  final VoidCallback onImport;
-
-  @override
-  Widget build(BuildContext context) {
-    return SabiCard(
-      padding: EdgeInsets.all(18.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SabiToneIcon(
-            icon: Iconsax.profile_2user,
-            tone: SabiTone.purple,
-          ),
-          SizedBox(height: 14.h),
-          Text('Set up your Nostr profile', style: AppText.title),
-          SizedBox(height: 4.h),
-          Text(
-            'A social identity you own. Get zaps, share your profile and '
-            'message other Bitcoiners.',
-            style: AppText.body,
+            ],
           ),
           SizedBox(height: 16.h),
-          Row(
-            children: [
-              Expanded(
-                child: SabiButton(label: 'Get started', onPressed: onStart),
-              ),
-              SizedBox(width: 10.w),
-              Expanded(
-                child: SabiButton(
-                  label: 'Import keys',
-                  secondary: true,
-                  onPressed: onImport,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NostrKeysCard extends StatelessWidget {
-  const _NostrKeysCard({
-    required this.npub,
-    required this.nsec,
-    required this.showNsec,
-    required this.connected,
-    required this.onToggleNsec,
-    required this.onCopyNpub,
-    required this.onCopyNsec,
-    required this.onManage,
-  });
-
-  final String npub;
-  final String? nsec;
-  final bool showNsec;
-  final bool connected;
-  final VoidCallback onToggleNsec;
-  final VoidCallback onCopyNpub;
-  final VoidCallback onCopyNsec;
-  final VoidCallback onManage;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasNsec = nsec != null && nsec!.isNotEmpty;
-    return SabiCard(
-      padding: EdgeInsets.all(16.w),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text('Nostr identity', style: AppText.title)),
-              SabiBadge(
-                label: connected ? 'Connected' : 'Connecting',
-                tone: connected ? SabiTone.green : SabiTone.yellow,
-              ),
-            ],
-          ),
-          SizedBox(height: 14.h),
-          _KeyRow(
-            label: 'Public key',
-            value: shortKey(npub),
-            action: IconButton(
-              tooltip: 'Copy public key',
-              onPressed: onCopyNpub,
-              icon: Icon(Iconsax.copy, size: 18.sp, color: AppColors.primary),
-            ),
-          ),
-          if (hasNsec) ...[
-            SizedBox(height: 10.h),
-            _KeyRow(
-              label: 'Private key',
-              value: showNsec ? shortKey(nsec!) : '•••• •••• •••• ••••',
-              danger: showNsec,
-              action: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showNsec)
-                    IconButton(
-                      tooltip: 'Copy private key',
-                      onPressed: onCopyNsec,
-                      icon: Icon(
-                        Iconsax.copy,
-                        size: 18.sp,
-                        color: AppColors.accentRed,
-                      ),
-                    ),
-                  IconButton(
-                    tooltip: showNsec ? 'Hide private key' : 'Show private key',
-                    onPressed: onToggleNsec,
-                    icon: Icon(
-                      showNsec ? Iconsax.eye_slash : Iconsax.eye,
-                      size: 18.sp,
-                      color: AppColors.textSecondary,
-                    ),
+          if (hasAddress)
+            _CopyLine(
+              key: const ValueKey('identity_lightning_address'),
+              icon: Iconsax.flash_1,
+              iconColor: AppColors.accentOrange,
+              value: lightningAddress!,
+              copyLabel: 'Copy Lightning address',
+              onCopy:
+                  () => _copy(
+                    context,
+                    lightningAddress!,
+                    'Lightning address copied',
                   ),
-                ],
-              ),
+            )
+          else
+            SabiPillButton(
+              key: const ValueKey('claim_lightning_address'),
+              label: 'Claim your Lightning address',
+              icon: Iconsax.flash_1,
+              expand: false,
+              background: AppColors.surfaceElevated,
+              foreground: AppColors.textPrimary,
+              onPressed: onClaimAddress,
             ),
-            if (showNsec) ...[
-              SizedBox(height: 10.h),
-              const SabiNotice(
-                icon: Iconsax.danger,
-                tone: SabiTone.red,
-                message:
-                    'Never share your private key. Anyone who has it can '
-                    'post as you.',
-              ),
-            ],
+          if (hasNpub) ...[
+            SizedBox(height: 8.h),
+            _CopyLine(
+              key: const ValueKey('identity_npub'),
+              icon: Iconsax.key,
+              value: shortKey(npub!),
+              copyLabel: 'Copy Nostr public key',
+              onCopy: () => _copy(context, npub!, 'Public key copied'),
+            ),
           ],
-          SizedBox(height: 14.h),
-          SabiButton(
-            label: 'Manage keys',
-            icon: Iconsax.key,
-            secondary: true,
-            onPressed: onManage,
-          ),
         ],
       ),
     );
   }
 }
 
-class _KeyRow extends StatelessWidget {
-  const _KeyRow({
-    required this.label,
+/// A value on an elevated pill with a copy button.
+class _CopyLine extends StatelessWidget {
+  const _CopyLine({
+    super.key,
+    required this.icon,
     required this.value,
-    required this.action,
-    this.danger = false,
+    required this.copyLabel,
+    required this.onCopy,
+    this.iconColor = AppColors.textSecondary,
   });
 
-  final String label;
+  final IconData icon;
+  final Color iconColor;
   final String value;
-  final Widget action;
-  final bool danger;
+  final String copyLabel;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.only(left: 14.w, right: 4.w, top: 8.h, bottom: 8.h),
+      padding: EdgeInsets.only(left: 14.w),
       decoration: BoxDecoration(
-        color:
-            danger
-                ? AppColors.accentRed.withValues(alpha: 0.08)
-                : AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color:
-              danger
-                  ? AppColors.accentRed.withValues(alpha: 0.3)
-                  : AppColors.line,
-        ),
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         children: [
+          Icon(icon, size: 16.sp, color: iconColor),
+          SizedBox(width: 8.w),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppText.caption),
-                SizedBox(height: 2.h),
-                Text(
-                  value,
-                  style: AppText.title.copyWith(
-                    fontSize: 13.sp,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ],
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label.copyWith(color: AppColors.textPrimary),
             ),
           ),
-          action,
+          IconButton(
+            tooltip: copyLabel,
+            onPressed: onCopy,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(Iconsax.copy, size: 18.sp, color: AppColors.textPrimary),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Edits the Nostr profile (photo, name, username, bio) and publishes it.
-class _EditProfileSheet extends StatefulWidget {
-  const _EditProfileSheet({required this.profile});
+/// The grouped rows of the Profile tab: Wallet, Security, Preferences,
+/// Messages and Support. Each row opens its screen or a short sheet.
+class ProfileMenuSection extends ConsumerWidget {
+  const ProfileMenuSection({super.key, this.onChanged});
 
-  final nostr_v2.NostrProfile? profile;
+  /// Called after a row changes something the Profile header shows (the
+  /// Lightning address).
+  final VoidCallback? onChanged;
 
-  @override
-  State<_EditProfileSheet> createState() => _EditProfileSheetState();
-}
+  Future<void> _ecash(BuildContext context) =>
+      _push(context, const EcashBetaScreen());
 
-class _EditProfileSheetState extends State<_EditProfileSheet> {
-  late final _name = TextEditingController(
-    text: widget.profile?.displayName ?? widget.profile?.name ?? '',
-  );
-  late final _username = TextEditingController(
-    text: widget.profile?.name ?? '',
-  );
-  late final _bio = TextEditingController(text: widget.profile?.about ?? '');
-  late String? _pictureUrl = widget.profile?.picture;
-  Uint8List? _newPicture;
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _username.dispose();
-    _bio.dispose();
-    super.dispose();
+  Future<void> _pickCurrency(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(settingsNotifierProvider).currency;
+    final picked = await showSabiChoiceSheet<String>(
+      context: context,
+      title: 'Currency display',
+      subtitle: 'Your balance and amounts are shown in this currency.',
+      selected: current,
+      options: [
+        for (final c in FiatCurrency.values) (c.code, c.name, c.symbol),
+      ],
+    );
+    if (picked == null || picked == current) return;
+    await ref.read(settingsNotifierProvider.notifier).setCurrency(picked);
   }
 
-  Future<void> _pickPhoto() async {
-    Uint8List bytes;
-    try {
-      final image = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 85,
-        requestFullMetadata: false,
-      );
-      if (image == null) return; // cancelled
-      bytes = await image.readAsBytes();
-    } catch (e) {
-      LoggerService.warn('Profile photo pick failed: ${e.runtimeType}');
-      if (mounted) {
-        setState(() => _error = 'Couldn\'t open that photo. Try another one.');
-      }
-      return;
-    }
-    if (bytes.isEmpty || !mounted) return;
-    setState(() {
-      _newPicture = bytes;
-      _pictureUrl = null;
-    });
+  Future<void> _pickLanguage(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(settingsNotifierProvider).language;
+    final picked = await showSabiChoiceSheet<String>(
+      context: context,
+      title: 'Language',
+      selected: current,
+      options: const [
+        ('English', 'English', null),
+        ('Hausa', 'Hausa', null),
+        ('Yoruba', 'Yorùbá', null),
+      ],
+    );
+    if (picked == null || picked == current) return;
+    await ref.read(settingsNotifierProvider.notifier).setLanguage(picked);
+    ref.read(languageProvider.notifier).setLanguage(picked);
   }
 
-  Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final service = nostr_v2.NostrProfileService();
-      var picture = _pictureUrl;
-      if (_newPicture != null) {
-        final upload = await service.uploadMedia(
-          _newPicture!,
-          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        if (upload.url == null) {
-          // Don't publish the profile without the photo the user chose.
-          if (mounted) {
-            setState(
-              () =>
-                  _error =
-                      'Photo upload failed: ${upload.error?.label ?? 'try again'}',
-            );
-          }
-          return;
-        }
-        picture = upload.url;
-      }
-      final ok = await service.updateProfile(
-        name: _username.text.trim(),
-        displayName: _name.text.trim(),
-        about: _bio.text.trim(),
-        picture: picture,
-      );
-      if (!mounted) return;
-      if (ok) {
-        Navigator.pop(context, true);
-        return;
-      }
-      setState(() => _error = 'We couldn\'t publish your profile. Try again.');
-    } catch (e) {
-      LoggerService.warn('Profile update failed: $e');
-      if (mounted) {
-        setState(
-          () =>
-              _error =
-                  'We couldn\'t publish your profile. Check your connection '
-                  'and try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final size = 88.w;
-    final avatarName = _name.text.trim().isEmpty ? 'You' : _name.text;
-    Widget avatar;
-    if (_newPicture != null) {
-      avatar = Image.memory(
-        _newPicture!,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-      );
-    } else if (_pictureUrl != null) {
-      avatar = Image.network(
-        _pictureUrl!,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder:
-            (_, __, ___) => SabiInitialAvatar(name: avatarName, size: size),
-      );
-    } else {
-      avatar = SabiInitialAvatar(name: avatarName, size: size);
-    }
-
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 16.h),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Future<void> _relays(BuildContext context) {
+    final relays = nostr_v2.RelayPoolManager().connectedRelays;
+    return showSabiBottomSheet<void>(
+      context: context,
+      scrollable: true,
+      builder:
+          (ctx) => Column(
+            key: const ValueKey('relays_sheet'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit profile', style: AppText.h2),
-              SizedBox(height: 20.h),
-              Center(
-                child: GestureDetector(
-                  onTap: _pickPhoto,
-                  child: Stack(
-                    children: [
-                      ClipOval(child: avatar),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: EdgeInsets.all(7.w),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.surface,
-                              width: 2,
+              Text('Relays', style: AppText.h2),
+              SizedBox(height: 6.h),
+              Text(
+                'Sabi talks to Nostr through these relays for your '
+                'profile, listings and messages.',
+                style: AppText.body,
+              ),
+              SizedBox(height: 14.h),
+              if (relays.isEmpty)
+                Text('Connecting to relays…', style: AppText.caption)
+              else
+                for (final relay in relays)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 8.h),
+                    child: SabiCard(
+                      color: AppColors.surfaceElevated,
+                      radius: AppRadius.nested,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 12.h,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8.w,
+                            height: 8.w,
+                            decoration: const BoxDecoration(
+                              color: AppColors.statusSuccess,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                          child: Icon(
-                            Iconsax.camera,
-                            size: 14.sp,
-                            color: AppColors.onPrimary,
+                          SizedBox(width: 10.w),
+                          Expanded(
+                            child: Text(
+                              relay.url.replaceFirst('wss://', ''),
+                              style: AppText.label.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              SizedBox(height: 20.h),
-              Text('Display name', style: AppText.label),
-              SizedBox(height: 8.h),
-              SabiTextField(
-                controller: _name,
-                hint: 'Your name',
-                onChanged: (_) => setState(() {}),
-              ),
-              SizedBox(height: 14.h),
-              Text('Username', style: AppText.label),
-              SizedBox(height: 8.h),
-              SabiTextField(
-                controller: _username,
-                hint: 'username',
-                prefix: Text('@', style: AppText.label),
-              ),
-              SizedBox(height: 14.h),
-              Text('Bio', style: AppText.label),
-              SizedBox(height: 8.h),
-              SabiTextField(
-                controller: _bio,
-                hint: 'A line or two about you',
-                maxLines: 3,
-                minLines: 3,
-              ),
-              SizedBox(height: 14.h),
-              SabiNotice(
-                icon: Iconsax.global,
-                tone: _error == null ? SabiTone.neutral : SabiTone.red,
-                message:
-                    _error ??
-                    'Your profile is public on Nostr. Anyone can see it.',
-              ),
-              SizedBox(height: 20.h),
-              SabiButton(label: 'Save', loading: _saving, onPressed: _save),
-              SizedBox(height: 4.h),
-              Center(
-                child: TextButton(
-                  onPressed: _saving ? null : () => Navigator.pop(context),
-                  child: Text('Cancel', style: AppText.label),
-                ),
-              ),
             ],
           ),
-        ),
-      ),
     );
   }
-}
 
-/// Settings, Backup & Recovery, the quantum exposure check and (behind
-/// [FeatureFlags.ecashBeta]) the Ecash beta wallet.
-class ProfileMenuSection extends StatelessWidget {
-  const ProfileMenuSection({super.key});
-
-  void _open(BuildContext context, Widget screen) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  Future<void> _open(BuildContext context, String url) async {
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Couldn\'t open $url')),
+      );
+    }
   }
 
+  Future<void> _help(BuildContext context) => _infoSheet(
+    context,
+    key: 'help_sheet',
+    icon: Iconsax.message_question,
+    title: 'Help',
+    body:
+        'Payments not showing? Pull down on Home to refresh. Lost your '
+        'phone? Restore with your 12-word recovery phrase on a new one. '
+        'For anything else, tell us on GitHub and we\'ll help.',
+    actionLabel: 'Report a problem',
+    onAction: () => _open(context, AppInfo.issuesUrl),
+  );
+
+  Future<void> _about(BuildContext context) => _infoSheet(
+    context,
+    key: 'about_sheet',
+    icon: Iconsax.info_circle,
+    title: 'About Sabi',
+    body:
+        'Sabi is a Bitcoin wallet for everyday payments: Lightning, '
+        'on-chain, stable dollars, bills and a Nostr marketplace. Your keys '
+        'stay on your phone.\n\nVersion ${AppInfo.version} '
+        '(${AppInfo.build})',
+  );
+
   @override
-  Widget build(BuildContext context) {
-    return SabiSettingsGroup(
-      title: 'Wallet',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsNotifierProvider);
+    final address = BreezSparkService.lightningAddressDetails?.address;
+    final relays = nostr_v2.RelayPoolManager().connectedCount;
+    final gap = SizedBox(height: 20.h);
+
+    return Column(
+      key: const ValueKey('profile_menu'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SabiSettingsRow(
-          icon: Iconsax.setting_2,
-          title: 'Settings',
-          subtitle: 'PIN, biometrics, language, notifications',
-          onTap: () => _open(context, const SettingsScreen()),
+        SabiSettingsGroup(
+          title: 'Wallet',
+          children: [
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_ecash'),
+              icon: Iconsax.coin_1,
+              title: 'Ecash',
+              subtitle: 'Cashu mints',
+              value: 'Beta',
+              onTap: () => _ecash(context),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_stable'),
+              icon: Iconsax.dollar_circle,
+              title: 'Stable Balance',
+              subtitle: 'USDB',
+              value: settings.stableBalanceEnabled ? 'On' : 'Off',
+              onTap: () => showStableBalanceSheet(context, ref),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_lightning'),
+              icon: Iconsax.flash_1,
+              title: 'Lightning address',
+              subtitle: address ?? 'Claim your address',
+              onTap: () async {
+                final saved = await _editLightningAddress(context);
+                if (saved) onChanged?.call();
+              },
+            ),
+          ],
         ),
-        SabiSettingsRow(
-          icon: Iconsax.shield_tick,
-          tone: SabiTone.green,
-          title: 'Backup & recovery',
-          subtitle: 'Your recovery phrase',
-          onTap: () => _open(context, const BackupRecoveryScreen()),
+        gap,
+        SabiSettingsGroup(
+          title: 'Security',
+          children: [
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_backup'),
+              icon: Iconsax.shield_tick,
+              title: 'Backup & recovery',
+              subtitle: 'Your recovery phrase',
+              onTap: () => _push(context, const BackupRecoveryScreen()),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_pin'),
+              icon: Iconsax.lock_1,
+              title: 'PIN & biometrics',
+              onTap: () => _push(context, const SettingsScreen()),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_quantum'),
+              icon: Iconsax.security_safe,
+              title: 'Quantum exposure check',
+              subtitle: 'Shorguard. Works offline',
+              onTap: () => _push(context, const QuantumExposureScreen()),
+            ),
+          ],
         ),
-        SabiSettingsRow(
-          icon: Iconsax.security_safe,
-          tone: SabiTone.purple,
-          title: 'Quantum exposure check',
-          subtitle: 'See which addresses reveal their public key. Offline',
-          onTap: () => _open(context, const QuantumExposureScreen()),
+        gap,
+        SabiSettingsGroup(
+          title: 'Preferences',
+          children: [
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_language'),
+              icon: Iconsax.language_square,
+              title: 'Language',
+              value: settings.language,
+              onTap: () => _pickLanguage(context, ref),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_notifications'),
+              icon: Iconsax.notification,
+              title: 'Notifications',
+              onTap:
+                  () => _push(context, const NotificationSettingsScreen()),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_currency'),
+              icon: Iconsax.money,
+              title: 'Currency display',
+              value: settings.currency,
+              onTap: () => _pickCurrency(context, ref),
+            ),
+          ],
         ),
-        // Hidden behind a compile-time flag (off by default).
-        if (FeatureFlags.ecashBeta)
-          SabiSettingsRow(
-            icon: Iconsax.coin_1,
-            tone: SabiTone.purple,
-            title: 'Ecash (beta)',
-            subtitle: 'Cashu test wallet. Not real money',
-            onTap: () => _open(context, const EcashBetaScreen()),
-          ),
+        gap,
+        SabiSettingsGroup(
+          title: 'Messages',
+          children: [
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_nostr'),
+              icon: Iconsax.profile_circle,
+              title: 'Nostr identity',
+              subtitle: 'Profile and keys',
+              onTap: () => _push(context, const NostrIdentityScreen()),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_relays'),
+              icon: Iconsax.global,
+              title: 'Relays',
+              value: '$relays connected',
+              onTap: () => _relays(context),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_dm'),
+              icon: Iconsax.message,
+              title: 'DM settings',
+              subtitle: 'Who can message you',
+              onTap:
+                  () => _push(
+                    context,
+                    const SettingsScreen(
+                      initialSection: SettingsSection.messages,
+                    ),
+                  ),
+            ),
+          ],
+        ),
+        gap,
+        SabiSettingsGroup(
+          title: 'Support',
+          children: [
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_help'),
+              icon: Iconsax.message_question,
+              title: 'Help',
+              onTap: () => _help(context),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_about'),
+              icon: Iconsax.info_circle,
+              title: 'About Sabi',
+              value: 'v${AppInfo.version}',
+              onTap: () => _about(context),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_github'),
+              icon: Iconsax.code,
+              title: 'Open source',
+              subtitle: 'View the code on GitHub',
+              trailing: Icon(
+                Iconsax.export_3,
+                size: 18.sp,
+                color: AppColors.textSecondary,
+              ),
+              onTap: () => _open(context, AppInfo.repoUrl),
+            ),
+          ],
+        ),
       ],
     );
   }
+}
+
+/// A short explanation in a bottom sheet with an optional action pill.
+Future<void> _infoSheet(
+  BuildContext context, {
+  required String key,
+  required IconData icon,
+  required String title,
+  required String body,
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
+  return showSabiBottomSheet<void>(
+    context: context,
+    scrollable: true,
+    builder:
+        (ctx) => Column(
+          key: ValueKey(key),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 52.w,
+              height: 52.w,
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceElevated,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 24.sp, color: AppColors.textPrimary),
+            ),
+            SizedBox(height: 16.h),
+            Text(title, style: AppText.h2),
+            SizedBox(height: 8.h),
+            Text(body, style: AppText.body),
+            SizedBox(height: 24.h),
+            if (actionLabel != null && onAction != null) ...[
+              SabiPrimaryButton(
+                label: actionLabel,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onAction();
+                },
+              ),
+              SizedBox(height: 10.h),
+            ],
+            SabiSecondaryButton(
+              label: 'Close',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+  );
 }

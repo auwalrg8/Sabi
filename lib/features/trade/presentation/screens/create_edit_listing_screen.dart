@@ -55,6 +55,22 @@ const int kMaxTitleInput = 100;
 const int kMaxDescriptionInput = 5000;
 const List<int> kExpiryDays = [30, 60, 90];
 
+/// The Sell form's steps, in order.
+const List<String> kListingSteps = [
+  'Photos & title',
+  'Price & category',
+  'Location & contact',
+];
+
+/// Index in [kListingSteps] of the step that holds each field, so a failed
+/// publish can jump back to the first step with an error.
+int? firstListingStepWithError(ListingFormErrors e) {
+  if (e.title != null || e.description != null) return 0;
+  if (e.price != null || e.category != null) return 1;
+  if (e.location != null || e.phone != null) return 2;
+  return null;
+}
+
 /// Condition choices in the form; null = "Not applicable" (no tag).
 const List<(ListingCondition?, String)> kConditionChoices = [
   (ListingCondition.newItem, 'New'),
@@ -158,7 +174,13 @@ class _CreateEditListingScreenState
   int _expiryDays = 60;
   final List<_ImageSlot> _images = [];
   ListingFormErrors _errors = const ListingFormErrors();
-  bool _submitted = false;
+
+  /// Current step (index into [kListingSteps]).
+  int _step = 0;
+
+  /// Steps the user tried to leave (or publish from): their field errors are
+  /// shown and kept up to date as the fields change.
+  final Set<int> _checkedSteps = {};
   bool _publishing = false;
   String? _publishError;
 
@@ -231,79 +253,50 @@ class _CreateEditListingScreenState
   );
 
   void _revalidate() {
-    if (_submitted) setState(() => _errors = _validate());
+    if (_checkedSteps.isNotEmpty) setState(() => _errors = _validate());
+  }
+
+  /// [_errors] limited to the steps already checked, so fields on a step
+  /// the user has not reached yet are never shown in red.
+  ListingFormErrors get _visibleErrors {
+    bool on(int step) => _checkedSteps.contains(step);
+    return ListingFormErrors(
+      title: on(0) ? _errors.title : null,
+      description: on(0) ? _errors.description : null,
+      price: on(1) ? _errors.price : null,
+      category: on(1) ? _errors.category : null,
+      location: on(2) ? _errors.location : null,
+      phone: on(2) ? _errors.phone : null,
+    );
+  }
+
+  /// Validates the current step and moves to the next one when it is valid.
+  void _continue() {
+    FocusScope.of(context).unfocus();
+    final errors = _validate();
+    setState(() {
+      _checkedSteps.add(_step);
+      _errors = errors;
+    });
+    final bad = firstListingStepWithError(errors);
+    if (bad != null && bad <= _step) return;
+    setState(() => _step = (_step + 1).clamp(0, kListingSteps.length - 1));
+  }
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.of(context).maybePop();
+    } else {
+      FocusScope.of(context).unfocus();
+      setState(() => _step--);
+    }
   }
 
   Future<void> _pickCategory() async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder:
-          (ctx) => SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(ctx).size.height * 0.8,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 12.h),
-                    child: Text('Category', style: AppText.h2),
-                  ),
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 12.h),
-                      children: [
-                        for (final c in MarketplaceCategory.all)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 8.h),
-                            child: SabiCard(
-                              key: ValueKey('category_option_$c'),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 14.w,
-                                vertical: 12.h,
-                              ),
-                              borderColor:
-                                  c == _category
-                                      ? AppColors.primary.withValues(
-                                        alpha: 0.6,
-                                      )
-                                      : null,
-                              onTap: () => Navigator.pop(ctx, c),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    categoryIcon(c),
-                                    size: 20.sp,
-                                    color: AppColors.primary,
-                                  ),
-                                  SizedBox(width: 12.w),
-                                  Expanded(
-                                    child: Text(
-                                      categoryLabel(c),
-                                      style: AppText.title,
-                                    ),
-                                  ),
-                                  if (c == _category)
-                                    Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 20.sp,
-                                      color: AppColors.primary,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    final picked = await showCategorySheet(
+      context,
+      selected: _category,
+      title: 'Category',
     );
     if (picked != null) {
       setState(() => _category = picked);
@@ -405,11 +398,15 @@ class _CreateEditListingScreenState
     FocusScope.of(context).unfocus();
     final errors = _validate();
     setState(() {
-      _submitted = true;
+      _checkedSteps.addAll([for (var i = 0; i < kListingSteps.length; i++) i]);
       _errors = errors;
       _publishError = null;
     });
-    if (!errors.isValid) return;
+    if (!errors.isValid) {
+      final bad = firstListingStepWithError(errors);
+      if (bad != null) setState(() => _step = bad);
+      return;
+    }
     if (_images.any((i) => i.uploading)) {
       setState(() => _publishError = 'Wait for the photos to finish uploading');
       return;
@@ -483,201 +480,233 @@ class _CreateEditListingScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SabiTopBar(title: _isEdit ? 'Edit listing' : 'New listing'),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
-                children: [
-                  _label('Title'),
-                  SabiTextField(
-                    key: const ValueKey('listing_title'),
-                    controller: _title,
-                    hint: 'e.g. Tecno Spark 10, barely used',
-                    error: _errors.title != null,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(kMaxTitleInput),
-                    ],
-                    onChanged: (_) => _revalidate(),
-                  ),
-                  _error(_errors.title),
-                  _label('Description'),
-                  SabiTextField(
-                    key: const ValueKey('listing_description'),
-                    controller: _description,
-                    hint: 'Condition, size, what is included…',
-                    maxLines: 6,
-                    minLines: 4,
-                    error: _errors.description != null,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(kMaxDescriptionInput),
-                    ],
-                    onChanged: (_) => _revalidate(),
-                  ),
-                  _error(_errors.description),
-                  _label('Price'),
-                  SabiSegmented(
-                    labels: const ['Naira (NGN)', 'Sats (SAT)'],
-                    index: _inSats ? 1 : 0,
-                    onChanged: (i) {
-                      setState(() => _inSats = i == 1);
-                      _revalidate();
-                    },
-                  ),
-                  SizedBox(height: 8.h),
-                  SabiTextField(
-                    key: const ValueKey('listing_price'),
-                    controller: _price,
-                    hint: '0',
-                    large: true,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    suffixText: _inSats ? 'sats' : 'NGN',
-                    error: _errors.price != null,
-                    onChanged: (_) => _revalidate(),
-                  ),
-                  _error(_errors.price),
-                  _label('Category'),
-                  SabiCard(
-                    key: const ValueKey('listing_category'),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 15.h,
-                    ),
-                    borderColor:
-                        _errors.category != null
-                            ? AppColors.accentRed.withValues(alpha: 0.7)
-                            : null,
-                    onTap: _pickCategory,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _category == null
-                                ? 'Choose a category'
-                                : categoryLabel(_category!),
-                            style:
-                                _category == null
-                                    ? AppText.label.copyWith(
-                                      color: AppColors.textTertiary,
-                                    )
-                                    : AppText.title,
-                          ),
-                        ),
-                        Icon(
-                          Iconsax.arrow_down_1,
-                          size: 18.sp,
-                          color: AppColors.textTertiary,
-                        ),
-                      ],
-                    ),
-                  ),
-                  _error(_errors.category),
-                  _label('Condition (optional)'),
-                  Wrap(
-                    key: const ValueKey('listing_condition'),
-                    spacing: 8.w,
-                    runSpacing: 8.h,
-                    children: [
-                      for (final (value, label) in kConditionChoices)
-                        ChoiceChip(
-                          key: ValueKey('condition_$label'),
-                          label: Text(label),
-                          selected: _condition == value,
-                          showCheckmark: false,
-                          selectedColor: AppColors.primary,
-                          backgroundColor: AppColors.surface,
-                          side: BorderSide(
-                            color:
-                                _condition == value
-                                    ? AppColors.primary
-                                    : AppColors.lineStrong,
-                          ),
-                          shape: const StadiumBorder(),
-                          labelStyle: TextStyle(
-                            color:
-                                _condition == value
-                                    ? AppColors.onPrimary
-                                    : AppColors.textPrimary,
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          onSelected:
-                              (_) => setState(() => _condition = value),
-                        ),
-                    ],
-                  ),
-                  _label('Location'),
-                  SabiTextField(
-                    key: const ValueKey('listing_location'),
-                    controller: _location,
-                    hint: 'e.g. Kaduna, Nigeria',
-                    icon: Iconsax.location,
-                    error: _errors.location != null,
-                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                    onChanged: (_) => _revalidate(),
-                  ),
-                  _error(_errors.location),
-                  Padding(
-                    padding: EdgeInsets.only(top: 6.h),
-                    child: Text(
-                      'Town or area only. Never put your home address in a '
-                      'listing: everything here is public.',
-                      style: AppText.caption,
-                    ),
-                  ),
-                  ..._phoneSection(),
-                  _label('Photos (up to $kMaxListingImages)'),
-                  _photos(),
-                  Padding(
-                    padding: EdgeInsets.only(top: 6.h),
-                    child: Text(
-                      'Photos are uploaded to ${_photoHostsText()} and are '
-                      'public (location data is removed first). Avoid faces, '
-                      'documents and anything showing where you live.',
-                      style: AppText.caption,
-                    ),
-                  ),
-                  _label('Listing expires after'),
-                  SabiSegmented(
-                    labels: [for (final d in kExpiryDays) '$d days'],
-                    index: kExpiryDays.indexOf(_expiryDays),
-                    onChanged: (i) => setState(() => _expiryDays = kExpiryDays[i]),
-                  ),
-                  SizedBox(height: 20.h),
-                  if (_publishError != null) ...[
-                    SabiNotice(
-                      icon: Iconsax.warning_2,
-                      tone: SabiTone.red,
-                      message: _publishError!,
-                    ),
-                    SizedBox(height: 12.h),
-                  ],
-                  SabiButton(
-                    key: const ValueKey('listing_publish'),
-                    label: _isEdit ? 'Save changes' : 'Publish listing',
-                    icon: Iconsax.send_2,
-                    loading: _publishing,
-                    onPressed: _publish,
-                  ),
-                ],
+    final last = _step == kListingSteps.length - 1;
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        body: SafeArea(
+          child: Column(
+            children: [
+              SabiTopBar(
+                title: _isEdit ? 'Edit listing' : 'New listing',
+                onBack: _back,
               ),
-            ),
-          ],
+              Padding(
+                padding: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 4.h),
+                child: ListingStepProgress(step: _step),
+              ),
+              Expanded(
+                child: ListView(
+                  key: ValueKey('listing_step_$_step'),
+                  padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 24.h),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: switch (_step) {
+                    0 => _photosAndTitleStep(_visibleErrors),
+                    1 => _priceStep(_visibleErrors),
+                    _ => _locationStep(_visibleErrors),
+                  },
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (last && _publishError != null) ...[
+                      SabiNotice(
+                        icon: Iconsax.warning_2,
+                        tone: SabiTone.red,
+                        message: _publishError!,
+                      ),
+                      SizedBox(height: 12.h),
+                    ],
+                    if (last)
+                      SabiPrimaryButton(
+                        key: const ValueKey('listing_publish'),
+                        label: _isEdit ? 'Save changes' : 'Post listing',
+                        loading: _publishing,
+                        onPressed: _publish,
+                      )
+                    else
+                      SabiPrimaryButton(
+                        key: const ValueKey('listing_continue'),
+                        label: 'Continue',
+                        onPressed: _continue,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  List<Widget> _phoneSection() {
+  /// Step 1: photos, title and description.
+  List<Widget> _photosAndTitleStep(ListingFormErrors e) => [
+    _label('Photos (up to $kMaxListingImages)'),
+    _photos(),
+    Padding(
+      padding: EdgeInsets.only(top: 6.h),
+      child: Text(
+        'Photos are uploaded to ${_photoHostsText()} and are '
+        'public (location data is removed first). Avoid faces, '
+        'documents and anything showing where you live.',
+        style: AppText.caption,
+      ),
+    ),
+    _label('Title'),
+    SabiTextField(
+      key: const ValueKey('listing_title'),
+      controller: _title,
+      hint: 'e.g. Tecno Spark 10, barely used',
+      error: e.title != null,
+      inputFormatters: [LengthLimitingTextInputFormatter(kMaxTitleInput)],
+      onChanged: (_) => _revalidate(),
+    ),
+    _error(e.title),
+    _label('Description'),
+    SabiTextField(
+      key: const ValueKey('listing_description'),
+      controller: _description,
+      hint: 'Condition, size, what is included…',
+      maxLines: 6,
+      minLines: 4,
+      error: e.description != null,
+      inputFormatters: [LengthLimitingTextInputFormatter(kMaxDescriptionInput)],
+      onChanged: (_) => _revalidate(),
+    ),
+    _error(e.description),
+  ];
+
+  /// Step 2: price, category and condition.
+  List<Widget> _priceStep(ListingFormErrors e) => [
+    _label('Price'),
+    SabiSegmented(
+      labels: const ['Naira (NGN)', 'Sats (SAT)'],
+      index: _inSats ? 1 : 0,
+      onChanged: (i) {
+        setState(() => _inSats = i == 1);
+        _revalidate();
+      },
+    ),
+    SizedBox(height: 8.h),
+    SabiTextField(
+      key: const ValueKey('listing_price'),
+      controller: _price,
+      hint: '0',
+      large: true,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+      suffixText: _inSats ? 'sats' : 'NGN',
+      error: e.price != null,
+      onChanged: (_) => _revalidate(),
+    ),
+    _error(e.price),
+    _label('Category'),
+    SabiCard(
+      key: const ValueKey('listing_category'),
+      color: AppColors.surfaceElevated,
+      radius: AppRadius.nested,
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 15.h),
+      borderColor:
+          e.category != null
+              ? AppColors.statusDanger.withValues(alpha: 0.7)
+              : null,
+      onTap: _pickCategory,
+      child: Row(
+        children: [
+          if (_category != null) ...[
+            Icon(
+              categoryIcon(_category!),
+              size: 18.sp,
+              color: AppColors.textPrimary,
+            ),
+            SizedBox(width: 10.w),
+          ],
+          Expanded(
+            child: Text(
+              _category == null
+                  ? 'Choose a category'
+                  : categoryLabel(_category!),
+              style:
+                  _category == null
+                      ? AppText.label.copyWith(color: AppColors.textTertiary)
+                      : AppText.title,
+            ),
+          ),
+          Icon(
+            Iconsax.arrow_down_1,
+            size: 18.sp,
+            color: AppColors.textTertiary,
+          ),
+        ],
+      ),
+    ),
+    _error(e.category),
+    _label('Condition (optional)'),
+    Wrap(
+      key: const ValueKey('listing_condition'),
+      spacing: 8.w,
+      runSpacing: 8.h,
+      children: [
+        for (final (value, label) in kConditionChoices)
+          SabiFilterPill(
+            key: ValueKey('condition_$label'),
+            label: label,
+            selected: _condition == value,
+            onTap: () => setState(() => _condition = value),
+          ),
+      ],
+    ),
+  ];
+
+  /// Step 3: location, contact and expiry.
+  List<Widget> _locationStep(ListingFormErrors e) => [
+    _label('Location'),
+    SabiTextField(
+      key: const ValueKey('listing_location'),
+      controller: _location,
+      hint: 'e.g. Kaduna, Nigeria',
+      icon: Iconsax.location,
+      error: e.location != null,
+      inputFormatters: [LengthLimitingTextInputFormatter(80)],
+      onChanged: (_) => _revalidate(),
+    ),
+    _error(e.location),
+    Padding(
+      padding: EdgeInsets.only(top: 6.h),
+      child: Text(
+        'Town or area only. Never put your home address in a '
+        'listing: everything here is public.',
+        style: AppText.caption,
+      ),
+    ),
+    ..._phoneSection(e),
+    _label('Listing expires after'),
+    Wrap(
+      key: const ValueKey('listing_expiry'),
+      spacing: 8.w,
+      children: [
+        for (final d in kExpiryDays)
+          SabiFilterPill(
+            key: ValueKey('expiry_$d'),
+            label: '$d days',
+            selected: _expiryDays == d,
+            onTap: () => setState(() => _expiryDays = d),
+          ),
+      ],
+    ),
+  ];
+
+  List<Widget> _phoneSection(ListingFormErrors e) {
     final typed = PhoneNumber.normalise(_phone.text);
     final canRemember = typed != null && typed != _savedPhone;
     return [
@@ -689,18 +718,19 @@ class _CreateEditListingScreenState
         icon: Iconsax.call,
         keyboardType: TextInputType.phone,
         inputFormatters: kPhoneInputFormatters,
-        error: _errors.phone != null,
+        error: e.phone != null,
         onChanged: (_) {
           setState(() {});
           _revalidate();
         },
       ),
-      _error(_errors.phone),
+      _error(e.phone),
       SwitchListTile(
         key: const ValueKey('listing_show_phone'),
         contentPadding: EdgeInsets.zero,
         value: _showPhone,
-        activeThumbColor: AppColors.primary,
+        activeThumbColor: AppColors.ctaPrimaryFg,
+        activeTrackColor: AppColors.ctaPrimaryBg,
         onChanged: (v) {
           setState(() => _showPhone = v);
           _revalidate();
@@ -739,7 +769,7 @@ class _CreateEditListingScreenState
             padding: EdgeInsets.only(top: 6.h),
             child: Text(
               text,
-              style: AppText.caption.copyWith(color: AppColors.accentRed),
+              style: AppText.caption.copyWith(color: AppColors.statusDanger),
             ),
           );
 
@@ -777,7 +807,7 @@ class _CreateEditListingScreenState
                         height: 20.w,
                         child: const CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.primary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -813,18 +843,63 @@ class _CreateEditListingScreenState
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: AppColors.surfaceSoft,
+                color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: AppColors.lineStrong),
               ),
               child: Icon(
                 Iconsax.gallery_add,
-                color: AppColors.primary,
+                color: AppColors.textPrimary,
                 size: 24.sp,
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+/// "Step 2 of 3 · Price & category" with one bar per step.
+class ListingStepProgress extends StatelessWidget {
+  const ListingStepProgress({super.key, required this.step});
+
+  final int step;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Step ${step + 1} of ${kListingSteps.length}, ${kListingSteps[step]}',
+      excludeSemantics: true,
+      child: Column(
+        key: const ValueKey('listing_progress'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Step ${step + 1} of ${kListingSteps.length} · ${kListingSteps[step]}',
+            style: AppText.caption.copyWith(color: AppColors.textSecondary),
+          ),
+          SizedBox(height: 8.h),
+          Row(
+            children: [
+              for (var i = 0; i < kListingSteps.length; i++) ...[
+                if (i > 0) SizedBox(width: 6.w),
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 4.h,
+                    decoration: ShapeDecoration(
+                      color:
+                          i <= step
+                              ? AppColors.textPrimary
+                              : AppColors.surfaceElevated,
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

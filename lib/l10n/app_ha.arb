@@ -358,6 +358,10 @@
   "@navTrade": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
   },
+  "navWallet": "Walat",
+  "@navWallet": {
+    "description": "Bottom tab: wallet (balances and transaction history)"
+  },
   "navActivity": "Ayyuka",
   "@navActivity": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"

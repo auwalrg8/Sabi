@@ -71,10 +71,36 @@ class EcashMintInfo {
     required this.meltUnits,
     required this.bolt11SatMint,
     required this.bolt11SatMelt,
+    this.descriptionLong = '',
+    this.motd = '',
+    this.iconUrl,
+    this.tosUrl,
+    this.contacts = const [],
+    this.methods = const {},
   });
 
   static const int maxNameLength = 60;
   static const int maxDescriptionLength = 160;
+  static const int maxLongDescriptionLength = 600;
+
+  /// Longer description, including any warnings from the mint (e.g.
+  /// "Do not use with large amounts"); empty if none.
+  final String descriptionLong;
+
+  /// Message of the day from the mint; empty if none.
+  final String motd;
+
+  /// https icon URL from the mint, or null.
+  final String? iconUrl;
+
+  /// https terms of service URL, or null.
+  final String? tosUrl;
+
+  /// How to reach the operator, e.g. `('email', 'support@…')`.
+  final List<(String method, String info)> contacts;
+
+  /// Payment methods for sats: e.g. `{'bolt11', 'onchain'}`.
+  final Set<String> methods;
 
   /// Normalised mint URL (what the user entered, checked).
   final String url;
@@ -152,6 +178,7 @@ class EcashMintInfo {
     final meltUnits = <String>{};
     var satMint = false;
     var satMelt = false;
+    final methodNames = <String>{};
     for (final entry in nutsJson.entries) {
       final n = int.tryParse('${entry.key}');
       final v = entry.value;
@@ -169,6 +196,9 @@ class EcashMintInfo {
             final u = unit.toLowerCase();
             (n == 4 ? mintUnits : meltUnits).add(u);
             any = true;
+            if (!disabled && u == 'sat') {
+              methodNames.add(method.toLowerCase());
+            }
             if (!disabled && method.toLowerCase() == 'bolt11' && u == 'sat') {
               if (n == 4) {
                 satMint = true;
@@ -201,7 +231,44 @@ class EcashMintInfo {
       meltUnits: meltUnits,
       bolt11SatMint: satMint,
       bolt11SatMelt: satMelt,
+      descriptionLong: _clean(
+        json['description_long'],
+        maxLongDescriptionLength,
+      ),
+      motd: _clean(json['motd'], maxDescriptionLength),
+      iconUrl: _httpsUrl(json['icon_url']),
+      tosUrl: _httpsUrl(json['tos_url']),
+      contacts: _contacts(json['contact']),
+      methods: methodNames,
     );
+  }
+
+  /// A clean https URL, or null.
+  static String? _httpsUrl(Object? v) {
+    if (v is! String) return null;
+    final uri = Uri.tryParse(v.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    if (v.length > 500) return null;
+    return uri.toString();
+  }
+
+  static List<(String, String)> _contacts(Object? v) {
+    if (v is! List) return const [];
+    final out = <(String, String)>[];
+    for (final c in v) {
+      if (c is Map) {
+        final method = _clean(c['method'], 20);
+        final info = _clean(c['info'], 120);
+        if (method.isNotEmpty && info.isNotEmpty) out.add((method, info));
+      } else if (c is List && c.length == 2) {
+        // Older mints: [method, info] pairs.
+        final method = _clean(c[0], 20);
+        final info = _clean(c[1], 120);
+        if (method.isNotEmpty && info.isNotEmpty) out.add((method, info));
+      }
+      if (out.length >= 6) break;
+    }
+    return out;
   }
 
   // Control characters, zero-width and bidi-override characters.

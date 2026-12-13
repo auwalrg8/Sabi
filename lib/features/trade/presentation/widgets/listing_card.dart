@@ -13,8 +13,8 @@ import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider
 import 'listing_image.dart';
 import 'save_listing_button.dart';
 
-/// Price text colour on cards: the app's existing green accent.
-const Color kListingPriceColor = AppColors.accentGreen;
+/// Price text colour on cards and the detail page.
+const Color kListingPriceColor = AppColors.textPrimary;
 
 /// "Used · 3 hours ago" (only the parts that exist).
 String listingMetaLine(MarketplaceListing l, {DateTime? now}) => [
@@ -47,6 +47,7 @@ class ListingCard extends ConsumerWidget {
 
     return SabiCard(
       padding: EdgeInsets.all(10.w),
+      color: AppColors.surfaceCard,
       onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,11 +111,12 @@ class ListingGridCard extends ConsumerWidget {
     final rate = ref.watch(btcToNgnRateProvider).valueOrNull;
     final price = formatNairaFirst(listing.price, rate);
     final meta = listingMetaLine(listing);
-    final radius = BorderRadius.circular(AppRadius.md);
+    const radius = BorderRadius.all(Radius.circular(AppRadius.tile));
 
     return SabiCard(
       padding: EdgeInsets.zero,
-      radius: AppRadius.md,
+      radius: AppRadius.tile,
+      color: AppColors.surfaceCard,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,8 +135,8 @@ class ListingGridCard extends ConsumerWidget {
                   ),
                   if (!listing.isActive)
                     Positioned(
-                      left: 6.w,
-                      top: 6.w,
+                      left: 8.w,
+                      top: 8.w,
                       child: const SabiBadge(
                         label: 'Sold',
                         tone: SabiTone.red,
@@ -150,18 +152,21 @@ class ListingGridCard extends ConsumerWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(10.w, 8.h, 10.w, 10.h),
+            padding: EdgeInsets.fromLTRB(12.w, 10.h, 12.w, 12.h),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _PriceBlock(price: price),
-                SizedBox(height: 2.h),
                 Text(
                   listing.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.label.copyWith(color: AppColors.textPrimary),
+                  style: AppText.label.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                SizedBox(height: 4.h),
+                _PriceBlock(price: price, compact: true),
                 if (listing.location.isNotEmpty)
                   _MetaLine(icon: Iconsax.location, text: listing.location),
                 if (meta.isNotEmpty) _MetaLine(icon: Iconsax.clock, text: meta),
@@ -174,10 +179,14 @@ class ListingGridCard extends ConsumerWidget {
   }
 }
 
+/// White price with the sats amount in a small orange label.
 class _PriceBlock extends StatelessWidget {
-  const _PriceBlock({required this.price});
+  const _PriceBlock({required this.price, this.compact = false});
 
   final PriceDisplay price;
+
+  /// Grid cards: price and sats label on separate lines, smaller type.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -190,18 +199,47 @@ class _PriceBlock extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: kListingPriceColor,
-            fontSize: 15.sp,
+            fontSize: compact ? 15.sp : 16.sp,
             fontWeight: FontWeight.w800,
           ),
         ),
-        if (price.secondary != null)
-          Text(
-            price.secondary!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.caption,
-          ),
+        if (price.secondary != null) ...[
+          SizedBox(height: 3.h),
+          SatsLabel(price.secondary!),
+        ],
       ],
+    );
+  }
+}
+
+/// Small orange label for a sats amount ("≈ 16,667 sats").
+class SatsLabel extends StatelessWidget {
+  const SatsLabel(this.text, {super.key, this.large = false});
+
+  final String text;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: large ? 10.w : 7.w,
+        vertical: large ? 4.h : 2.h,
+      ),
+      decoration: ShapeDecoration(
+        color: AppColors.accentOrange.withValues(alpha: 0.14),
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: AppColors.accentOrange,
+          fontSize: large ? 13.sp : 11.sp,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -218,14 +256,14 @@ class _MetaLine extends StatelessWidget {
       padding: EdgeInsets.only(top: 2.h),
       child: Row(
         children: [
-          Icon(icon, size: 12.sp, color: AppColors.textTertiary),
+          Icon(icon, size: 12.sp, color: AppColors.textSecondary),
           SizedBox(width: 4.w),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.caption,
+              style: AppText.caption.copyWith(color: AppColors.textSecondary),
             ),
           ),
         ],

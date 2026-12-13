@@ -49,7 +49,15 @@ class FakeCashuWallet implements CashuWallet {
   String _nextId(String kind) => '$kind-${++_counter}';
 
   @override
-  Future<int> balance() async => _balance;
+  Future<int> balance() async {
+    if (failBalance) {
+      throw const CashuException(CashuErrorCode.network, 'balance unavailable');
+    }
+    return _balance;
+  }
+
+  /// Tests: make [balance] fail, as when the wallet can't be read.
+  bool failBalance = false;
 
   @override
   Future<MintQuote> mintQuote(int amountSats) async {

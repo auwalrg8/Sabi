@@ -7,6 +7,7 @@ import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.sabi.app/background"
+    private val SENSITIVE_CLIP_LABEL = "sabi_sensitive"
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         // Set up working directory for Breez SDK before Flutter initializes
@@ -46,6 +47,40 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
                 result.success(true)
+            } else if (call.method == "copySensitive") {
+                // Recovery phrase copy: labelled so it can be cleared later,
+                // and marked sensitive so Android 13+ hides it from the
+                // clipboard preview. The text is never logged.
+                val text = call.argument<String>("text") ?: ""
+                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+                val clip = android.content.ClipData.newPlainText(SENSITIVE_CLIP_LABEL, text)
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    // ClipDescription.EXTRA_IS_SENSITIVE (API 33); older
+                    // versions ignore it.
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+                clipboard.setPrimaryClip(clip)
+                result.success(true)
+            } else if (call.method == "clearSensitiveClipboard") {
+                // Clear only a clip Sabi put there; leave anything else.
+                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+                val label = try {
+                    clipboard.primaryClipDescription?.label?.toString()
+                } catch (e: Exception) {
+                    null
+                }
+                if (label == SENSITIVE_CLIP_LABEL) {
+                    if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        clipboard.clearPrimaryClip()
+                    } else {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+                    }
+                    result.success(true)
+                } else {
+                    result.success(false)
+                }
             } else {
                 result.notImplemented()
             }

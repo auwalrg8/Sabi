@@ -263,13 +263,7 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
               child: Column(
                 children: [
                   for (var i = 0; i < _plans.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        indent: 16.w,
-                        endIndent: 16.w,
-                        color: AppColors.line,
-                      ),
+                    if (i > 0) SizedBox(height: 4.h),
                     _PlanRow(
                       plan: _plans[i],
                       selected:

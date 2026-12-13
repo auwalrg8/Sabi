@@ -6,17 +6,30 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/features/trade/domain/listing_mention.dart';
 import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
+import 'package:sabi_wallet/features/trade/presentation/widgets/chat_listing_preview.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 
 /// Chat message text in which typed phone numbers ([PhoneNumber.findAll])
 /// are tappable (underlined, accent colour) and open [showPhoneActionsSheet].
-/// Other text, including links, stays plain.
+/// Marketplace references (`nostr:naddr1…`) are taken out of the text and
+/// shown as [ChatListingPreviewCard]s under it. Other text, including links,
+/// stays plain.
 class ChatMessageText extends ConsumerStatefulWidget {
-  const ChatMessageText(this.text, {super.key, required this.style});
+  const ChatMessageText(
+    this.text, {
+    super.key,
+    required this.style,
+    this.listingTitle,
+  });
 
   final String text;
   final TextStyle style;
+
+  /// Title of the listing this message is about (its `subject` tag), used
+  /// by the preview card until the listing itself loads.
+  final String? listingTitle;
 
   @override
   ConsumerState<ChatMessageText> createState() => _ChatMessageTextState();
@@ -24,18 +37,24 @@ class ChatMessageText extends ConsumerStatefulWidget {
 
 class _ChatMessageTextState extends ConsumerState<ChatMessageText> {
   final List<TapGestureRecognizer> _recognizers = [];
+  late ParsedChatText _parsed;
   List<PhoneMatch> _matches = const [];
 
   @override
   void initState() {
     super.initState();
-    _matches = PhoneNumber.findAll(widget.text);
+    _parse();
   }
 
   @override
   void didUpdateWidget(ChatMessageText old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text) _matches = PhoneNumber.findAll(widget.text);
+    if (old.text != widget.text) _parse();
+  }
+
+  void _parse() {
+    _parsed = parseListingMentions(widget.text);
+    _matches = PhoneNumber.findAll(_parsed.text);
   }
 
   void _disposeRecognizers() {
@@ -53,22 +72,46 @@ class _ChatMessageTextState extends ConsumerState<ChatMessageText> {
 
   @override
   Widget build(BuildContext context) {
-    if (_matches.isEmpty) return Text(widget.text, style: widget.style);
+    final text = _buildText();
+    if (!_parsed.hasMentions) return text ?? const SizedBox.shrink();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (text != null) ...[text, SizedBox(height: 8.h)],
+        for (final (i, mention) in _parsed.mentions.indexed) ...[
+          if (i > 0) SizedBox(height: 6.h),
+          ChatListingPreviewCard(
+            mention: mention,
+            // The subject tag names one listing: only label the first card.
+            fallbackTitle: i == 0 ? widget.listingTitle : null,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The message text (without listing references), or null when nothing
+  /// but references was sent.
+  Widget? _buildText() {
+    final body = _parsed.text;
+    if (body.isEmpty) return null;
+    if (_matches.isEmpty) return Text(body, style: widget.style);
     _disposeRecognizers();
     final spans = <InlineSpan>[];
     var at = 0;
     for (var i = 0; i < _matches.length; i++) {
       final m = _matches[i];
-      if (m.start > at) spans.add(TextSpan(text: widget.text.substring(at, m.start)));
+      if (m.start > at) spans.add(TextSpan(text: body.substring(at, m.start)));
       final recognizer =
           TapGestureRecognizer()
             ..onTap = () => showPhoneActionsSheet(context, ref, m.e164);
       _recognizers.add(recognizer);
       spans.add(
         TextSpan(
-          text: widget.text.substring(m.start, m.end),
+          text: body.substring(m.start, m.end),
           recognizer: recognizer,
-          semanticsLabel: 'Phone number ${widget.text.substring(m.start, m.end)}',
+          semanticsLabel: 'Phone number ${body.substring(m.start, m.end)}',
           style: const TextStyle(
             color: AppColors.primary,
             decoration: TextDecoration.underline,
@@ -79,7 +122,7 @@ class _ChatMessageTextState extends ConsumerState<ChatMessageText> {
       );
       at = m.end;
     }
-    if (at < widget.text.length) spans.add(TextSpan(text: widget.text.substring(at)));
+    if (at < body.length) spans.add(TextSpan(text: body.substring(at)));
     return Text.rich(
       TextSpan(style: widget.style, children: spans),
       key: const ValueKey('chat_text_with_phone'),

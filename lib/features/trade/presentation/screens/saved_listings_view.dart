@@ -14,7 +14,10 @@ import 'listing_detail_screen.dart';
 /// listing cache first, then the relays; bookmarks that cannot be found
 /// are shown as unavailable with a remove button.
 class SavedListingsView extends ConsumerWidget {
-  const SavedListingsView({super.key});
+  const SavedListingsView({super.key, this.onBrowse});
+
+  /// Opens Browse from the empty state.
+  final VoidCallback? onBrowse;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,21 +29,15 @@ class SavedListingsView extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(20.w, 60.h, 20.w, 20.h),
         children: [
-          const Center(
-            child: SabiToneIcon(icon: Iconsax.heart, tone: SabiTone.neutral),
-          ),
-          SizedBox(height: 14.h),
-          Text(
-            'No saved listings yet',
-            textAlign: TextAlign.center,
-            style: AppText.title,
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            'Tap the heart on a listing to keep it here. Saved listings stay '
-            'on this phone only.',
-            textAlign: TextAlign.center,
-            style: AppText.body,
+          SabiEmptyState(
+            key: const ValueKey('saved_empty'),
+            icon: Iconsax.heart,
+            title: 'No saved listings yet',
+            message:
+                'Tap the heart on a listing to keep it here. Saved listings '
+                'stay on this phone only.',
+            actionLabel: onBrowse == null ? null : 'Browse listings',
+            onAction: onBrowse,
           ),
         ],
       );
@@ -48,13 +45,14 @@ class SavedListingsView extends ConsumerWidget {
 
     final async = ref.watch(savedListingEntriesProvider);
     return RefreshIndicator(
-      color: AppColors.primary,
-      backgroundColor: AppColors.surface,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surfaceCard,
       onRefresh: () => ref.refresh(savedListingEntriesProvider.future),
       child: async.when(
         loading:
-            () => const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+            () => ListView(
+              padding: padding,
+              children: const [SabiSkeletonList(count: 4)],
             ),
         error:
             (e, _) => ListView(

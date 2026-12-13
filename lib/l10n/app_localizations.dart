@@ -1102,6 +1102,12 @@ abstract class AppLocalizations {
   /// **'Trade'**
   String get navTrade;
 
+  /// Bottom tab: wallet (balances and transaction history)
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get navWallet;
+
   /// Bottom tab: transaction history
   ///
   /// In en, this message translates to:

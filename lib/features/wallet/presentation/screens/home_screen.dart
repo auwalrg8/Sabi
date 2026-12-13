@@ -24,7 +24,6 @@ import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/notification_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
-import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 
 import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
@@ -38,15 +37,18 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../providers/wallet_info_provider.dart';
 import '../providers/balance_provider.dart';
 import '../providers/recent_transactions_provider.dart';
-import 'receive_screen.dart';
 import 'send_screen.dart';
 import 'qr_scanner_screen.dart';
-import 'transactions_screen.dart';
 import 'package:sabi_wallet/features/vtu/vtu.dart';
 import 'notifications_screen.dart';
-import 'payment_detail_screen.dart';
 import 'payment_received_screen.dart';
 import '../widgets/wallet_health_banner.dart';
+import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
+import 'package:sabi_wallet/features/wallet/presentation/screens/wallet_rail_screen.dart';
+import 'package:sabi_wallet/features/wallet/presentation/screens/wallet_tab_screen.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/activity_widgets.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/receive_options_sheet.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/wallet_cards.dart';
 import 'package:sabi_wallet/features/onboarding/data/models/wallet_model.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
@@ -59,10 +61,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
-  // Tabs: 0 Home, 1 Trade, 2 Activity, 3 Profile.
+  // Tabs: 0 Home, 1 Wallet, 2 Trade, 3 Profile. Wallet hosts the
+  // transaction history (formerly the Activity tab).
   static const _homeTab = 0;
-  static const _tradeTab = 1;
-  static const _activityTab = 2;
+  static const _walletTab = 1;
+  static const _tradeTab = 2;
   static const _profileTab = 3;
 
   int _currentIndex = _homeTab;
@@ -469,8 +472,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     switch (index) {
       case _tradeTab:
         return const MarketplaceScreen();
-      case _activityTab:
-        return const TransactionsScreen(showBackButton: false);
+      case _walletTab:
+        return const WalletTabScreen();
       case _profileTab:
         return const ProfileScreen(showBackButton: false);
       default:
@@ -511,7 +514,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: IndexedStack(
           index: _currentIndex,
           children: [
@@ -536,12 +539,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onToggleBalance:
                     () =>
                         setState(() => _isBalanceVisible = !_isBalanceVisible),
-                onOpenActivity: () => _selectTab(_activityTab),
+                onOpenActivity: () => _selectTab(_walletTab),
                 onOpenProfile: () => _selectTab(_profileTab),
               ),
             ),
+            _buildTab(_walletTab),
             _buildTab(_tradeTab),
-            _buildTab(_activityTab),
             _buildTab(_profileTab),
           ],
         ),
@@ -555,15 +558,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               label: l10n.navHome,
             ),
             SabiTabItem(
+              icon: Iconsax.wallet_2,
+              activeIcon: Iconsax.wallet_25,
+              label: l10n.navWallet,
+            ),
+            SabiTabItem(
               icon: Iconsax.shop,
               activeIcon: Iconsax.shop5,
               label: l10n.navTrade,
               badgeCount: unreadMessages,
-            ),
-            SabiTabItem(
-              icon: Iconsax.activity,
-              activeIcon: Iconsax.activity5,
-              label: l10n.navActivity,
             ),
             SabiTabItem(
               icon: Iconsax.profile_circle,
@@ -595,6 +598,7 @@ class _HomeContent extends ConsumerStatefulWidget {
 }
 
 class _HomeContentState extends ConsumerState<_HomeContent> {
+  ActivityFilter _filter = ActivityFilter.all;
   bool _showSetupTooltip = false;
   bool _tooltipChecked = false;
 
@@ -658,6 +662,12 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
     final walletAsync = ref.watch(walletInfoProvider);
     final suggestions = ref.watch(suggestionsProvider);
     final l10n = AppLocalizations.of(context)!;
+    final needsBackup = suggestions.contains(SuggestionType.backup);
+    // Backup has its own compact pill; the slider keeps the other tasks.
+    final otherSuggestions = [
+      for (final s in suggestions)
+        if (s != SuggestionType.backup) s,
+    ];
 
     return Stack(
       children: [
@@ -669,120 +679,39 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header: avatar + greeting, scan and notifications
+                // Top bar: avatar + greeting, notifications
                 Row(
                   children: [
                     Expanded(
-                      child: Builder(
-                        builder: (context) {
-                          final nostrProfile =
-                              NostrProfileService().currentProfile;
-                          // Use quick cache for instant display, fall back to profile
-                          final username =
-                              nostrProfile?.displayNameOrFallback ??
-                              NostrProfileService.cachedDisplayName ??
-                              'there';
-                          final picture =
-                              nostrProfile?.picture ??
-                              NostrProfileService.cachedPicture;
-                          final initial =
-                              username.isNotEmpty
-                                  ? username[0].toUpperCase()
-                                  : 'S';
-                          final hasPicture =
-                              picture != null && picture.isNotEmpty;
-
-                          return GestureDetector(
-                            onTap: widget.onOpenProfile,
-                            behavior: HitTestBehavior.opaque,
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 42.w,
-                                  height: 42.w,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFFFFB35C),
-                                        AppColors.primary,
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    image:
-                                        hasPicture
-                                            ? DecorationImage(
-                                              image:
-                                                  CachedNetworkImageProvider(
-                                                    picture,
-                                                  ),
-                                              fit: BoxFit.cover,
-                                            )
-                                            : null,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child:
-                                      hasPicture
-                                          ? null
-                                          : Text(
-                                            initial,
-                                            style: TextStyle(
-                                              color: AppColors.onPrimary,
-                                              fontSize: 16.sp,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                ),
-                                SizedBox(width: 10.w),
-                                Flexible(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _greeting(l10n),
-                                        style: TextStyle(
-                                          color: AppColors.textTertiary,
-                                          fontSize: 12.sp,
-                                        ),
-                                      ),
-                                      Text(
-                                        username,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: AppColors.textPrimary,
-                                          fontSize: 16.sp,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                      child: _HomeGreeting(
+                        greeting: _greeting(l10n),
+                        onTap: widget.onOpenProfile,
                       ),
                     ),
-                    SabiHeaderButton(
-                      icon: Iconsax.scan,
-                      tooltip: l10n.scan,
-                      onTap: _scanToPay,
-                    ),
-                    SizedBox(width: 10.w),
                     _NotificationButton(
                       onTap: () => _push(const NotificationsScreen()),
                     ),
                   ],
                 ),
+                if (needsBackup) ...[
+                  SizedBox(height: 12.h),
+                  _BackupWarningPill(
+                    onTap: () {
+                      if (_showSetupTooltip) _dismissSetupTooltip();
+                      _push(const BackupChoiceScreen(isExistingWallet: true));
+                    },
+                    onDismiss:
+                        () => ref
+                            .read(suggestionsProvider.notifier)
+                            .dismiss(SuggestionType.backup),
+                  ),
+                ],
                 SizedBox(height: 18.h),
                 // Spark inbound status / first-channel loading banner
                 _InboundStatusBanner(walletAsync: walletAsync),
                 // Sync health + recoverable funds (Breez SDK 0.27/0.28)
                 const WalletHealthBanner(),
-                // Balance card with direct Breez SDK balance
+                // Hero total balance (eye toggle, tap to switch units)
                 Consumer(
                   builder: (context, ref, _) {
                     final balanceAsync = ref.watch(balanceNotifierProvider);
@@ -847,168 +776,84 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                   },
                 ),
                 SizedBox(height: 22.h),
-                // Actions: Send, Receive, Scan, Utilities
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    SabiActionTile(
-                      icon: Iconsax.arrow_up_3,
-                      label: l10n.send,
-                      primary: true,
-                      onTap: () => _push(const SendScreen()),
-                    ),
-                    SabiActionTile(
-                      icon: Iconsax.arrow_down,
-                      label: l10n.receive,
-                      onTap: () => _push(const ReceiveScreen()),
-                    ),
-                    SabiActionTile(
-                      icon: Iconsax.scan_barcode,
-                      label: l10n.scan,
-                      onTap: _scanToPay,
-                    ),
-                    SabiActionTile(
-                      icon: Iconsax.receipt_item,
-                      label: l10n.utilities,
-                      onTap: () => _push(const UtilitiesHubScreen()),
-                    ),
-                  ],
+                HomeQuickActions(
+                  onSend: () => _push(const SendScreen()),
+                  onReceive: () => showReceiveOptionsSheet(context),
+                  onScan: _scanToPay,
+                  onBills: () => _push(const UtilitiesHubScreen()),
                 ),
-                SizedBox(height: 18.h),
-                Consumer(
-                  builder: (context, ref, _) {
-                    final suggestionsState = ref.watch(suggestionsProvider);
-                    if (suggestionsState.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return SuggestionsSlider(
-                      suggestions: suggestionsState,
-                      shouldPulse: _showSetupTooltip,
-                      onDismiss:
-                          (type) => ref
-                              .read(suggestionsProvider.notifier)
-                              .dismiss(type),
-                      onTap: (type) {
-                        // Dismiss tooltip when user taps a suggestion
-                        if (_showSetupTooltip) {
-                          _dismissSetupTooltip();
-                        }
-                        switch (type) {
-                          case SuggestionType.backup:
-                            _push(
-                              const BackupChoiceScreen(isExistingWallet: true),
-                            );
-                            break;
-                          case SuggestionType.nostr:
-                            showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
-                              builder:
-                                  (_) => NostrEditModal(
-                                    onSaved: () {
-                                      // Mark nostr suggestion as completed
-                                      ref
-                                          .read(suggestionsProvider.notifier)
-                                          .markCompleted(SuggestionType.nostr);
-                                    },
-                                  ),
-                            );
-                            break;
-                          case SuggestionType.pin:
-                            _push(const ChangePinScreen(isCreate: true));
-                            break;
-                        }
-                      },
-                    );
-                  },
+                if (otherSuggestions.isNotEmpty) ...[
+                  SizedBox(height: 18.h),
+                  SuggestionsSlider(
+                    suggestions: otherSuggestions,
+                    shouldPulse: _showSetupTooltip,
+                    onDismiss:
+                        (type) =>
+                            ref.read(suggestionsProvider.notifier).dismiss(type),
+                    onTap: (type) {
+                      // Dismiss tooltip when user taps a suggestion
+                      if (_showSetupTooltip) _dismissSetupTooltip();
+                      switch (type) {
+                        case SuggestionType.backup:
+                          _push(
+                            const BackupChoiceScreen(isExistingWallet: true),
+                          );
+                        case SuggestionType.nostr:
+                          NostrEditModal.show(
+                            context,
+                            onSaved: () {
+                              // Mark nostr suggestion as completed
+                              ref
+                                  .read(suggestionsProvider.notifier)
+                                  .markCompleted(SuggestionType.nostr);
+                            },
+                          );
+                        case SuggestionType.pin:
+                          _push(const ChangePinScreen(isCreate: true));
+                      }
+                    },
+                  ),
+                ],
+                SizedBox(height: 26.h),
+                const SabiSectionHeader(title: 'Your wallets'),
+                SizedBox(height: 12.h),
+                WalletStackDeck(
+                  hidden: !widget.isBalanceVisible,
+                  onSelect: (rail) => openWalletRail(context, ref, rail),
                 ),
-                SizedBox(height: 10.h),
+                SizedBox(height: 26.h),
                 SabiSectionHeader(
                   title: l10n.recentTransactions,
                   actionLabel: l10n.seeAll,
                   onAction: widget.onOpenActivity,
                 ),
                 SizedBox(height: 12.h),
+                ActivityFilterPills(
+                  selected: _filter,
+                  onChanged: (f) => setState(() => _filter = f),
+                ),
+                SizedBox(height: 12.h),
                 // Real transactions from Breez SDK
                 Consumer(
                   builder: (context, ref, _) {
                     final paymentsAsync = ref.watch(recentTransactionsProvider);
-
-                    Widget emptyState(String text) => SabiCard(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 20.w,
-                        vertical: 28.h,
-                      ),
-                      child: Center(
-                        child: Text(
-                          text,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14.sp,
-                          ),
-                        ),
-                      ),
-                    );
-
                     return paymentsAsync.when(
                       loading:
-                          () => const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: CircularProgressIndicator.adaptive(),
-                            ),
-                          ),
+                          () => const SabiSkeletonList(count: 4),
                       error:
-                          (_, __) => emptyState(l10n.failedToLoadTransactions),
-                      data: (payments) {
-                        if (payments.isEmpty) {
-                          return emptyState(l10n.noTransactions);
-                        }
-
-                        return Column(
-                          children:
-                              payments.take(5).map((payment) {
-                                final isInbound = payment.isIncoming;
-                                final amountPrefix = isInbound ? '+' : '−';
-                                final timeStr = date_utils
-                                    .formatTransactionTime(payment.paymentTime);
-                                final title =
-                                    payment.description.isNotEmpty
-                                        ? payment.description
-                                        : (isInbound
-                                            ? l10n.receivedPayment
-                                            : l10n.sentPayment);
-
-                                return Padding(
-                                  padding: EdgeInsets.only(bottom: 10.h),
-                                  child: SabiActivityRow(
-                                    icon:
-                                        isInbound
-                                            ? Iconsax.arrow_down
-                                            : Iconsax.arrow_up_3,
-                                    tone:
-                                        isInbound
-                                            ? SabiTone.green
-                                            : SabiTone.orange,
-                                    title: title,
-                                    meta: timeStr,
-                                    amount:
-                                        '$amountPrefix${_formatSats(payment.amountSats)} sats',
-                                    amountColor:
-                                        isInbound
-                                            ? AppColors.accentGreen
-                                            : null,
-                                    onTap:
-                                        () => _push(
-                                          PaymentDetailScreen(payment: payment),
-                                        ),
-                                  ),
-                                );
-                              }).toList(),
-                        );
-                      },
+                          (_, __) => ActivityRows(
+                            payments: const [],
+                            emptyText: l10n.failedToLoadTransactions,
+                          ),
+                      data:
+                          (payments) => ActivityRows(
+                            payments: payments,
+                            filter: _filter,
+                            limit: 5,
+                            emptyActionLabel: 'Receive bitcoin',
+                            onEmptyAction:
+                                () => showReceiveOptionsSheet(context),
+                          ),
                     );
                   },
                 ),
@@ -1025,11 +870,162 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
       ],
     );
   }
+}
 
-  String _formatSats(int amount) {
-    return amount.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (match) => '${match[1]},',
+/// Avatar (Nostr picture or initial) with the greeting and name.
+class _HomeGreeting extends StatelessWidget {
+  const _HomeGreeting({required this.greeting, required this.onTap});
+
+  final String greeting;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final nostrProfile = NostrProfileService().currentProfile;
+    // Quick cache for instant display, then the loaded profile.
+    final username =
+        nostrProfile?.displayNameOrFallback ??
+        NostrProfileService.cachedDisplayName ??
+        'there';
+    final picture =
+        nostrProfile?.picture ?? NostrProfileService.cachedPicture;
+    final initial = username.isNotEmpty ? username[0].toUpperCase() : 'S';
+    final hasPicture = picture != null && picture.isNotEmpty;
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        children: [
+          Container(
+            width: 38.w,
+            height: 38.w,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.surfaceElevated,
+              image:
+                  hasPicture
+                      ? DecorationImage(
+                        image: CachedNetworkImageProvider(picture),
+                        fit: BoxFit.cover,
+                      )
+                      : null,
+            ),
+            alignment: Alignment.center,
+            child:
+                hasPicture
+                    ? null
+                    : Text(
+                      initial,
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+          ),
+          SizedBox(width: 10.w),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  greeting,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.sp,
+                  ),
+                ),
+                Text(
+                  username,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Compact "Back up your wallet" pill with a red shield dot. Tap to back up,
+/// x to dismiss (it comes back on the next refresh while not backed up only
+/// if the user had not dismissed it).
+class _BackupWarningPill extends StatelessWidget {
+  const _BackupWarningPill({required this.onTap, required this.onDismiss});
+
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const ValueKey('backup_warning_pill'),
+      color: AppColors.surfaceCard,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14.w, 8.h, 4.w, 8.h),
+          child: Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    Iconsax.shield_tick,
+                    color: AppColors.textPrimary,
+                    size: 18.sp,
+                  ),
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.statusDanger,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text(
+                  'Your wallet isn\'t backed up yet. Back up now',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Dismiss',
+                visualDensity: VisualDensity.compact,
+                onPressed: onDismiss,
+                icon: Icon(
+                  Iconsax.close_circle,
+                  size: 18.sp,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

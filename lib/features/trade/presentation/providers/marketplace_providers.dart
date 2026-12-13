@@ -34,7 +34,9 @@ class MarketplaceIdentity {
   bool get hasIdentity => pubkey != null && pubkey!.isNotEmpty;
 }
 
-/// Loads keys from [NostrProfileService]. Invalidate after onboarding.
+/// The user's Nostr identity as Trade sees it, read from the same
+/// [NostrProfileService] the Profile tab uses. Cached for the session: call
+/// [syncNostrIdentity] whenever keys are created, imported or changed.
 final marketplaceIdentityProvider = FutureProvider<MarketplaceIdentity>((
   ref,
 ) async {
@@ -45,6 +47,15 @@ final marketplaceIdentityProvider = FutureProvider<MarketplaceIdentity>((
     canSign: profile.hasKeys,
   );
 });
+
+/// Reloads the Nostr keys from secure storage and refreshes
+/// [marketplaceIdentityProvider], so Trade (Sell, chat, "my listings") sees an
+/// identity created or imported anywhere else in the app, e.g. in Profile.
+Future<MarketplaceIdentity> syncNostrIdentity(WidgetRef ref) async {
+  await NostrProfileService().init(force: true);
+  ref.invalidate(marketplaceIdentityProvider);
+  return ref.read(marketplaceIdentityProvider.future);
+}
 
 /// Seller kind-0 profile (name, picture, NIP-05, lud16), cached per pubkey
 /// for the session.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
 import 'package:sabi_wallet/features/home/widgets/setup_tooltip_overlay.dart';
 
@@ -50,11 +51,11 @@ class SuggestionsSlider extends StatelessWidget {
   Color _getTypeColor(SuggestionType type) {
     switch (type) {
       case SuggestionType.backup:
-        return const Color(0xFFF94B4B);
+        return AppColors.statusDanger;
       case SuggestionType.nostr:
-        return const Color(0xFF7A3DFE);
+        return AppColors.accentPurple;
       case SuggestionType.pin:
-        return const Color(0xFF00F2B5);
+        return AppColors.statusSuccess;
     }
   }
 }

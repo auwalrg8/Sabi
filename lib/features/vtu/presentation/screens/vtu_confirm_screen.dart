@@ -9,6 +9,7 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/services/payment_error_messages.dart';
 
 import '../../data/models/models.dart';
 import '../../services/vtu_service.dart';
@@ -203,14 +204,15 @@ class _VtuConfirmScreenState extends ConsumerState<VtuConfirmScreen> {
       setState(() => _userBalance = e.available);
       _showInsufficientBalance();
     } on PaymentFailedException catch (e) {
-      _fail(e.message);
+      final friendly = _friendly(e.message);
+      _fail(friendly);
       _showProblem(
         icon: Iconsax.close_circle,
         tone: SabiTone.red,
         title: 'Payment didn\'t go through',
         message:
             'The Lightning payment couldn\'t be completed. No money left your wallet.',
-        detail: e.message,
+        detail: friendly,
         retry: true,
       );
     } on VtuDeliveryException catch (e) {
@@ -261,9 +263,16 @@ class _VtuConfirmScreenState extends ConsumerState<VtuConfirmScreen> {
         retry: true,
       );
     } catch (e) {
-      _fail(e.toString());
+      _fail(_friendly(e));
     }
   }
+
+  /// One short, user-safe sentence for a raw payment error (Phase 1
+  /// [friendlyPaymentError]); SDK and exception text never reach the user.
+  String _friendly(Object? error) => friendlyPaymentError(
+    error,
+    mayStillBeProcessing: BreezSparkService.paymentMayStillBeProcessingMessage,
+  );
 
   void _fail(String message) {
     if (!mounted) return;

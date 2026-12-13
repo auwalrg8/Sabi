@@ -29,7 +29,7 @@ class _VtuOrderHistoryScreenState extends ConsumerState<VtuOrderHistoryScreen> {
     final ordersAsync = ref.watch(vtuOrdersProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [

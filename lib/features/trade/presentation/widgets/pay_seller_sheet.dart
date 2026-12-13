@@ -95,9 +95,9 @@ Future<void> showPaySellerSheet(
   BuildContext context,
   MarketplaceListing listing,
 ) async {
-  final next = await showModalBottomSheet<String>(
+  final next = await showSabiBottomSheet<String>(
     context: context,
-    isScrollControlled: true,
+    scrollable: true,
     builder: (_) => PaySellerSheet(listing: listing),
   );
   if (next == 'contact' && context.mounted) {
@@ -190,7 +190,7 @@ class _PaySellerSheetState extends ConsumerState<PaySellerSheet> {
       body = Padding(
         padding: EdgeInsets.symmetric(vertical: 40.h),
         child: const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+          child: CircularProgressIndicator(color: AppColors.textPrimary),
         ),
       );
     } else {
@@ -214,20 +214,8 @@ class _PaySellerSheetState extends ConsumerState<PaySellerSheet> {
       }
     }
 
-    return PopScope(
-      canPop: _step != _Step.sending,
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            20.w,
-            24.h,
-            20.w,
-            16.h + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: body,
-        ),
-      ),
-    );
+    // The Sabi sheet adds the handle, padding, scrolling and keyboard inset.
+    return PopScope(canPop: _step != _Step.sending, child: body);
   }
 
   String? _nairaHint(double? rate) {
@@ -268,7 +256,7 @@ class _PaySellerSheetState extends ConsumerState<PaySellerSheet> {
           SizedBox(height: 6.h),
           Text(
             _error!,
-            style: AppText.caption.copyWith(color: AppColors.accentRed),
+            style: AppText.caption.copyWith(color: AppColors.statusDanger),
           ),
         ],
         SizedBox(height: 14.h),
@@ -280,7 +268,7 @@ class _PaySellerSheetState extends ConsumerState<PaySellerSheet> {
           inputFormatters: [LengthLimitingTextInputFormatter(140)],
         ),
         SizedBox(height: 20.h),
-        SabiButton(label: 'Review payment', onPressed: _review),
+        SabiPrimaryButton(label: 'Review payment', onPressed: _review),
       ],
     );
   }
@@ -337,7 +325,7 @@ class _PaySellerSheetState extends ConsumerState<PaySellerSheet> {
       padding: EdgeInsets.symmetric(vertical: 40.h),
       child: Column(
         children: [
-          const CircularProgressIndicator(color: AppColors.primary),
+          const CircularProgressIndicator(color: AppColors.textPrimary),
           SizedBox(height: 16.h),
           Text('Sending payment…', style: AppText.body),
         ],
@@ -393,6 +381,8 @@ class _PaySellerSheetState extends ConsumerState<PaySellerSheet> {
   }
 }
 
+/// Friendly dead end when the seller can't receive zaps: explains what to
+/// do instead and offers to message them. Never shown as an error.
 class _NoLightningAddress extends StatelessWidget {
   const _NoLightningAddress({required this.listing});
 
@@ -401,24 +391,38 @@ class _NoLightningAddress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      key: const ValueKey('no_lightning_address'),
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SabiToneIcon(icon: Iconsax.flash_slash, tone: SabiTone.yellow),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SabiToneIcon(
+            icon: Iconsax.flash_1,
+            tone: SabiTone.orange,
+            size: 48.w,
+          ),
+        ),
         SizedBox(height: 14.h),
-        Text('No Lightning address', style: AppText.h2),
+        Text('This seller can\'t receive zaps yet', style: AppText.h2),
         SizedBox(height: 8.h),
         Text(
-          'This seller has no Lightning address on their Nostr profile. '
-          'Ask them in chat for a Lightning invoice, then pay it from the '
-          'Send screen.',
+          'There\'s no Lightning address on their Nostr profile, so Sabi '
+          'can\'t pay them directly. Message them and ask for a Lightning '
+          'invoice, then pay it from Send.',
           style: AppText.body,
         ),
         SizedBox(height: 20.h),
-        SabiButton(
+        SabiPrimaryButton(
+          key: const ValueKey('no_ln_contact'),
           label: 'Contact seller',
           icon: Iconsax.message,
           onPressed: () => Navigator.of(context).pop('contact'),
+        ),
+        SizedBox(height: 10.h),
+        SabiSecondaryButton(
+          label: 'Not now',
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ],
     );

@@ -146,7 +146,8 @@ class EcashHarness {
   }) : ledger = ledger ?? FakeCashuLedger() {
     opener = FakeWalletOpener(this.ledger, testMintAutoPay: autoPayAfterChecks);
     var mints = EcashMintList.initial();
-    for (final url in [if (!testMint) realMintUrl, ...extraMints]) {
+    // Like a beta (v1) list: the test mint, then the real example mint.
+    for (final url in [testMintUrl, if (!testMint) realMintUrl, ...extraMints]) {
       mints = mints.withMint(EcashMint(url: url, name: url));
     }
     mints = mints.withActive(testMint ? testMintUrl : realMintUrl);

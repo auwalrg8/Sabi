@@ -10,6 +10,7 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/trade/data/dm_service.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
+import 'package:sabi_wallet/features/trade/domain/listing_mention.dart';
 import 'package:sabi_wallet/features/trade/domain/phone_number.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
@@ -227,7 +228,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
     rememberPeerName(ref, widget.peer);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -398,7 +399,10 @@ class _Bubble extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (m.listingTitle != null && m.listingTitle!.isNotEmpty) ...[
+          // The listing preview card already names the listing.
+          if (m.listingTitle != null &&
+              m.listingTitle!.isNotEmpty &&
+              !parseListingMentions(m.content).hasMentions) ...[
             Text(
               'About: ${m.listingTitle}',
               maxLines: 1,
@@ -407,9 +411,11 @@ class _Bubble extends StatelessWidget {
             ),
             SizedBox(height: 3.h),
           ],
-          // Plain text; only phone numbers are tappable (links are not).
+          // Plain text; phone numbers are tappable and listing references
+          // become preview cards (other links are not tappable).
           ChatMessageText(
             m.content,
+            listingTitle: m.listingTitle,
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 14.sp,
@@ -572,8 +578,9 @@ class _Composer extends StatelessWidget {
             tooltip: 'Send',
             onPressed: onSend,
             style: IconButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
+              backgroundColor: AppColors.ctaPrimaryBg,
+              foregroundColor: AppColors.ctaPrimaryFg,
+              minimumSize: const Size(48, 48),
             ),
             icon: Icon(Iconsax.send_1, size: 20.sp),
           ),

@@ -167,7 +167,11 @@ void main() {
         'https://testnut.cashudevkit.org',
         'https://mint.example.com',
       ];
-      final opener = CdkEcashWalletOpener.withRoot(root, () => list);
+      final opener = CdkEcashWalletOpener.withRoot(
+        root,
+        () => list,
+        rootUrl: 'https://testnut.cashudevkit.org',
+      );
 
       final testnut = await opener.open(
         'https://TESTNUT.cashudevkit.org/',

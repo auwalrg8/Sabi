@@ -10,15 +10,22 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
+import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 import '../widgets/onboarding_widgets.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+
+/// Shown before the recovery phrase is copied.
+const seedCopyWarning =
+    'Anyone with these words can take your funds. Only paste them somewhere '
+    'private.';
+
+/// Shown after the recovery phrase is copied.
+const seedCopiedMessage = 'Copied. Clipboard clears in 60 seconds.';
 
 /// Number of words the user must re-enter to prove they wrote the phrase down.
 const int _kVerifyWordCount = 4;
@@ -55,6 +62,63 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
     super.dispose();
   }
 
+  /// Copy the phrase after a warning. The clipboard is cleared again after
+  /// 60 seconds if it still holds the phrase ([SensitiveClipboard]).
+  Future<void> _copyPhrase() async {
+    final confirmed = await showSabiBottomSheet<bool>(
+      context: context,
+      builder:
+          (ctx) => Column(
+            key: const ValueKey('seed_copy_sheet'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 52.w,
+                height: 52.w,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.statusDanger.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Iconsax.danger,
+                  size: 24.sp,
+                  color: AppColors.statusDanger,
+                ),
+              ),
+              SizedBox(height: 16.h),
+              Text('Copy recovery phrase?', style: AppText.h2),
+              SizedBox(height: 8.h),
+              Text(seedCopyWarning, style: AppText.body),
+              SizedBox(height: 24.h),
+              SabiPrimaryButton(
+                key: const ValueKey('seed_copy_confirm'),
+                label: 'Copy',
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
+              SizedBox(height: 10.h),
+              SabiSecondaryButton(
+                key: const ValueKey('seed_copy_cancel'),
+                label: 'Cancel',
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+            ],
+          ),
+    );
+    if (confirmed != true || !mounted || _seedWords.isEmpty) return;
+    await ref.read(sensitiveClipboardProvider).copy(_seedWords.join(' '));
+    HapticFeedback.mediumImpact();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        key: ValueKey('seed_copied_toast'),
+        behavior: SnackBarBehavior.floating,
+        content: Text(seedCopiedMessage),
+      ),
+    );
+  }
+
   /// Load the wallet's actual mnemonic. This screen never generates a seed of
   /// its own: a phrase that does not belong to the wallet would give the user
   /// a backup that cannot restore their funds.
@@ -63,7 +127,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
     try {
       mnemonic = await BreezSparkService.getMnemonic();
     } catch (e) {
-      LoggerService.warn('SeedPhraseScreen: wallet store unavailable: $e');
+      LoggerService.warn('SeedPhraseScreen: wallet store unavailable: ${e.runtimeType}');
     }
     // Fall back to the copy in secure storage, also when the wallet store
     // could not be read at all.
@@ -71,7 +135,7 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
       try {
         mnemonic = await ref.read(secureStorageServiceProvider).getMnemonic();
       } catch (e) {
-        LoggerService.warn('SeedPhraseScreen: failed to load mnemonic: $e');
+        LoggerService.warn('SeedPhraseScreen: failed to load mnemonic: ${e.runtimeType}');
       }
     }
 
@@ -109,10 +173,13 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+      return Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        body: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(20.w),
+            child: const SabiSkeletonList(count: 6),
+          ),
         ),
       );
     }
@@ -153,6 +220,20 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
             setState(() => _isRevealed = true);
           },
         ),
+        if (_isRevealed && widget.isExistingWallet) ...[
+          SizedBox(height: 12.h),
+          Align(
+            child: SabiPillButton(
+              key: const ValueKey('seed_copy'),
+              label: 'Copy',
+              icon: Iconsax.copy,
+              expand: false,
+              background: AppColors.surfaceElevated,
+              foreground: AppColors.textPrimary,
+              onPressed: _copyPhrase,
+            ),
+          ),
+        ],
         if (_isRevealed)
           Align(
             child: TextButton.icon(
@@ -216,7 +297,7 @@ class _PhraseCard extends StatelessWidget {
           if (!revealed)
             Positioned.fill(
               child: Material(
-                color: AppColors.surface.withValues(alpha: 0.55),
+                color: AppColors.surfaceCard.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -343,7 +424,7 @@ class _VerifyBackupScreenState extends ConsumerState<VerifyBackupScreen> {
         behavior: SnackBarBehavior.floating,
         content: Text(
           'Backup checked. Your wallet is protected.',
-          style: TextStyle(color: AppColors.onPrimary),
+          style: TextStyle(color: AppColors.textPrimary),
         ),
       ),
     );

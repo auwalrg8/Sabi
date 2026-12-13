@@ -526,6 +526,9 @@ class AppLocalizationsHa extends AppLocalizations {
   String get navTrade => 'Kasuwanci';
 
   @override
+  String get navWallet => 'Walat';
+
+  @override
   String get navActivity => 'Ayyuka';
 
   @override

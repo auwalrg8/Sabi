@@ -117,7 +117,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       (_, next) => _handleSectionRequest(next),
     );
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -126,19 +126,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
               padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Marketplace', style: AppText.h1),
-                        SizedBox(height: 2.h),
-                        Text(
-                          'Buy and sell with people on Nostr',
-                          style: AppText.label,
-                        ),
-                      ],
-                    ),
-                  ),
+                  Expanded(child: Text('Marketplace', style: AppText.h1)),
                   SabiHeaderButton(
                     icon: Iconsax.info_circle,
                     tooltip: 'Safety',
@@ -148,7 +136,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 8.h),
+              padding: EdgeInsets.only(top: 12.h, bottom: 12.h),
               child: MarketplaceSubNav(
                 selected: _section,
                 onSelect: _select,
@@ -161,8 +149,11 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                 MarketplaceSection.browse => _BrowseView(
                   search: _search,
                   onOpen: _openListing,
+                  onSell: _sell,
                 ),
-                MarketplaceSection.saved => const SavedListingsView(),
+                MarketplaceSection.saved => SavedListingsView(
+                  onBrowse: () => _select(MarketplaceSection.browse),
+                ),
                 MarketplaceSection.messages => const MessagesView(),
                 MarketplaceSection.mine => MyListingsView(onCreate: _sell),
               },
@@ -174,7 +165,8 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
   }
 }
 
-/// Browse · Saved · (+ Sell) · Messages · My listings.
+/// Browse · Saved · Sell · Messages · My listings as one row of pill tabs;
+/// the open section is a white pill. Sell is an action (opens the form).
 class MarketplaceSubNav extends StatelessWidget {
   const MarketplaceSubNav({
     super.key,
@@ -193,146 +185,67 @@ class MarketplaceSubNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget item(
-      MarketplaceSection s,
-      IconData icon,
-      String label, {
-      int badge = 0,
-    }) {
-      final active = s == selected;
-      final color = active ? AppColors.primary : AppColors.textSecondary;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: active,
-          label: badge > 0 ? '$label, $badge unread' : label,
-          excludeSemantics: true,
-          child: InkWell(
-            key: ValueKey('subnav_${s.name}'),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: () {
-              if (!active) HapticFeedback.selectionClick();
-              onSelect(s);
-            },
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 6.h),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(icon, size: 20.sp, color: color),
-                      if (badge > 0)
-                        Positioned(
-                          right: -12.w,
-                          top: -6.h,
-                          child: SabiCountBadge(
-                            key: const ValueKey('messages_unread_badge'),
-                            count: badge,
-                          ),
-                        ),
-                    ],
-                  ),
-                  SizedBox(height: 3.h),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 11.sp,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    Widget tab(MarketplaceSection s, String label, {Widget? trailing}) =>
+        SabiFilterPill(
+          key: ValueKey('subnav_${s.name}'),
+          label: label,
+          selected: s == selected,
+          trailing: trailing,
+          semanticLabel:
+              s == MarketplaceSection.messages && unreadMessages > 0
+                  ? '$label, $unreadMessages unread'
+                  : label,
+          onTap: () => onSelect(s),
+        );
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        children: [
-          item(MarketplaceSection.browse, Iconsax.shop, 'Browse'),
-          item(MarketplaceSection.saved, Iconsax.heart, 'Saved'),
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: 'Sell',
-              excludeSemantics: true,
-              child: InkWell(
-                key: const ValueKey('subnav_sell'),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                onTap: onSell,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4.h),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 30.w,
-                        height: 30.w,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Iconsax.add,
-                          size: 20.sp,
-                          color: AppColors.onPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 2.h),
-                      Text(
-                        'Sell',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 11.sp,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          item(
-            MarketplaceSection.messages,
-            Iconsax.messages_2,
-            'Messages',
-            badge: unreadMessages,
-          ),
-          item(MarketplaceSection.mine, Iconsax.box, 'My listings'),
-        ],
-      ),
+    return SabiPillRow(
+      key: const ValueKey('marketplace_subnav'),
+      padding: EdgeInsets.symmetric(horizontal: 20.w),
+      children: [
+        tab(MarketplaceSection.browse, 'Browse'),
+        tab(MarketplaceSection.saved, 'Saved'),
+        SabiFilterPill(
+          key: const ValueKey('subnav_sell'),
+          label: 'Sell',
+          icon: Iconsax.add,
+          selected: false,
+          onTap: onSell,
+        ),
+        tab(
+          MarketplaceSection.messages,
+          'Messages',
+          trailing:
+              unreadMessages > 0
+                  ? SabiCountBadge(
+                    key: const ValueKey('messages_unread_badge'),
+                    count: unreadMessages,
+                  )
+                  : null,
+        ),
+        tab(MarketplaceSection.mine, 'My listings'),
+      ],
     );
   }
 }
 
 class _BrowseView extends ConsumerWidget {
-  const _BrowseView({required this.search, required this.onOpen});
+  const _BrowseView({
+    required this.search,
+    required this.onOpen,
+    this.onSell,
+  });
 
   final TextEditingController search;
   final ValueChanged<MarketplaceListing> onOpen;
+  final VoidCallback? onSell;
 
   Future<void> _editLocation(
     BuildContext context,
     MarketplaceBrowseNotifier notifier,
     String current,
   ) async {
-    final value = await showModalBottomSheet<String>(
+    final value = await showSabiBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _LocationSheet(initial: current),
     );
     if (value != null) notifier.setLocation(value);
@@ -343,12 +256,11 @@ class _BrowseView extends ConsumerWidget {
     final state = ref.watch(marketplaceBrowseProvider);
     final notifier = ref.read(marketplaceBrowseProvider.notifier);
     final grid = ref.watch(browseGridProvider);
-    final showCategories = state.category == null && state.search.isEmpty;
     final hPad = EdgeInsets.symmetric(horizontal: 20.w);
 
     return RefreshIndicator(
-      color: AppColors.primary,
-      backgroundColor: AppColors.surface,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surfaceCard,
       onRefresh: notifier.refresh,
       child: CustomScrollView(
         key: const ValueKey('marketplace_browse'),
@@ -357,59 +269,40 @@ class _BrowseView extends ConsumerWidget {
           SliverPadding(
             padding: hPad,
             sliver: SliverToBoxAdapter(
-              child: SabiTextField(
-                controller: search,
-                hint: 'What are you looking for?',
-                icon: Iconsax.search_normal,
-                textInputAction: TextInputAction.search,
-                onChanged: notifier.setSearch,
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
-            sliver: SliverToBoxAdapter(
-              child: Wrap(
-                spacing: 8.w,
-                runSpacing: 8.h,
+              child: Row(
                 children: [
-                  _FilterChip(
+                  Expanded(
+                    child: SabiTextField(
+                      controller: search,
+                      hint: 'What are you looking for?',
+                      icon: Iconsax.search_normal,
+                      textInputAction: TextInputAction.search,
+                      onChanged: notifier.setSearch,
+                    ),
+                  ),
+                  SizedBox(width: 8.w),
+                  _LocationChip(
                     key: const ValueKey('location_chip'),
-                    icon: Iconsax.location,
-                    label:
-                        state.location.isEmpty
-                            ? 'All locations'
-                            : state.location,
-                    active: state.location.isNotEmpty,
+                    location: state.location,
                     onTap:
                         () => _editLocation(context, notifier, state.location),
-                    onClear:
-                        state.location.isEmpty
-                            ? null
-                            : () => notifier.setLocation(''),
                   ),
-                  if (state.category != null)
-                    _FilterChip(
-                      key: const ValueKey('selected_category_chip'),
-                      icon: categoryIcon(state.category!),
-                      label: categoryLabel(state.category!),
-                      active: true,
-                      onTap: () => notifier.setCategory(null),
-                      onClear: () => notifier.setCategory(null),
-                    ),
                 ],
               ),
             ),
           ),
-          if (showCategories)
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 0),
-              sliver: SliverToBoxAdapter(
-                child: CategoryGrid(onSelect: notifier.setCategory),
+          SliverPadding(
+            padding: EdgeInsets.only(top: 12.h),
+            sliver: SliverToBoxAdapter(
+              child: CategoryPillRow(
+                selected: state.category,
+                onSelect: notifier.setCategory,
+                padding: hPad,
               ),
             ),
+          ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(20.w, 18.h, 12.w, 8.h),
+            padding: EdgeInsets.fromLTRB(20.w, 14.h, 12.w, 6.h),
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
@@ -506,7 +399,9 @@ class _BrowseView extends ConsumerWidget {
         slivers.add(
           SliverPadding(
             padding: padding,
-            sliver: SliverToBoxAdapter(child: _EmptyState(filtered: filtered)),
+            sliver: SliverToBoxAdapter(
+              child: _EmptyState(filtered: filtered, onSell: onSell),
+            ),
           ),
         );
       }
@@ -524,7 +419,7 @@ class _BrowseView extends ConsumerWidget {
               crossAxisCount: 2,
               mainAxisSpacing: 10.h,
               crossAxisSpacing: 10.w,
-              mainAxisExtent: 268.h,
+              mainAxisExtent: 262.h,
             ),
             delegate: SliverChildBuilderDelegate(
               (_, i) => ListingGridCard(
@@ -562,72 +457,56 @@ class _BrowseView extends ConsumerWidget {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.onClear,
-  });
+/// Small location pill next to the search field: "Anywhere" or the town.
+class _LocationChip extends StatelessWidget {
+  const _LocationChip({super.key, required this.location, required this.onTap});
 
-  final IconData icon;
-  final String label;
-  final bool active;
+  final String location;
   final VoidCallback onTap;
-  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
-    final fg = active ? AppColors.primary : AppColors.textSecondary;
-    return Material(
-      color: active ? AppColors.primary.withValues(alpha: 0.12) : AppColors.surface,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color:
-              active
-                  ? AppColors.primary.withValues(alpha: 0.5)
-                  : AppColors.lineStrong,
-        ),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12.w, 7.h, onClear == null ? 12.w : 6.w, 7.h),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14.sp, color: fg),
-              SizedBox(width: 6.w),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 180.w),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: active ? AppColors.textPrimary : fg,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
+    final active = location.isNotEmpty;
+    return Semantics(
+      button: true,
+      label: active ? 'Location: $location' : 'Location: anywhere',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surfaceElevated,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 13.h),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Iconsax.location,
+                  size: 15.sp,
+                  color:
+                      active ? AppColors.textPrimary : AppColors.textSecondary,
                 ),
-              ),
-              if (onClear != null) ...[
                 SizedBox(width: 4.w),
-                InkResponse(
-                  radius: 14.r,
-                  onTap: onClear,
-                  child: Icon(
-                    Iconsax.close_circle,
-                    size: 16.sp,
-                    color: AppColors.textSecondary,
-                    semanticLabel: 'Clear',
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 84.w),
+                  child: Text(
+                    active ? location : 'Anywhere',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color:
+                          active
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -659,7 +538,7 @@ class _ViewToggle extends StatelessWidget {
       icon: Icon(
         icon,
         size: 20.sp,
-        color: selected ? AppColors.primary : AppColors.textMuted,
+        color: selected ? AppColors.textPrimary : AppColors.textMuted,
       ),
     );
   }
@@ -685,17 +564,9 @@ class _LocationSheetState extends State<_LocationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20.w,
-          24.h,
-          20.w,
-          16.h + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
+    return Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Location', style: AppText.h2),
             SizedBox(height: 6.h),
@@ -727,41 +598,30 @@ class _LocationSheetState extends State<_LocationSheet> {
               onPressed: () => Navigator.pop(context, ''),
             ),
           ],
-        ),
-      ),
     );
   }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.filtered});
+  const _EmptyState({required this.filtered, this.onSell});
 
   /// A category, search or location filter is active.
   final bool filtered;
+  final VoidCallback? onSell;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(top: 30.h),
-      child: Column(
-        children: [
-          const SabiToneIcon(icon: Iconsax.shop, tone: SabiTone.neutral),
-          SizedBox(height: 14.h),
-          Text(
-            filtered ? 'No listings found' : 'No listings yet',
-            style: AppText.title,
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            filtered
-                ? 'Try another category, search or location, or be the first '
-                    'to sell.'
-                : 'Be the first to sell.',
-            textAlign: TextAlign.center,
-            style: AppText.body,
-          ),
-        ],
-      ),
+    return SabiEmptyState(
+      key: const ValueKey('marketplace_empty'),
+      icon: Iconsax.shop,
+      title: filtered ? 'No listings found' : 'No listings yet',
+      message:
+          filtered
+              ? 'Try another category, search or location, or be the first '
+                  'to sell.'
+              : 'Be the first to sell.',
+      actionLabel: 'Sell something',
+      onAction: onSell,
     );
   }
 }

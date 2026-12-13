@@ -9,17 +9,15 @@ import 'package:local_auth/local_auth.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_screen.dart';
 import 'package:sabi_wallet/features/settings/presentation/screens/notification_settings_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/chat_settings_section.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/l10n/language_provider.dart';
-import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/features/profile/presentation/widgets/stable_balance.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// A section of [SettingsScreen] other screens can open it at.
@@ -83,10 +81,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _toast(String message, {bool success = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: success ? AppColors.accentGreen : null,
+        backgroundColor: success ? AppColors.statusSuccess : null,
         content: Text(
           message,
-          style: success ? const TextStyle(color: AppColors.onPrimary) : null,
+          style: success ? const TextStyle(color: AppColors.textPrimary) : null,
         ),
       ),
     );
@@ -103,20 +101,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _disablePin() async {
-    final confirmed = await showModalBottomSheet<bool>(
+    final confirmed = await showSabiConfirmSheet(
       context: context,
-      builder:
-          (ctx) => _ConfirmSheet(
-            icon: Iconsax.unlock,
-            title: 'Turn off your PIN?',
-            body:
-                'Anyone holding your unlocked phone could open Sabi and send '
-                'money without a PIN. Biometric login will also be turned '
-                'off.',
-            confirmLabel: 'Turn off PIN',
-          ),
+      icon: Iconsax.unlock,
+      title: 'Turn off your PIN?',
+      body:
+          'Anyone holding your unlocked phone could open Sabi and send '
+          'money without a PIN. Biometric login will also be turned off.',
+      confirmLabel: 'Turn off PIN',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     // The PIN guards bigger payments, so only its owner may turn it off.
     final ok = await sabiConfirmPin(
       context,
@@ -170,40 +164,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _setStableBalance(bool value) async {
     if (value) {
-      final confirmed = await showModalBottomSheet<bool>(
+      final confirmed = await showSabiConfirmSheet(
         context: context,
-        builder:
-            (ctx) => const _ConfirmSheet(
-              icon: Iconsax.dollar_circle,
-              title: 'Turn on Stable Balance?',
-              body:
-                  'Bitcoin you receive will be converted to USDB, a dollar '
-                  'stablecoin, so its value doesn\'t move with the Bitcoin '
-                  'price. Your balance will show in USDB.',
-              confirmLabel: 'Turn on',
-              danger: false,
-            ),
+        icon: Iconsax.dollar_circle,
+        title: 'Turn on Stable Balance?',
+        body:
+            'Bitcoin you receive will be converted to USDB, a dollar '
+            'stablecoin, so its value doesn\'t move with the Bitcoin '
+            'price. Your balance will show in USDB.',
+        confirmLabel: 'Turn on',
+        danger: false,
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
-    final notifier = ref.read(settingsNotifierProvider.notifier);
-    await notifier.toggleStableBalance(value);
-
-    // Apply to the SDK now (it is re-applied on every start too). On
-    // failure, revert the switch so it never shows a state the wallet is
-    // not in.
-    try {
-      await BreezSparkService.setStableBalanceActive(value);
-    } catch (e) {
-      LoggerService.warn('Failed to notify Breez SDK about stable balance: $e');
-      await notifier.toggleStableBalance(!value);
-      await BreezSparkService.setStableBalanceActive(!value).catchError((_) {});
-      if (mounted) {
-        _toast(
-          'Couldn\'t update Stable Balance. Check your connection and try '
-          'again.',
-        );
-      }
+    final ok = await applyStableBalance(ref, value);
+    if (!ok && mounted) {
+      _toast(
+        'Couldn\'t update Stable Balance. Check your connection and try '
+        'again.',
+      );
     }
   }
 
@@ -229,7 +208,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -255,7 +234,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         SabiSettingsRow.toggle(
                           icon: Iconsax.finger_scan,
-                          tone: SabiTone.green,
                           title: 'Biometric login',
                           subtitle:
                               _hasPinCode
@@ -280,14 +258,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       children: [
                         SabiSettingsRow(
                           icon: Iconsax.language_square,
-                          tone: SabiTone.purple,
                           title: 'Language',
                           value: settings.language,
                           onTap: () => _pickLanguage(settings.language),
                         ),
                         SabiSettingsRow(
                           icon: Iconsax.notification,
-                          tone: SabiTone.yellow,
                           title: 'Notifications',
                           subtitle: 'Choose what Sabi alerts you about',
                           onTap:
@@ -300,8 +276,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                         ),
                         SabiSettingsRow.toggle(
+                          key: const ValueKey('setting_show_ecash'),
+                          icon: Iconsax.coin_1,
+                          title: 'Show Ecash',
+                          subtitle: 'Cashu wallet on Home and Wallet',
+                          value: settings.showEcash,
+                          onChanged:
+                              (v) => ref
+                                  .read(settingsNotifierProvider.notifier)
+                                  .setShowEcash(v),
+                        ),
+                        SabiSettingsRow.toggle(
                           icon: Iconsax.dollar_circle,
-                          tone: SabiTone.green,
                           title: 'Stable Balance (USDB)',
                           subtitle: 'Keep received money in dollars',
                           value: settings.stableBalanceEnabled,
@@ -316,90 +302,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       // Highlight drawn over the group so its layout does not
                       // move when it fades in and out.
                       foregroundDecoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14.r),
-                        border: Border.all(
-                          width: 1.5,
-                          color: AppColors.primary.withValues(
-                            alpha: _highlightMessages ? 0.9 : 0,
-                          ),
-                        ),
-                        color: AppColors.primary.withValues(
-                          alpha: _highlightMessages ? 0.08 : 0,
+                        borderRadius: BorderRadius.circular(AppRadius.card.r),
+                        color: AppColors.textPrimary.withValues(
+                          alpha: _highlightMessages ? 0.06 : 0,
                         ),
                       ),
                       child: const ChatSettingsSection(),
                     ),
                   ],
                 ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Bottom sheet asking the user to confirm a setting change.
-class _ConfirmSheet extends StatelessWidget {
-  const _ConfirmSheet({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.confirmLabel,
-    this.danger = true,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final String confirmLabel;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 16.h),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SabiToneIcon(
-              icon: icon,
-              tone: danger ? SabiTone.red : SabiTone.orange,
-              size: 52.w,
-            ),
-            SizedBox(height: 16.h),
-            Text(title, style: AppText.h2),
-            SizedBox(height: 8.h),
-            Text(body, style: AppText.body),
-            SizedBox(height: 24.h),
-            SizedBox(
-              width: double.infinity,
-              height: 52.h,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor:
-                      danger ? AppColors.accentRed : AppColors.primary,
-                  foregroundColor: danger ? Colors.white : AppColors.onPrimary,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(
-                  confirmLabel,
-                  style: AppText.title.copyWith(
-                    color: danger ? Colors.white : AppColors.onPrimary,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(height: 4.h),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('Cancel', style: AppText.label),
               ),
             ),
           ],

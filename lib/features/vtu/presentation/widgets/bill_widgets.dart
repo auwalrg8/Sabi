@@ -99,7 +99,7 @@ class BillScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -147,10 +147,7 @@ class BillBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.line)),
-      ),
+      color: AppColors.background,
       child: child,
     );
   }
@@ -286,7 +283,7 @@ class BillBrandMark extends StatelessWidget {
     final s = size ?? 40.w;
     final onColor =
         color.computeLuminance() > 0.45
-            ? const Color(0xFF14110A)
+            ? AppColors.ctaPrimaryFg
             : Colors.white;
     return Container(
       width: s,
@@ -349,19 +346,17 @@ class BillProviderTile extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.nested),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 4.w),
             decoration: BoxDecoration(
               color:
-                  selected
-                      ? AppColors.primary.withValues(alpha: 0.10)
-                      : AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
+                  selected ? AppColors.surfaceElevated : AppColors.surfaceCard,
+              borderRadius: BorderRadius.circular(AppRadius.nested),
               border: Border.all(
-                color: selected ? AppColors.primary : AppColors.line,
-                width: selected ? 1.5 : 1,
+                color: selected ? AppColors.textPrimary : Colors.transparent,
+                width: 1.5,
               ),
             ),
             child: Column(
@@ -422,7 +417,7 @@ class BillTileGrid extends StatelessWidget {
   }
 }
 
-/// Pill chip for filters and plan groups.
+/// Pill chip for filters and plan groups (white when selected).
 class BillChip extends StatelessWidget {
   const BillChip({
     super.key,
@@ -436,43 +431,8 @@ class BillChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
-          decoration: BoxDecoration(
-            color:
-                selected
-                    ? AppColors.primary.withValues(alpha: 0.13)
-                    : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color:
-                  selected
-                      ? AppColors.primary.withValues(alpha: 0.6)
-                      : AppColors.line,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? AppColors.primary : AppColors.textSecondary,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      SabiFilterPill(label: label, selected: selected, onTap: onTap);
 }
 
 /// Horizontally scrolling row of [BillChip]s.
@@ -581,10 +541,7 @@ class _BillQuoteCardState extends State<BillQuoteCard> {
               ],
             ),
           ],
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.h),
-            child: const Divider(height: 1, color: AppColors.line),
-          ),
+          SizedBox(height: 14.h),
           Row(
             children: [
               Expanded(child: Text('You pay', style: AppText.label)),

@@ -163,7 +163,7 @@ class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
@@ -171,7 +171,7 @@ class _BiometricAuthScreenState extends ConsumerState<BiometricAuthScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: SabiPinEntry(
           title: 'Welcome back',

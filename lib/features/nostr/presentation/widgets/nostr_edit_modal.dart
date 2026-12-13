@@ -2,15 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
-/// Bottom sheet modal for editing Nostr keys (npub/nsec)
+/// Bottom sheet content for editing Nostr keys (npub/nsec). Open it with
+/// [NostrEditModal.show].
 class NostrEditModal extends StatefulWidget {
   final String? initialNpub;
   final VoidCallback onSaved;
 
   const NostrEditModal({super.key, this.initialNpub, required this.onSaved});
+
+  /// Shows the key editor in a Sabi bottom sheet.
+  static Future<bool?> show(
+    BuildContext context, {
+    String? initialNpub,
+    required VoidCallback onSaved,
+  }) {
+    return showSabiBottomSheet<bool>(
+      context: context,
+      scrollable: true,
+      builder:
+          (_) => NostrEditModal(initialNpub: initialNpub, onSaved: onSaved),
+    );
+  }
 
   @override
   State<NostrEditModal> createState() => _NostrEditModalState();
@@ -71,15 +88,17 @@ class _NostrEditModalState extends State<NostrEditModal> {
       }
 
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
         widget.onSaved();
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(
             content: Text(
               'Nostr keys saved successfully! ⚡',
-              style: TextStyle(color: AppColors.surface),
+              style: TextStyle(color: AppColors.textPrimary),
             ),
-            backgroundColor: Color(0xFF00FFB2),
+            backgroundColor: AppColors.statusSuccess,
+            behavior: SnackBarBehavior.floating,
             duration: Duration(seconds: 2),
           ),
         );
@@ -130,196 +149,63 @@ class _NostrEditModalState extends State<NostrEditModal> {
 
   @override
   Widget build(BuildContext context) {
-    // Get keyboard height to add proper padding
-    final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF0C0C1A),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 20.h + bottomPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Header
+        Row(
           children: [
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Nostr Keys',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            SizedBox(height: 16.h),
-
-            // npub field
-            Text(
-              'Nostr Public Key (npub)',
-              style: TextStyle(
-                color: const Color(0xFFA1A1B2),
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            TextField(
-              controller: _npubController,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              keyboardType: TextInputType.text,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                hintText: 'npub1...',
-                hintStyle: const TextStyle(color: Color(0xFFA1A1B2)),
-                filled: true,
-                fillColor: const Color(0xFF111128),
-                border: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFFA1A1B2)),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFFA1A1B2)),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: Color(0xFFF7931A),
-                    width: 2,
-                  ),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-              ),
-            ),
-            SizedBox(height: 16.h),
-
-            // nsec field
-            Text(
-              'Nostr Private Key (nsec)',
-              style: TextStyle(
-                color: const Color(0xFFA1A1B2),
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            TextField(
-              controller: _nsecController,
-              obscureText: true,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              keyboardType: TextInputType.text,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                hintText: 'nsec1... (keep this secret!)',
-                hintStyle: const TextStyle(color: Color(0xFFA1A1B2)),
-                filled: true,
-                fillColor: const Color(0xFF111128),
-                border: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFFA1A1B2)),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFFA1A1B2)),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: Color(0xFFF7931A),
-                    width: 2,
-                  ),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-              ),
-            ),
-            SizedBox(height: 12.h),
-
-            // QR Scanner button
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _handleQRScan,
-                    icon: const Icon(Icons.qr_code_2),
-                    label: const Text('Scan QR'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFF7931A),
-                      side: const BorderSide(color: Color(0xFFF7931A)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.r),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16.h),
-
-            // Error message
-            if (_error != null)
-              Container(
-                padding: EdgeInsets.all(12.w),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8.r),
-                  border: Border.all(color: Colors.red),
-                ),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Colors.red[300], fontSize: 12.sp),
-                ),
-              ),
-            if (_error != null) SizedBox(height: 16.h),
-
-            // Save button
-            SizedBox(
-              width: double.infinity,
-              height: 48.h,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleSave,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF7931A),
-                  disabledBackgroundColor: const Color(0xFFA1A1B2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8.r),
-                  ),
-                ),
-                child:
-                    _isLoading
-                        ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation(
-                              Color(0xFF0C0C1A),
-                            ),
-                            strokeWidth: 2,
-                          ),
-                        )
-                        : Text(
-                          'Save Keys',
-                          style: TextStyle(
-                            color: const Color(0xFF0C0C1A),
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-              ),
+            Expanded(child: Text('Nostr Keys', style: AppText.h2)),
+            IconButton(
+              icon: const Icon(Icons.close, color: AppColors.textSecondary),
+              onPressed: () => Navigator.pop(context),
             ),
           ],
         ),
-      ),
+        SizedBox(height: 12.h),
+
+        // npub field
+        Text('Nostr Public Key (npub)', style: AppText.label),
+        SizedBox(height: 8.h),
+        _KeyField(controller: _npubController, hint: 'npub1...'),
+        SizedBox(height: 14.h),
+
+        // nsec field
+        Text('Nostr Private Key (nsec)', style: AppText.label),
+        SizedBox(height: 8.h),
+        _KeyField(
+          controller: _nsecController,
+          hint: 'nsec1... (keep this secret!)',
+          obscure: true,
+        ),
+        SizedBox(height: 14.h),
+
+        // QR scanner button
+        SabiSecondaryButton(
+          label: 'Scan QR',
+          icon: Icons.qr_code_2,
+          onPressed: _isLoading ? null : _handleQRScan,
+        ),
+        SizedBox(height: 16.h),
+
+        // Error message
+        if (_error != null) ...[
+          SabiNotice(
+            icon: Icons.error_outline,
+            tone: SabiTone.red,
+            message: _error!,
+          ),
+          SizedBox(height: 16.h),
+        ],
+
+        // Save button
+        SabiPrimaryButton(
+          label: 'Save Keys',
+          loading: _isLoading,
+          onPressed: _handleSave,
+        ),
+      ],
     );
   }
 
@@ -328,6 +214,58 @@ class _NostrEditModalState extends State<NostrEditModal> {
     _npubController.dispose();
     _nsecController.dispose();
     super.dispose();
+  }
+}
+
+/// Key input on `surfaceElevated` (the sheet itself is `surfaceCard`).
+/// No autocorrect or keyboard suggestions, so keys are never learned.
+class _KeyField extends StatelessWidget {
+  const _KeyField({
+    required this.controller,
+    required this.hint,
+    this.obscure = false,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final bool obscure;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      obscureText: obscure,
+      keyboardType: TextInputType.text,
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      cursorColor: AppColors.textPrimary,
+      style: TextStyle(
+        color: AppColors.textPrimary,
+        fontSize: 14.sp,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: hint,
+        hintStyle: TextStyle(color: AppColors.textTertiary, fontSize: 14.sp),
+        filled: true,
+        fillColor: AppColors.surfaceElevated,
+        contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 16.h),
+        border: OutlineInputBorder(
+          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(AppRadius.nested),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(AppRadius.nested),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(AppRadius.nested),
+        ),
+      ),
+    );
   }
 }
 
@@ -352,11 +290,11 @@ class _QRScannerScreenState extends State<_QRScannerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0C0C1A),
+        backgroundColor: AppColors.bgCanvas,
         title: const Text('Scan Nostr QR Code'),
         elevation: 0,
       ),
-      backgroundColor: const Color(0xFF0C0C1A),
+      backgroundColor: AppColors.bgCanvas,
       body: MobileScanner(
         controller: controller,
         onDetect: (capture) {

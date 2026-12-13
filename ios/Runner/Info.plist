@@ -62,6 +62,9 @@
 		     review for apps that link the photo picker. -->
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Choose photos for your profile and your marketplace listings.</string>
+		<!-- mobile_scanner / permission_handler: scanning payment QR codes. -->
+		<key>NSCameraUsageDescription</key>
+		<string>Scan payment QR codes (Lightning invoices and Bitcoin addresses).</string>
 		<!-- url_launcher (marketplace contact): WhatsApp, the dialer, web
 		     links and nostr: links. -->
 		<key>LSApplicationQueriesSchemes</key>

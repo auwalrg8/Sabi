@@ -8,6 +8,7 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
+import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_limits.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
@@ -15,18 +16,89 @@ import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_flow_scree
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_mint_screens.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_recovery_screens.dart';
 
-/// Label required on every ecash beta screen.
+/// Label required on every ecash screen.
 const ecashBetaLabel =
-    'Beta – ecash is custodial to the mint: the mint holds the sats. '
-    'Test-mint sats are not real money.';
+    'Ecash is in beta and custodial to the mint: the mint holds the sats. '
+    'Keep amounts small.';
 
-/// "Ecash (beta)" home: balance, actions and activity. Only reachable when
-/// `FeatureFlags.ecashBeta` is on.
-class EcashBetaScreen extends ConsumerWidget {
+/// One-time note shown the first time Ecash opens.
+const ecashIntroCopy =
+    'Mints hold the bitcoin behind your ecash. If a mint goes offline or '
+    'shuts down, the ecash it issued can be lost. Keep small amounts and '
+    'spread them across mints.';
+
+/// Shows [ecashIntroCopy] in a bottom sheet once, then remembers it.
+/// A storage error is treated as "seen", so the note never nags.
+Future<void> showEcashIntroOnce(
+  BuildContext context,
+  EcashIntroStore store,
+) async {
+  try {
+    if (await store.seen()) return;
+  } catch (_) {
+    return;
+  }
+  if (!context.mounted) return;
+  await showSabiBottomSheet<void>(
+    context: context,
+    builder:
+        (ctx) => Column(
+          key: const Key('ecash-intro'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 52.w,
+              height: 52.w,
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceElevated,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Iconsax.coin_1,
+                size: 24.sp,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            SizedBox(height: 16.h),
+            Text('How ecash works', style: AppText.h2),
+            SizedBox(height: 8.h),
+            Text(ecashIntroCopy, style: AppText.body),
+            SizedBox(height: 24.h),
+            SabiPrimaryButton(
+              key: const Key('ecash-intro-ok'),
+              label: 'Got it',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+  );
+  try {
+    await store.markSeen();
+  } catch (_) {}
+}
+
+/// Ecash home: balance, actions and activity.
+class EcashBetaScreen extends ConsumerStatefulWidget {
   const EcashBetaScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EcashBetaScreen> createState() => _EcashBetaScreenState();
+}
+
+class _EcashBetaScreenState extends ConsumerState<EcashBetaScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showEcashIntroOnce(context, ref.read(ecashIntroStoreProvider));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final service = ref.watch(ecashServiceProvider);
     final recovery = service.hasValue ? ref.watch(ecashRecoveryProvider) : null;
     void walletReplaced() {
@@ -35,13 +107,17 @@ class EcashBetaScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
             SabiTopBar(
-              title: 'Ecash (beta)',
+              title: 'Ecash',
               onBack: () => Navigator.of(context).maybePop(),
+              trailing: const SabiBadge(
+                key: Key('ecash-beta-pill'),
+                label: 'Beta',
+              ),
             ),
             Expanded(
               child: service.when(
@@ -54,10 +130,9 @@ class EcashBetaScreen extends ConsumerWidget {
                       onWalletReplaced: walletReplaced,
                     ),
                 loading:
-                    () => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                    () => Padding(
+                      padding: EdgeInsets.all(20.w),
+                      child: const SabiSkeletonList(count: 4),
                     ),
                 error:
                     (e, _) => ListView(
@@ -93,8 +168,8 @@ class EcashBetaBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const SabiNotice(
     key: Key('ecash-beta-banner'),
-    icon: Iconsax.warning_2,
-    tone: SabiTone.yellow,
+    icon: Iconsax.info_circle,
+    tone: SabiTone.neutral,
     message: ecashBetaLabel,
   );
 }
@@ -187,13 +262,13 @@ class _EcashHomeState extends State<EcashHome> {
   }
 
   Future<void> _openMenu() async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showSabiBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.surface,
+      padding: EdgeInsets.zero,
       builder:
           (ctx) => SafeArea(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 12.h),
+              padding: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 12.h),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -265,7 +340,8 @@ class _EcashHomeState extends State<EcashHome> {
     final profile = _service.mintProfile;
     final manyMints = _service.mintList.mints.length > 1;
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surfaceCard,
       onRefresh: () => _load(resume: true),
       child: ListView(
         padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
@@ -289,7 +365,7 @@ class _EcashHomeState extends State<EcashHome> {
                       const SabiBadge(
                         key: Key('ecash-test-sats-chip'),
                         label: 'Test sats',
-                        tone: SabiTone.yellow,
+                        tone: SabiTone.neutral,
                       ),
                     if (widget.recovery != null) ...[
                       SizedBox(width: 8.w),
@@ -330,30 +406,33 @@ class _EcashHomeState extends State<EcashHome> {
                 SizedBox(height: 8.h),
                 InkWell(
                   key: const Key('ecash-mints'),
-                  onTap: () => _open(EcashMintsScreen(service: _service)),
+                  onTap: () async {
+                    await showEcashMintPicker(context, _service);
+                    await _load();
+                  },
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           profile.isTestMint
-                              ? 'Mint: ${profile.host} (test mint)'
-                              : 'Mint: ${profile.host}',
+                              ? 'Default mint: ${_service.mintList.active.name} (test)'
+                              : 'Default mint: ${_service.mintList.active.name.isEmpty ? profile.host : _service.mintList.active.name}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppText.caption,
                         ),
                       ),
                       Text(
-                        'Change',
+                        'Mints',
                         style: AppText.caption.copyWith(
-                          color: AppColors.primary,
+                          color: AppColors.textPrimary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       Icon(
                         Iconsax.arrow_right_3,
                         size: 14.sp,
-                        color: AppColors.primary,
+                        color: AppColors.textPrimary,
                       ),
                     ],
                   ),
@@ -639,17 +718,13 @@ class EcashHistoryRow extends StatelessWidget {
   }
 
   void _showDetails(BuildContext context) {
-    showModalBottomSheet<void>(
+    showSabiBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
+      padding: EdgeInsets.zero,
       builder:
           (ctx) => SafeArea(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 20.h),
+              padding: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 20.h),
               child: Column(
                 key: const Key('ecash-history-details'),
                 mainAxisSize: MainAxisSize.min,

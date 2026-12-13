@@ -23,7 +23,9 @@ extension SabiToneColors on SabiTone {
   };
 }
 
-/// Standard card: surface fill, hairline border, rounded corners.
+/// Standard card: `surfaceCard` fill and 24px corners, no border (the
+/// contrast with the canvas separates it). Pass [borderColor] only where a
+/// card sits on a surface of the same colour.
 class SabiCard extends StatelessWidget {
   const SabiCard({
     super.key,
@@ -44,12 +46,12 @@ class SabiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = BorderRadius.circular(radius ?? AppRadius.lg);
+    final r = BorderRadius.circular(radius ?? AppRadius.card);
     final card = Ink(
       decoration: BoxDecoration(
-        color: color ?? AppColors.surface,
+        color: color ?? AppColors.surfaceCard,
         borderRadius: r,
-        border: Border.all(color: borderColor ?? AppColors.line),
+        border: borderColor == null ? null : Border.all(color: borderColor!),
       ),
       child: Padding(padding: padding ?? EdgeInsets.all(16.w), child: child),
     );
@@ -58,7 +60,12 @@ class SabiCard extends StatelessWidget {
       child:
           onTap == null
               ? card
-              : InkWell(borderRadius: r, onTap: onTap, child: card),
+              : InkWell(
+                borderRadius: r,
+                onTap: onTap,
+                highlightColor: AppColors.surfacePressed,
+                child: card,
+              ),
     );
   }
 }
@@ -122,7 +129,7 @@ class SabiHeaderButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14.r),
           ),
           onTap: onTap,
-          child: Icon(icon, color: const Color(0xFFD6D6E4), size: 20.sp),
+          child: Icon(icon, color: AppColors.textPrimary, size: 20.sp),
         ),
       ),
     );

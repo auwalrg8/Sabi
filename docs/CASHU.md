@@ -1,16 +1,30 @@
 # Ecash (Cashu) beta
 
-Status: **beta, off by default.** The test mint is the default; users can
-add real mints themselves. Plan and history:
+Status: **beta, on for everyone** (users can hide it in Settings → Show
+Ecash). Sabi ships three built-in mints, Minibits the default; users can add
+more by URL. Plan and history:
 [`CASHU_PLAN.md`](CASHU_PLAN.md); product spec: [`SAKO_SPEC.md`](SAKO_SPEC.md).
 
 > **Beta – ecash is custodial to the mint.** The mint holds the bitcoin
 > behind the ecash; if it disappears the ecash is lost. Tokens are bearer
-> money: anyone holding a token string can claim it. The default mint is
-> `https://testnut.cashudevkit.org`, whose sats are not real. Any other mint
-> is one the user added and moves real sats. Sabi does not run, recommend or
-> vouch for any mint, and no third-party mint is listed anywhere in the app
-> or these docs.
+> money: anyone holding a token string can claim it. Sabi does not run or
+> vouch for any mint. The built-in mints below move real sats; the app tells
+> users to keep small amounts and spread them across mints.
+
+### Built-in mints
+
+Each was checked to answer `GET /v1/info` with `sat` over `bolt11` (mint
+and melt) on 2026-12-13:
+
+| Mint | URL | Notes |
+|---|---|---|
+| Minibits (default) | `https://mint.minibits.cash/Bitcoin` | cdk-mintd; also on-chain; says it is beta, for small amounts |
+| Kashu | `https://kashu.me` | Nutshell; lists `https://kashu.me` as its own URL |
+| cashu.chat | `https://mint.cashu.chat` | Nutshell |
+
+A generic "Cashu mint" was left out: no official production mint exists,
+and the one named "Cashu mint" (`cashu.mutinynet.com`) runs on Mutinynet
+(signet), not real bitcoin.
 
 ## The test mint is a FakeWallet (free test sats, no real payments)
 
@@ -112,9 +126,11 @@ hint is a neutral `https://…`.
 
 ### Mint list and the allow-list model
 
-- The list (`EcashMintList`, `ecash_mints.dart`) is: the test mint, always
-  first, never removable and active by default, then user-added mints. It
-  is stored in secure storage as JSON (`sabi_ecash_beta_mints_v1`,
+- The list (`EcashMintList`, `ecash_mints.dart`) is: the built-in mints
+  (minus any the user removed), then user-added mints. One is the
+  **default** (active), Minibits unless the user picks another. Beta lists
+  (version 1) keep the test mint and the user's mints, and move the default
+  to Minibits. It is stored in secure storage as JSON (`sabi_ecash_beta_mints_v1`,
   `SecureEcashMintStore`) with the active mint. Stored URLs are re-checked
   with `EcashMintUrl` on load; anything invalid is dropped.
 - **This list is the allow-list.** Rust no longer has a built-in list:
@@ -122,20 +138,23 @@ hint is a neutral `https://…`.
   `is_mint_allowed` take `allowed_mints` from Dart and still reject any
   mint not in it (`MintNotAllowed` → `CashuErrorCode.mintNotAllowed`); only
   `https://` entries can match, and an empty list allows nothing.
-- The **Mints** screen (`EcashMintsScreen`) lists every mint with its
-  balance; tapping one makes it active. Add, Send and Withdraw use the
+- The **mint picker** (`showEcashMintPicker`, a bottom sheet) lists every
+  mint with its icon, URL, online status, balance and a Default pill, plus
+  "Add mint by URL". Tapping a mint opens `EcashMintDetailScreen`: what the
+  mint says about itself (`/v1/info`: about text and warnings, methods,
+  NUTs, contact, software, terms), Set as default and Remove mint. Add, Send and Withdraw use the
   active mint; the balance card shows the active mint's balance, "All
   mints: N sats" when there are several, and the cap for all mints.
-- **Remove**: allowed straight away at 0 sats. With a balance (or if it
-  can't be read) a dialog warns that the ecash is not moved or deleted, it
-  stays with the mint and can be recovered by adding the mint again and
-  restoring with the recovery words. The test mint can't be removed;
-  removing the active mint makes the test mint active.
+- **Remove**: blocked while the mint holds ecash and for the default mint.
+  At 0 sats it asks for confirmation in a bottom sheet; if the balance
+  can't be read, the sheet warns that the ecash stays with the mint and can
+  be recovered by adding the mint again and restoring with the recovery
+  words. A removed built-in mint stays removed until it is added again.
 
 ### One key, one database, one CDK wallet per mint
 
 All mints share the one ecash key and one SQLite file. The Rust crate
-opens the test-mint wallet (`EcashWallet.open`) and a sibling per other
+opens the default mint's wallet (`EcashWallet.open`) and a sibling per other
 mint (`EcashWallet.forMint`, same seed and DB; CDK keeps proofs, quotes and
 NUT-13 counters per mint and keyset). `EcashServiceImpl` holds one
 `CashuWallet` per mint, opened on demand by `CdkEcashWalletOpener`.
@@ -150,17 +169,12 @@ active one). A token from a mint not in the list is still never claimed
 this mint?"**, which opens the same add-mint check, card and risk copy with
 the token's mint filled in; after adding, the token can be claimed.
 
-## Turning it on
+## Turning it on and off
 
-The screen is compiled in only with the beta flag:
-
-```sh
-flutter run --dart-define=SABI_ECASH_BETA=true
-```
-
-It then appears under **Profile → Wallet → Ecash (beta)**
-(`FeatureFlags.ecashBeta`, `lib/config/feature_flags.dart`). With the flag
-off, the native library is never loaded and no ecash key is created.
+Ecash is on for everyone (the old `SABI_ECASH_BETA` flag is gone). It shows
+as a wallet card, under Receive and under **Profile → Wallet → Ecash**.
+**Settings → Show Ecash** hides the card and the Receive option; while it
+is hidden the native library is not loaded and no ecash key is created.
 
 ## What it does
 
@@ -293,8 +307,7 @@ The FRB Dart package, the Rust crate and the codegen must all stay on the
 same version (2.13.0, which is also what Breez SDK Spark resolves).
 
 Verified on Linux (2026-12-09, rustup stable 1.100.1, NDK 27.0.12077973):
-`flutter build apk --debug --target-platform android-arm64
---dart-define=SABI_ECASH_BETA=true` builds and packages
+`flutter build apk --debug --target-platform android-arm64` builds and packages
 `libsabi_cashu_ffi.so` (16 KB-aligned LOAD segments). Note that cargokit
 still compiles the crate for every Android ABI Gradle asks for (debug builds
 also built i686 and x86_64), roughly 1.5 min per ABI from a clean cache.
@@ -338,8 +351,8 @@ Build on a Mac (Xcode with an iOS 15+ SDK, CocoaPods, Flutter, rustup ≥
 just ios-rust-targets          # rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 flutter pub get
 (cd ios && pod install)
-flutter build ios --dart-define=SABI_ECASH_BETA=true            # device, needs signing
-flutter build ios --simulator --dart-define=SABI_ECASH_BETA=true
+flutter build ios            # device, needs signing
+flutter build ios --simulator
 ```
 
 Code signing: open `ios/Runner.xcworkspace` in Xcode, select the Runner

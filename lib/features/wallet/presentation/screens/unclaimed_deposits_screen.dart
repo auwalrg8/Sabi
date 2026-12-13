@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -87,7 +89,8 @@ class _UnclaimedDepositsScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.accentGreen,
+        backgroundColor:
+            isError ? AppColors.statusDanger : AppColors.statusSuccess,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -117,13 +120,9 @@ class _UnclaimedDepositsScreenState
     }
     if (!mounted) return;
 
-    final choice = await showModalBottomSheet<ClaimDepositQuote>(
+    final choice = await showSabiBottomSheet<ClaimDepositQuote>(
       context: context,
-      backgroundColor: AppColors.surface,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
+      scrollable: true,
       builder: (_) => _ClaimQuoteSheet(quote: quote),
     );
     if (choice == null) return;
@@ -163,7 +162,7 @@ class _UnclaimedDepositsScreenState
       barrierDismissible: false,
       builder:
           (_) => const Center(
-            child: CircularProgressIndicator(color: Color(0xFFF7931A)),
+            child: CircularProgressIndicator(color: AppColors.textPrimary),
           ),
     );
     try {
@@ -174,72 +173,21 @@ class _UnclaimedDepositsScreenState
   }
 
   Future<void> _refundDeposit(DepositInfo deposit) async {
-    final addressController = TextEditingController();
-    
-    final confirmed = await showDialog<bool>(
+    // The sheet owns its text controller and resolves to the trimmed
+    // address, or null when cancelled.
+    final address = await showSabiBottomSheet<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'Refund Deposit',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Amount: ${deposit.amountSats} sats',
-              style: const TextStyle(color: Colors.white),
-            ),
-            SizedBox(height: 16.h),
-            TextField(
-              controller: addressController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Enter Bitcoin address',
-                hintStyle: TextStyle(color: AppColors.textSecondary),
-                filled: true,
-                fillColor: AppColors.background,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-            ),
-            onPressed: () {
-              if (addressController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter a valid address')),
-                );
-                return;
-              }
-              Navigator.pop(context, true);
-            },
-            child: const Text('Refund'),
-          ),
-        ],
-      ),
+      scrollable: true,
+      builder: (_) => _RefundSheet(amountSats: deposit.amountSats),
     );
 
-    if (confirmed == true && addressController.text.trim().isNotEmpty) {
+    if (address != null && address.isNotEmpty) {
       try {
         final feeSatPerVbyte = _recommendedFees?.halfHourFee.toInt() ?? 5;
         await BreezSparkService.refundDeposit(
           txid: deposit.txid,
           vout: deposit.vout,
-          destinationAddress: addressController.text.trim(),
+          destinationAddress: address,
           feeSatPerVbyte: feeSatPerVbyte,
         );
         _showSnack('Refund transaction broadcast!');
@@ -251,17 +199,24 @@ class _UnclaimedDepositsScreenState
         );
       }
     }
-    addressController.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
-            _buildHeader(),
+            SabiTopBar(
+              title: 'Pending Deposits',
+              onBack: () => Navigator.pop(context),
+              trailing: SabiHeaderButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh',
+                onTap: _loadDeposits,
+              ),
+            ),
             Expanded(child: _buildContent()),
           ],
         ),
@@ -269,72 +224,22 @@ class _UnclaimedDepositsScreenState
     );
   }
 
-  Widget _buildHeader() {
-    return Container(
-      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 20.h),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              Navigator.pop(context);
-            },
-            child: Container(
-              width: 40.w,
-              height: 40.h,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(
-                Icons.arrow_back,
-                color: Colors.white,
-                size: 20.sp,
-              ),
-            ),
-          ),
-          SizedBox(width: 16.w),
-          Expanded(
-            child: Text(
-              'Pending Deposits',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: _loadDeposits,
-            icon: Icon(
-              Icons.refresh_rounded,
-              color: AppColors.primary,
-              size: 24.sp,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildContent() {
     if (_loading) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return Semantics(
+        label: 'Loading deposits...',
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
           children: [
-            CircularProgressIndicator(
-              color: const Color(0xFFF7931A),
-              strokeWidth: 2.w,
-            ),
-            SizedBox(height: 16.h),
-            Text(
-              'Loading deposits...',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14.sp,
+            for (var i = 0; i < 3; i++)
+              Padding(
+                padding: EdgeInsets.only(bottom: 12.h),
+                child: SabiSkeleton(
+                  height: 168.h,
+                  radius: AppRadius.card,
+                ),
               ),
-            ),
           ],
         ),
       );
@@ -342,82 +247,34 @@ class _UnclaimedDepositsScreenState
 
     if (_error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline_rounded,
-              color: Colors.red,
-              size: 48.sp,
-            ),
-            SizedBox(height: 16.h),
-            Text(
-              'Failed to load deposits',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              _error!,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13.sp,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 16.h),
-            TextButton.icon(
-              onPressed: _loadDeposits,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: SabiEmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Failed to load deposits',
+            message: _error!,
+            actionLabel: 'Retry',
+            onAction: _loadDeposits,
+          ),
         ),
       );
     }
 
     if (_deposits == null || _deposits!.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.check_circle_outline_rounded,
-              color: AppColors.accentGreen,
-              size: 64.sp,
-            ),
-            SizedBox(height: 16.h),
-            Text(
-              'No Pending Deposits',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              'All your on-chain deposits have been claimed',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14.sp,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+      return const Center(
+        child: SabiEmptyState(
+          icon: Icons.check_circle_outline_rounded,
+          title: 'No Pending Deposits',
+          message: 'All your on-chain deposits have been claimed',
         ),
       );
     }
 
     return RefreshIndicator(
       onRefresh: _loadDeposits,
-      color: const Color(0xFFF7931A),
-      backgroundColor: AppColors.surface,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surfaceCard,
       child: ListView.builder(
-        padding: EdgeInsets.all(16.w),
+        padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
         itemCount: _deposits!.length,
         itemBuilder: (context, index) {
           final deposit = _deposits![index];
@@ -429,7 +286,7 @@ class _UnclaimedDepositsScreenState
 
   Widget _buildDepositCard(DepositInfo deposit) {
     String statusText = 'Pending claim';
-    Color statusColor = Colors.orange;
+    Color statusColor = AppColors.accentYellow;
 
     final key = '${deposit.txid}:${deposit.vout}';
     final meta = _claimsMeta[key];
@@ -439,16 +296,16 @@ class _UnclaimedDepositsScreenState
       final attempts = meta['attempts'] ?? 0;
       if (state == 'in_progress') {
         statusText = 'Claim in progress ($attempts attempts)';
-        statusColor = Colors.orange;
+        statusColor = AppColors.accentYellow;
       } else if (state == 'failed') {
         statusText = 'Auto-claim failed (${attempts} attempts)';
-        statusColor = Colors.red;
+        statusColor = AppColors.statusDanger;
       } else if (state == 'claimed') {
         statusText = 'Claimed';
-        statusColor = Colors.green;
+        statusColor = AppColors.statusSuccess;
       } else if (state == 'needs_approval') {
         statusText = 'Fee above auto-claim limit - tap Claim to review';
-        statusColor = Colors.orange;
+        statusColor = AppColors.accentYellow;
       }
       // If there's a lastError and it's failed, show it below
       if (lastError != null && lastError.toString().isNotEmpty && state == 'failed') {
@@ -464,151 +321,177 @@ class _UnclaimedDepositsScreenState
     if (deposit.claimError != null) {
       if (deposit.claimError case DepositClaimError_MaxDepositClaimFeeExceeded _) {
         statusText = 'Fee too high - manual claim needed';
-        statusColor = Colors.orange;
+        statusColor = AppColors.accentYellow;
       } else if (deposit.claimError case DepositClaimError_MissingUtxo _) {
         statusText = 'UTXO not found';
-        statusColor = Colors.red;
+        statusColor = AppColors.statusDanger;
       } else if (deposit.claimError case DepositClaimError_Generic _) {
         statusText = 'Claim failed';
-        statusColor = Colors.red;
+        statusColor = AppColors.statusDanger;
       }
     }
 
-    return Container(
-      margin: EdgeInsets.only(bottom: 12.h),
-      padding: EdgeInsets.all(16.r),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: const Color(0xFFF7931A).withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: EdgeInsets.all(10.r),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF7931A).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Icon(
-                  Icons.currency_bitcoin_rounded,
-                  color: const Color(0xFFF7931A),
-                  size: 24.sp,
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${deposit.amountSats} sats',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      statusText,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12.h),
-          Container(
-            padding: EdgeInsets.all(10.r),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(8.r),
-            ),
-            child: Row(
+    return Padding(
+      padding: EdgeInsets.only(bottom: 12.h),
+      child: SabiCard(
+        padding: EdgeInsets.all(16.w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(
-                  'TX: ',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11.sp,
-                  ),
+                const SabiToneIcon(
+                  icon: Icons.currency_bitcoin_rounded,
+                  tone: SabiTone.orange,
                 ),
+                SizedBox(width: 12.w),
                 Expanded(
-                  child: Text(
-                    '${deposit.txid.substring(0, 8)}...${deposit.txid.substring(deposit.txid.length - 8)}',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.sp,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: deposit.txid));
-                    _showSnack('Transaction ID copied');
-                  },
-                  child: Icon(
-                    Icons.copy_rounded,
-                    color: AppColors.textSecondary,
-                    size: 16.sp,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${deposit.amountSats} sats',
+                        style: AppText.title.copyWith(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        statusText,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-          SizedBox(height: 16.h),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _refundDeposit(deposit),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.orange,
-                    side: const BorderSide(color: Colors.orange),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r),
+            SizedBox(height: 12.h),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    'TX: ',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11.sp,
                     ),
                   ),
-                  child: Text(
-                    'Refund',
-                    style: TextStyle(fontSize: 13.sp),
-                  ),
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => _claimDeposit(deposit),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF7931A),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r),
+                  Expanded(
+                    child: Text(
+                      '${deposit.txid.substring(0, 8)}...${deposit.txid.substring(deposit.txid.length - 8)}',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 11.sp,
+                        fontFamily: 'monospace',
+                      ),
                     ),
                   ),
-                  child: Text(
-                    'Claim',
-                    style: TextStyle(fontSize: 13.sp),
+                  GestureDetector(
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: deposit.txid));
+                      _showSnack('Transaction ID copied');
+                    },
+                    child: Icon(
+                      Icons.copy_rounded,
+                      color: AppColors.textSecondary,
+                      size: 16.sp,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 16.h),
+            Row(
+              children: [
+                Expanded(
+                  child: SabiSecondaryButton(
+                    label: 'Refund',
+                    onPressed: () => _refundDeposit(deposit),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: SabiPrimaryButton(
+                    label: 'Claim',
+                    onPressed: () => _claimDeposit(deposit),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Asks for the Bitcoin address to refund a deposit to. Pops with the
+/// trimmed address, or nothing when cancelled.
+class _RefundSheet extends StatefulWidget {
+  final BigInt amountSats;
+
+  const _RefundSheet({required this.amountSats});
+
+  @override
+  State<_RefundSheet> createState() => _RefundSheetState();
+}
+
+class _RefundSheetState extends State<_RefundSheet> {
+  final _addressController = TextEditingController();
+
+  @override
+  void dispose() {
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Refund Deposit', style: AppText.h2),
+        SizedBox(height: 8.h),
+        Text(
+          'Amount: ${widget.amountSats} sats',
+          style: AppText.body,
+        ),
+        SizedBox(height: 16.h),
+        SabiTextField(
+          controller: _addressController,
+          hint: 'Enter Bitcoin address',
+        ),
+        SizedBox(height: 24.h),
+        SabiPrimaryButton(
+          label: 'Refund',
+          onPressed: () {
+            final address = _addressController.text.trim();
+            if (address.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Enter a valid address')),
+              );
+              return;
+            }
+            Navigator.pop(context, address);
+          },
+        ),
+        SizedBox(height: 10.h),
+        SabiSecondaryButton(
+          label: 'Cancel',
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
     );
   }
 }
@@ -648,74 +531,47 @@ class _ClaimQuoteSheetState extends State<_ClaimQuoteSheet> {
   Widget build(BuildContext context) {
     final quote = widget.quote;
     final instant = quote.instant;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 16.h),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Claim ${quote.amountSats} sats',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              '${quote.confirmations} confirmation${quote.confirmations == 1 ? '' : 's'} so far',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
-            ),
-            SizedBox(height: 16.h),
-            if (instant != null)
-              _option(
-                instant,
-                title: instant.confirmationsRequired == 0 ? 'Instant' : 'Faster',
-                subtitle: 'Credited before the standard wait',
-              ),
-            _option(
-              quote.mature,
-              title: 'Standard',
-              subtitle: 'Lowest fee',
-            ),
-            SizedBox(height: 16.h),
-            SizedBox(
-              width: double.infinity,
-              height: 50.h,
-              child: ElevatedButton(
-                onPressed:
-                    _selected == null
-                        ? null
-                        : () => Navigator.pop(context, _selected),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF7931A),
-                  disabledBackgroundColor: const Color(
-                    0xFFF7931A,
-                  ).withValues(alpha: 0.4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
-                ),
-                child: Text(
-                  _selected == null
-                      ? 'Not ready yet'
-                      : 'Claim for ${_selected!.feeSats} sats fee',
-                  style: TextStyle(color: Colors.white, fontSize: 15.sp),
-                ),
-              ),
-            ),
-            if (_selected == null) ...[
-              SizedBox(height: 8.h),
-              Text(
-                'Check back after the next confirmation (about 10 minutes).',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
-              ),
-            ],
-          ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Claim ${quote.amountSats} sats', style: AppText.h2),
+        SizedBox(height: 4.h),
+        Text(
+          '${quote.confirmations} confirmation${quote.confirmations == 1 ? '' : 's'} so far',
+          style: AppText.caption.copyWith(color: AppColors.textSecondary),
         ),
-      ),
+        SizedBox(height: 16.h),
+        if (instant != null)
+          _option(
+            instant,
+            title: instant.confirmationsRequired == 0 ? 'Instant' : 'Faster',
+            subtitle: 'Credited before the standard wait',
+          ),
+        _option(
+          quote.mature,
+          title: 'Standard',
+          subtitle: 'Lowest fee',
+        ),
+        SizedBox(height: 16.h),
+        SabiPrimaryButton(
+          label:
+              _selected == null
+                  ? 'Not ready yet'
+                  : 'Claim for ${_selected!.feeSats} sats fee',
+          onPressed:
+              _selected == null
+                  ? null
+                  : () => Navigator.pop(context, _selected),
+        ),
+        if (_selected == null) ...[
+          SizedBox(height: 8.h),
+          Text(
+            'Check back after the next confirmation (about 10 minutes).',
+            style: AppText.caption.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ],
     );
   }
 
@@ -739,13 +595,10 @@ class _ClaimQuoteSheetState extends State<_ClaimQuoteSheet> {
           margin: EdgeInsets.only(bottom: 10.h),
           padding: EdgeInsets.all(14.r),
           decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(12.r),
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(AppRadius.nested),
             border: Border.all(
-              color:
-                  selected
-                      ? const Color(0xFFF7931A)
-                      : AppColors.borderColor.withValues(alpha: 0.4),
+              color: selected ? AppColors.textPrimary : AppColors.line,
               width: selected ? 2 : 1,
             ),
           ),
@@ -755,20 +608,12 @@ class _ClaimQuoteSheetState extends State<_ClaimQuoteSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text(title, style: AppText.title),
                     SizedBox(height: 2.h),
                     Text(
                       '$subtitle - $when',
-                      style: TextStyle(
+                      style: AppText.caption.copyWith(
                         color: AppColors.textSecondary,
-                        fontSize: 12.sp,
                       ),
                     ),
                   ],
@@ -780,7 +625,7 @@ class _ClaimQuoteSheetState extends State<_ClaimQuoteSheet> {
                   Text(
                     '${q.isEstimate ? '~' : ''}${q.feeSats} sats fee',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 13.sp,
                       fontWeight: FontWeight.w600,
                     ),
@@ -788,7 +633,7 @@ class _ClaimQuoteSheetState extends State<_ClaimQuoteSheet> {
                   Text(
                     'You get ${q.creditAmountSats}',
                     style: TextStyle(
-                      color: AppColors.accentGreen,
+                      color: AppColors.statusSuccess,
                       fontSize: 12.sp,
                     ),
                   ),

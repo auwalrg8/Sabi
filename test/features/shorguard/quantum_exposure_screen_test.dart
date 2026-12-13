@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/profile_screen.dart';
 import 'package:sabi_wallet/features/shorguard/application/exposure_checker.dart';
@@ -229,10 +230,13 @@ void main() {
   });
 
   testWidgets('Profile menu opens the check', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
     await _pump(
       tester,
       service: FakeShorguardService(),
-      home: const Scaffold(body: ProfileMenuSection()),
+      home: const Scaffold(
+        body: SingleChildScrollView(child: ProfileMenuSection()),
+      ),
     );
 
     expect(find.text('Quantum exposure check'), findsOneWidget);

@@ -358,6 +358,10 @@
   "@navTrade": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
   },
+  "navWallet": "Àpamọ́wọ́",
+  "@navWallet": {
+    "description": "Bottom tab: wallet (balances and transaction history)"
+  },
   "navActivity": "Ìṣẹ̀lẹ̀",
   "@navActivity": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
