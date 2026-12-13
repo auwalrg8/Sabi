@@ -228,7 +228,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
     rememberPeerName(ref, widget.peer);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -578,8 +578,9 @@ class _Composer extends StatelessWidget {
             tooltip: 'Send',
             onPressed: onSend,
             style: IconButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
+              backgroundColor: AppColors.ctaPrimaryBg,
+              foregroundColor: AppColors.ctaPrimaryFg,
+              minimumSize: const Size(48, 48),
             ),
             icon: Icon(Iconsax.send_1, size: 20.sp),
           ),

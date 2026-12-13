@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/profile/presentation/widgets/security_status_card.dart';
 import 'package:sabi_wallet/features/shorguard/application/exposure_checker.dart';
 import 'package:sabi_wallet/features/shorguard/data/shorguard_service.dart';
 import 'package:sabi_wallet/features/shorguard/domain/exposure_report.dart';
@@ -72,6 +75,7 @@ class _QuantumExposureScreenState extends ConsumerState<QuantumExposureScreen> {
       final report = await check();
       if (!mounted) return;
       setState(() => _report = report);
+      _markChecked();
     } on ExposureInputException catch (e) {
       _fail(e.message);
     } on ShorguardException catch (e) {
@@ -82,6 +86,22 @@ class _QuantumExposureScreenState extends ConsumerState<QuantumExposureScreen> {
       _fail('Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _busy = _Busy.none);
+    }
+  }
+
+  /// Counts the check as done on the Profile "Wallet security" card. Only
+  /// the time is stored, never the addresses or the report.
+  Future<void> _markChecked() async {
+    try {
+      await ref
+          .read(secureStorageServiceProvider)
+          .write(
+            key: kQuantumCheckedKey,
+            value: DateTime.now().toUtc().toIso8601String(),
+          );
+      ref.invalidate(walletSecurityProvider);
+    } catch (e) {
+      LoggerService.warn('Could not record the quantum check: ${e.runtimeType}');
     }
   }
 
@@ -143,7 +163,7 @@ class _QuantumExposureScreenState extends ConsumerState<QuantumExposureScreen> {
   Widget build(BuildContext context) {
     final busy = _busy != _Busy.none;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),

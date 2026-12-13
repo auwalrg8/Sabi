@@ -271,11 +271,11 @@ class _SetupTooltipOverlayState extends State<SetupTooltipOverlay>
   Color _getItemColor(String item) {
     switch (item) {
       case 'backup':
-        return const Color(0xFFF94B4B); // Red
+        return AppColors.statusDanger; // Red
       case 'nostr':
-        return const Color(0xFF7A3DFE); // Purple
+        return AppColors.accentPurple; // Purple
       case 'pin':
-        return const Color(0xFF00F2B5); // Green
+        return AppColors.statusSuccess; // Green
       default:
         return Colors.white;
     }

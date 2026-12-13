@@ -54,6 +54,8 @@ class ActivityRows extends ConsumerWidget {
     this.filter = ActivityFilter.all,
     this.limit,
     this.emptyText,
+    this.emptyActionLabel,
+    this.onEmptyAction,
   });
 
   final List<PaymentRecord> payments;
@@ -62,6 +64,10 @@ class ActivityRows extends ConsumerWidget {
   /// Show at most this many rows.
   final int? limit;
   final String? emptyText;
+
+  /// Optional pill under the empty message (e.g. "Receive bitcoin").
+  final String? emptyActionLabel;
+  final VoidCallback? onEmptyAction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,14 +82,16 @@ class ActivityRows extends ConsumerWidget {
     if (shown.isEmpty) {
       return SabiCard(
         key: const ValueKey('activity_empty'),
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 28.h),
+        padding: EdgeInsets.zero,
         child: Center(
-          child: Text(
-            filter == ActivityFilter.all
-                ? (emptyText ?? l10n.noTransactions)
-                : 'No ${filter.label.toLowerCase()} payments yet',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 14.sp),
+          child: SabiEmptyState(
+            icon: Iconsax.receipt_item,
+            message:
+                filter == ActivityFilter.all
+                    ? (emptyText ?? l10n.noTransactions)
+                    : 'No ${filter.label.toLowerCase()} payments yet',
+            actionLabel: emptyActionLabel,
+            onAction: onEmptyAction,
           ),
         ),
       );

@@ -6,9 +6,7 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/onboarding/presentation/screens/backup_choice_screen.dart';
 import 'package:sabi_wallet/features/onboarding/presentation/screens/seed_phrase_screen.dart';
 
@@ -64,7 +62,7 @@ class _BackupRecoveryScreenState extends ConsumerState<BackupRecoveryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -74,10 +72,9 @@ class _BackupRecoveryScreenState extends ConsumerState<BackupRecoveryScreen> {
                 future: _status,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
+                      child: const SabiSkeletonList(count: 3),
                     );
                   }
                   // Only a verified recovery phrase counts as a backup.
@@ -87,57 +84,61 @@ class _BackupRecoveryScreenState extends ConsumerState<BackupRecoveryScreen> {
                     children: [
                       _StatusCard(backedUp: backedUp),
                       SizedBox(height: 20.h),
-                      if (!backedUp) ...[
-                        SabiButton(
-                          label: 'Back up now',
-                          icon: Iconsax.shield_tick,
-                          onPressed: _startBackup,
-                        ),
-                        SizedBox(height: 24.h),
-                      ],
-                      Text('Recovery phrase', style: AppText.title),
-                      SizedBox(height: 10.h),
+                      const SabiSectionLabel('Why back up'),
                       SabiCard(
-                        onTap: _viewPhrase,
-                        child: Row(
-                          children: [
-                            const SabiToneIcon(
-                              icon: Iconsax.key,
-                              tone: SabiTone.purple,
+                        child: Column(
+                          children: const [
+                            _WhyRow(
+                              icon: Iconsax.mobile,
+                              text:
+                                  'Lose or break this phone and the 12 words '
+                                  'bring your wallet back on a new one.',
                             ),
-                            SizedBox(width: 14.w),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'View recovery phrase',
-                                    style: AppText.title,
-                                  ),
-                                  SizedBox(height: 2.h),
-                                  Text(
-                                    'You\'ll need to unlock your phone first',
-                                    style: AppText.caption,
-                                  ),
-                                ],
-                              ),
+                            _WhyRow(
+                              icon: Iconsax.lock_1,
+                              text:
+                                  'Only you hold them. Sabi never sees them '
+                                  'and can\'t recover them for you.',
                             ),
-                            Icon(
-                              Iconsax.arrow_right_3,
-                              size: 18.sp,
-                              color: AppColors.textTertiary,
+                            _WhyRow(
+                              icon: Iconsax.edit_2,
+                              text:
+                                  'Write them on paper, in order, and keep it '
+                                  'somewhere safe and offline.',
+                              last: true,
                             ),
                           ],
                         ),
                       ),
-                      SizedBox(height: 16.h),
-                      const SabiNotice(
-                        icon: Iconsax.info_circle,
-                        tone: SabiTone.neutral,
-                        message:
-                            'Your recovery phrase is the only way to restore '
-                            'your wallet on a new phone. Sabi can\'t recover '
-                            'it for you.',
+                      SizedBox(height: 24.h),
+                      if (!backedUp) ...[
+                        SabiPrimaryButton(
+                          key: const Key('backup_start'),
+                          label: 'Back up now',
+                          icon: Iconsax.shield_tick,
+                          onPressed: _startBackup,
+                        ),
+                        SizedBox(height: 12.h),
+                      ],
+                      // The phrase sits behind the device lock or app PIN.
+                      backedUp
+                          ? SabiPrimaryButton(
+                            key: const Key('backup_show_phrase'),
+                            label: 'Show recovery phrase',
+                            icon: Iconsax.eye,
+                            onPressed: _viewPhrase,
+                          )
+                          : SabiSecondaryButton(
+                            key: const Key('backup_show_phrase'),
+                            label: 'Show recovery phrase',
+                            icon: Iconsax.eye,
+                            onPressed: _viewPhrase,
+                          ),
+                      SizedBox(height: 10.h),
+                      Text(
+                        'You\'ll unlock with your PIN or fingerprint first.',
+                        textAlign: TextAlign.center,
+                        style: AppText.caption,
                       ),
                     ],
                   );
@@ -151,6 +152,29 @@ class _BackupRecoveryScreenState extends ConsumerState<BackupRecoveryScreen> {
   }
 }
 
+class _WhyRow extends StatelessWidget {
+  const _WhyRow({required this.icon, required this.text, this.last = false});
+
+  final IconData icon;
+  final String text;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 14.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20.sp, color: AppColors.textPrimary),
+          SizedBox(width: 12.w),
+          Expanded(child: Text(text, style: AppText.body)),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.backedUp});
 
@@ -158,15 +182,22 @@ class _StatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = backedUp ? SabiTone.green : SabiTone.red;
+    final color = backedUp ? AppColors.statusSuccess : AppColors.statusDanger;
     return SabiCard(
-      borderColor: tone.color.withValues(alpha: 0.4),
       child: Row(
         children: [
-          SabiToneIcon(
-            icon: backedUp ? Iconsax.shield_tick : Iconsax.shield_cross,
-            tone: tone,
-            size: 48.w,
+          Container(
+            width: 48.w,
+            height: 48.w,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              backedUp ? Iconsax.shield_tick : Iconsax.shield_cross,
+              color: color,
+              size: 22.sp,
+            ),
           ),
           SizedBox(width: 14.w),
           Expanded(
@@ -181,8 +212,8 @@ class _StatusCard extends StatelessWidget {
                 Text(
                   backedUp
                       ? 'You wrote down your recovery phrase and checked it.'
-                      : 'If you lose this phone, you lose your money. Back '
-                          'up your recovery phrase now.',
+                      : 'Take two minutes to write down your recovery '
+                          'phrase. It keeps your money safe.',
                   style: AppText.caption,
                 ),
               ],

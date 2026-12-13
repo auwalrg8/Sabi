@@ -5,7 +5,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_settings.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_prefs.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';

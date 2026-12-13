@@ -570,7 +570,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         if (!didPop) _goBack();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: SafeArea(
           child: Column(
             children: [

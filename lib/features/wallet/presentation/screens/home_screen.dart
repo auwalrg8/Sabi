@@ -514,7 +514,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: IndexedStack(
           index: _currentIndex,
           children: [
@@ -844,12 +844,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                     final paymentsAsync = ref.watch(recentTransactionsProvider);
                     return paymentsAsync.when(
                       loading:
-                          () => const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: CircularProgressIndicator.adaptive(),
-                            ),
-                          ),
+                          () => const SabiSkeletonList(count: 4),
                       error:
                           (_, __) => ActivityRows(
                             payments: const [],
@@ -860,6 +855,9 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                             payments: payments,
                             filter: _filter,
                             limit: 5,
+                            emptyActionLabel: 'Receive bitcoin',
+                            onEmptyAction:
+                                () => showReceiveOptionsSheet(context),
                           ),
                     );
                   },

@@ -28,7 +28,7 @@ class TransactionsScreen extends ConsumerWidget {
         pendingAsync.valueOrNull ?? const <PendingPaymentRecord>[];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -92,7 +92,7 @@ class TransactionsScreen extends ConsumerWidget {
                         final amountColor =
                             isInbound
                                 ? AppColors.accentGreen
-                                : const Color(0xFFE6E6F0);
+                                : AppColors.textPrimary;
                         final amountPrefix = isInbound ? '+' : '-';
 
                         final timeStr = date_utils.formatTransactionTime(
@@ -170,7 +170,9 @@ class TransactionsScreen extends ConsumerWidget {
                               textAlign: TextAlign.center,
                             ),
                             SizedBox(height: 16.h),
-                            ElevatedButton(
+                            SabiPrimaryButton(
+                              label: 'Retry',
+                              expand: false,
                               onPressed:
                                   () =>
                                       ref
@@ -179,10 +181,6 @@ class TransactionsScreen extends ConsumerWidget {
                                                 .notifier,
                                           )
                                           .refresh(),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                              ),
-                              child: const Text('Retry'),
                             ),
                           ],
                         ),

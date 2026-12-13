@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_motion.dart';
+
+export 'app_motion.dart';
 
 /// Font families bundled in pubspec.yaml.
 class AppFonts {
@@ -129,6 +132,17 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.bgCanvas,
       canvasColor: AppColors.bgCanvas,
+      // Shared motion spec: screens slide in from the right on every
+      // platform (see AppMotion).
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SabiPageTransitionsBuilder(),
+          TargetPlatform.iOS: SabiPageTransitionsBuilder(),
+          TargetPlatform.macOS: SabiPageTransitionsBuilder(),
+          TargetPlatform.windows: SabiPageTransitionsBuilder(),
+          TargetPlatform.linux: SabiPageTransitionsBuilder(),
+        },
+      ),
       // No divider lines: sections are separated by spacing and the
       // canvas / card contrast.
       dividerColor: Colors.transparent,

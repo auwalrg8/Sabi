@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_buttons.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 
 /// Recover funds that left the wallet balance (Breez SDK 0.27+).
@@ -101,9 +102,9 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
@@ -378,27 +379,6 @@ class _PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52.h,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.r),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 15.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
+    return SabiPrimaryButton(label: label, onPressed: onPressed);
   }
 }

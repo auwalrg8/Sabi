@@ -4,7 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
-import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_buttons.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/home_screen.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -44,7 +44,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          backgroundColor: AppColors.accentRed,
+          backgroundColor: AppColors.statusDanger,
           content: Text(
             'We couldn\'t create your wallet. Check your internet '
             'connection and try again.',
@@ -64,7 +64,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 16.h),
@@ -89,26 +89,27 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
               ),
               const _Point(
                 icon: Iconsax.receipt_2,
-                tone: SabiTone.purple,
+                tone: SabiTone.neutral,
                 title: 'Pay your bills',
                 body: 'Airtime, data, electricity and cable TV.',
               ),
               const _Point(
                 icon: Iconsax.shield_tick,
-                tone: SabiTone.green,
+                tone: SabiTone.neutral,
                 title: 'Only you hold the keys',
                 body: 'Your wallet lives on this phone, not with us.',
               ),
               const Spacer(),
-              SabiButton(
+              SabiPrimaryButton(
+                key: const ValueKey('entry_get_started'),
                 label: _isLoading ? 'Creating your wallet…' : 'Get started',
                 loading: _isLoading,
                 onPressed: _createNewWallet,
               ),
               SizedBox(height: 10.h),
-              SabiButton(
+              SabiSecondaryButton(
+                key: const ValueKey('entry_restore'),
                 label: 'I already have a wallet',
-                secondary: true,
                 onPressed: _isLoading ? null : _restoreWallet,
               ),
             ],

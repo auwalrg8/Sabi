@@ -239,7 +239,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   Widget build(BuildContext context) {
     final shareData = _currentShareData;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [

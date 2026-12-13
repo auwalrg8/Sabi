@@ -18,7 +18,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final notifier = ref.read(notificationPreferencesProvider.notifier);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [

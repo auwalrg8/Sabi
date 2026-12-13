@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
@@ -112,7 +111,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _close,
@@ -128,7 +127,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen>
                     FadeTransition(
                       opacity: _fadeAnimation,
                       child: const SabiResultBadge(
-                        icon: Iconsax.arrow_down,
+                        icon: Icons.check_rounded,
                         tone: SabiTone.green,
                       ),
                     ),

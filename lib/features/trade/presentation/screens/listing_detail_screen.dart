@@ -296,7 +296,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     final posted = formatRelativeTime(l.publishedAt ?? l.createdAt);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [

@@ -107,12 +107,7 @@ class _WalletTabScreenState extends ConsumerState<WalletTabScreen> {
                       limit: 30,
                     ),
                 loading:
-                    () => const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(
-                        child: CircularProgressIndicator.adaptive(),
-                      ),
-                    ),
+                    () => const SabiSkeletonList(count: 4),
                 error:
                     (_, __) =>
                         ActivityRows(payments: const [], filter: _filter),

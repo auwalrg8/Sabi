@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_motion.dart';
 
 /// Crisp white stadium pill with near-black text: the one main action on a
 /// screen (Continue, Send, Allow camera, ...).
@@ -155,12 +156,12 @@ class _SabiPillButtonState extends State<SabiPillButton> {
                 }
                 : null,
         child: AnimatedScale(
-          scale: _pressed ? 0.97 : 1,
-          duration: const Duration(milliseconds: 110),
+          scale: _pressed ? AppMotion.pressScale : 1,
+          duration: AppMotion.of(context, AppMotion.press),
           curve: Curves.easeOut,
           child: AnimatedOpacity(
-            opacity: _pressed ? 0.82 : 1,
-            duration: const Duration(milliseconds: 110),
+            opacity: _pressed ? AppMotion.pressOpacity : 1,
+            duration: AppMotion.of(context, AppMotion.press),
             child: Container(
               width: widget.expand ? double.infinity : null,
               height: 54.h,

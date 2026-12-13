@@ -117,7 +117,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       (_, next) => _handleSectionRequest(next),
     );
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -149,8 +149,11 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                 MarketplaceSection.browse => _BrowseView(
                   search: _search,
                   onOpen: _openListing,
+                  onSell: _sell,
                 ),
-                MarketplaceSection.saved => const SavedListingsView(),
+                MarketplaceSection.saved => SavedListingsView(
+                  onBrowse: () => _select(MarketplaceSection.browse),
+                ),
                 MarketplaceSection.messages => const MessagesView(),
                 MarketplaceSection.mine => MyListingsView(onCreate: _sell),
               },
@@ -226,10 +229,15 @@ class MarketplaceSubNav extends StatelessWidget {
 }
 
 class _BrowseView extends ConsumerWidget {
-  const _BrowseView({required this.search, required this.onOpen});
+  const _BrowseView({
+    required this.search,
+    required this.onOpen,
+    this.onSell,
+  });
 
   final TextEditingController search;
   final ValueChanged<MarketplaceListing> onOpen;
+  final VoidCallback? onSell;
 
   Future<void> _editLocation(
     BuildContext context,
@@ -391,7 +399,9 @@ class _BrowseView extends ConsumerWidget {
         slivers.add(
           SliverPadding(
             padding: padding,
-            sliver: SliverToBoxAdapter(child: _EmptyState(filtered: filtered)),
+            sliver: SliverToBoxAdapter(
+              child: _EmptyState(filtered: filtered, onSell: onSell),
+            ),
           ),
         );
       }
@@ -593,34 +603,25 @@ class _LocationSheetState extends State<_LocationSheet> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.filtered});
+  const _EmptyState({required this.filtered, this.onSell});
 
   /// A category, search or location filter is active.
   final bool filtered;
+  final VoidCallback? onSell;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(top: 30.h),
-      child: Column(
-        children: [
-          const SabiToneIcon(icon: Iconsax.shop, tone: SabiTone.neutral),
-          SizedBox(height: 14.h),
-          Text(
-            filtered ? 'No listings found' : 'No listings yet',
-            style: AppText.title,
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            filtered
-                ? 'Try another category, search or location, or be the first '
-                    'to sell.'
-                : 'Be the first to sell.',
-            textAlign: TextAlign.center,
-            style: AppText.body,
-          ),
-        ],
-      ),
+    return SabiEmptyState(
+      key: const ValueKey('marketplace_empty'),
+      icon: Iconsax.shop,
+      title: filtered ? 'No listings found' : 'No listings yet',
+      message:
+          filtered
+              ? 'Try another category, search or location, or be the first '
+                  'to sell.'
+              : 'Be the first to sell.',
+      actionLabel: 'Sell something',
+      onAction: onSell,
     );
   }
 }

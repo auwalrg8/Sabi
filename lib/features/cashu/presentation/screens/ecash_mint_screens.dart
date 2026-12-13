@@ -28,7 +28,7 @@ class EcashMintRiskNotice extends StatelessWidget {
 
 Widget _page(BuildContext context, String title, List<Widget> children) =>
     Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [

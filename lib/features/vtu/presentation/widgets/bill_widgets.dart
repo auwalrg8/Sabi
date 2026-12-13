@@ -99,7 +99,7 @@ class BillScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -283,7 +283,7 @@ class BillBrandMark extends StatelessWidget {
     final s = size ?? 40.w;
     final onColor =
         color.computeLuminance() > 0.45
-            ? const Color(0xFF14110A)
+            ? AppColors.ctaPrimaryFg
             : Colors.white;
     return Container(
       width: s,
@@ -541,10 +541,7 @@ class _BillQuoteCardState extends State<BillQuoteCard> {
               ],
             ),
           ],
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.h),
-            child: const Divider(height: 1, color: AppColors.line),
-          ),
+          SizedBox(height: 14.h),
           Row(
             children: [
               Expanded(child: Text('You pay', style: AppText.label)),

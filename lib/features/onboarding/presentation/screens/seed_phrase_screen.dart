@@ -13,6 +13,7 @@ import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_controls.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_feedback.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -109,10 +110,13 @@ class _SeedPhraseScreenState extends ConsumerState<SeedPhraseScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+      return Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        body: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(20.w),
+            child: const SabiSkeletonList(count: 6),
+          ),
         ),
       );
     }
@@ -216,7 +220,7 @@ class _PhraseCard extends StatelessWidget {
           if (!revealed)
             Positioned.fill(
               child: Material(
-                color: AppColors.surface.withValues(alpha: 0.55),
+                color: AppColors.surfaceCard.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -343,7 +347,7 @@ class _VerifyBackupScreenState extends ConsumerState<VerifyBackupScreen> {
         behavior: SnackBarBehavior.floating,
         content: Text(
           'Backup checked. Your wallet is protected.',
-          style: TextStyle(color: AppColors.onPrimary),
+          style: TextStyle(color: AppColors.textPrimary),
         ),
       ),
     );

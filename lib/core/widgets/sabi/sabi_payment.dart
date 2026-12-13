@@ -511,7 +511,7 @@ class SabiDetailsCard extends StatelessWidget {
               ),
             ),
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.line),
+            if (i > 0) SizedBox(height: 2.h),
             _DetailLine(row: rows[i]),
           ],
         ],
@@ -564,19 +564,24 @@ class _DetailLine extends StatelessWidget {
   }
 }
 
-/// Badge with soft concentric rings, used at the top of result screens
-/// ("Payment sent", "Payment received").
+/// Result badge at the top of success screens ("Payment sent",
+/// "Payment received", bill paid): the badge pops in, its icon fades in,
+/// then two soft rings pulse out and it rests. Static with reduce motion
+/// or when [animate] is false.
 class SabiResultBadge extends StatefulWidget {
   const SabiResultBadge({
     super.key,
     required this.icon,
-    this.tone = SabiTone.orange,
+    this.tone = SabiTone.green,
     this.animate = true,
   });
 
   final IconData icon;
   final SabiTone tone;
   final bool animate;
+
+  /// Whole animation: pop-in then two ring pulses.
+  static const Duration duration = Duration(milliseconds: 1400);
 
   @override
   State<SabiResultBadge> createState() => _SabiResultBadgeState();
@@ -586,13 +591,20 @@ class _SabiResultBadgeState extends State<SabiResultBadge>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2400),
+    duration: SabiResultBadge.duration,
   );
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.animate) _controller.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (widget.animate && !AppMotion.reduced(context)) {
+      _controller.forward();
+    } else {
+      _controller.value = 1;
+    }
   }
 
   @override
@@ -606,44 +618,60 @@ class _SabiResultBadgeState extends State<SabiResultBadge>
     final color = widget.tone.color;
     final box = 168.w;
     final core = 76.w;
-    return SizedBox(
-      width: box,
-      height: box,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          final t = widget.animate ? _controller.value : 0.0;
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              for (var i = 0; i < 3; i++)
-                _ring(color, core, box, ((t + i / 3) % 1.0)),
-              Container(
-                width: core,
-                height: core,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.45),
-                      blurRadius: 28,
-                      spreadRadius: 2,
+    return Semantics(
+      image: true,
+      label: 'Success',
+      child: SizedBox(
+        width: box,
+        height: box,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final t = _controller.value;
+            // 0 - 0.35: pop in. 0.35 - 1: two ring pulses.
+            final pop = Curves.easeOutBack.transform((t / 0.35).clamp(0, 1));
+            final iconIn = ((t - 0.15) / 0.25).clamp(0.0, 1.0);
+            final rings = ((t - 0.35) / 0.65).clamp(0.0, 1.0);
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                if (rings > 0 && rings < 1)
+                  for (var i = 0; i < 2; i++)
+                    _ring(color, core, box, ((rings * 2 - i * 0.5) % 1.0)),
+                Transform.scale(
+                  scale: 0.6 + 0.4 * pop,
+                  child: Container(
+                    key: const ValueKey('result_badge_core'),
+                    width: core,
+                    height: core,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color,
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.35),
+                          blurRadius: 24,
+                          spreadRadius: 1,
+                        ),
+                      ],
                     ),
-                  ],
+                    child: Opacity(
+                      opacity: iconIn,
+                      child: Icon(
+                        widget.icon,
+                        size: core * 0.46,
+                        color:
+                            widget.tone == SabiTone.orange
+                                ? AppColors.onPrimary
+                                : AppColors.background,
+                      ),
+                    ),
+                  ),
                 ),
-                child: Icon(
-                  widget.icon,
-                  size: core * 0.46,
-                  color:
-                      widget.tone == SabiTone.orange
-                          ? AppColors.onPrimary
-                          : AppColors.background,
-                ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -725,11 +753,11 @@ class SabiQrCard extends StatelessWidget {
                           errorCorrectionLevel: QrErrorCorrectLevel.M,
                           eyeStyle: const QrEyeStyle(
                             eyeShape: QrEyeShape.square,
-                            color: Color(0xFF0B0B16),
+                            color: AppColors.bgCanvas,
                           ),
                           dataModuleStyle: const QrDataModuleStyle(
                             dataModuleShape: QrDataModuleShape.square,
-                            color: Color(0xFF0B0B16),
+                            color: AppColors.bgCanvas,
                           ),
                           errorStateBuilder:
                               (context, error) => Center(

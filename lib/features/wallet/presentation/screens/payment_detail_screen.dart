@@ -164,7 +164,7 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
     final fiat = _fiatLabel(payment.amountSats);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: Stack(
         children: [
           SafeArea(

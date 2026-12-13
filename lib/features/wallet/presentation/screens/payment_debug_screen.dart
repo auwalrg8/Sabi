@@ -12,7 +12,7 @@ class PaymentDebugScreen extends ConsumerWidget {
     final paymentsAsync = ref.watch(allPaymentsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         title: const Text('Payment Debug Info'),

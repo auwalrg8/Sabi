@@ -51,7 +51,7 @@ class OnboardingScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -65,10 +65,7 @@ class OnboardingScaffold extends StatelessWidget {
             if (bottom != null)
               Container(
                 padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
-                decoration: const BoxDecoration(
-                  color: AppColors.background,
-                  border: Border(top: BorderSide(color: AppColors.line)),
-                ),
+                color: AppColors.bgCanvas,
                 child: bottom,
               ),
           ],
@@ -85,7 +82,7 @@ class OnboardingIntro extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.body,
-    this.tone = SabiTone.orange,
+    this.tone = SabiTone.neutral,
   });
 
   final IconData icon;
@@ -129,10 +126,7 @@ class OnboardingCheckTile extends StatelessWidget {
         checked: checked,
         child: SabiCard(
           padding: EdgeInsets.all(14.w),
-          borderColor:
-              checked
-                  ? AppColors.primary.withValues(alpha: 0.5)
-                  : AppColors.line,
+          color: checked ? AppColors.surfaceElevated : AppColors.surfaceCard,
           onTap: () {
             HapticFeedback.selectionClick();
             onChanged(!checked);
@@ -145,10 +139,14 @@ class OnboardingCheckTile extends StatelessWidget {
                 width: 22.w,
                 height: 22.w,
                 decoration: BoxDecoration(
-                  color: checked ? AppColors.primary : Colors.transparent,
+                  color:
+                      checked ? AppColors.statusSuccess : Colors.transparent,
                   borderRadius: BorderRadius.circular(7.r),
                   border: Border.all(
-                    color: checked ? AppColors.primary : AppColors.lineStrong,
+                    color:
+                        checked
+                            ? AppColors.statusSuccess
+                            : AppColors.textSecondary,
                     width: 1.5,
                   ),
                 ),
@@ -157,7 +155,7 @@ class OnboardingCheckTile extends StatelessWidget {
                         ? Icon(
                           Icons.check_rounded,
                           size: 16.sp,
-                          color: AppColors.onPrimary,
+                          color: AppColors.textPrimary,
                         )
                         : null,
               ),
@@ -260,9 +258,8 @@ class _SeedWord extends StatelessWidget {
       height: 42.h,
       padding: EdgeInsets.symmetric(horizontal: 12.w),
       decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: AppColors.line),
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadius.nested.r),
       ),
       child: Row(
         children: [
@@ -270,7 +267,7 @@ class _SeedWord extends StatelessWidget {
             width: 22.w,
             child: Text(
               '$index',
-              style: AppText.caption.copyWith(color: AppColors.textMuted),
+              style: AppText.caption.copyWith(color: AppColors.textSecondary),
             ),
           ),
           Expanded(

@@ -52,7 +52,7 @@ class VtuSuccessScreen extends StatelessWidget {
         if (!didPop) _done(context);
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: SafeArea(
           child: Column(
             children: [

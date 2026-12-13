@@ -129,7 +129,7 @@ class SabiHeaderButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14.r),
           ),
           onTap: onTap,
-          child: Icon(icon, color: const Color(0xFFD6D6E4), size: 20.sp),
+          child: Icon(icon, color: AppColors.textPrimary, size: 20.sp),
         ),
       ),
     );

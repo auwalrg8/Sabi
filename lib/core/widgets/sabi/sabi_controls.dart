@@ -98,7 +98,7 @@ class SabiActionTile extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 24.sp,
-                color: primary ? AppColors.onPrimary : const Color(0xFFD6D6E4),
+                color: primary ? AppColors.onPrimary : AppColors.textPrimary,
               ),
             ),
             SizedBox(height: 8.h),
@@ -107,7 +107,7 @@ class SabiActionTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: const Color(0xFFC9C9DA),
+                color: AppColors.textSecondary,
                 fontSize: 12.sp,
                 fontWeight: FontWeight.w500,
               ),
@@ -184,7 +184,7 @@ class SabiActivityRow extends StatelessWidget {
               Text(
                 amount,
                 style: TextStyle(
-                  color: amountColor ?? const Color(0xFFE6E6F0),
+                  color: amountColor ?? AppColors.textPrimary,
                   fontSize: 14.sp,
                   fontWeight: FontWeight.w700,
                 ),

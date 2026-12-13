@@ -22,6 +22,8 @@ Future<T?> showSabiBottomSheet<T>({
     isScrollControlled: true,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
+    // Slides up ~300ms with a slight spring; instant with reduce motion.
+    sheetAnimationStyle: AppMotion.sheetStyle(context),
     backgroundColor: AppColors.surfaceCard,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(

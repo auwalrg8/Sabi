@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
+import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/services/notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -57,36 +59,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _clearAll() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showSabiConfirmSheet(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: const Text(
-              'Clear All Notifications',
-              style: TextStyle(color: Colors.white),
-            ),
-            content: const Text(
-              'Are you sure you want to clear all notifications?',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text(
-                  'Clear All',
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-            ],
-          ),
+      icon: Icons.notifications_off_outlined,
+      title: 'Clear all notifications?',
+      body: 'This removes every notification from this phone.',
+      confirmLabel: 'Clear all',
     );
 
-    if (confirm == true) {
+    if (confirm) {
       await NotificationService.clearAll();
       _loadNotifications();
     }
@@ -95,7 +76,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -103,46 +84,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             Expanded(
               child:
                   _isLoading
-                      ? const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primary,
-                        ),
+                      ? Padding(
+                        padding: EdgeInsets.all(20.w),
+                        child: const SabiSkeletonList(count: 5),
                       )
                       : _notifications.isEmpty
                       ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.notifications_off_outlined,
-                              size: 80.sp,
-                              color: AppColors.textSecondary.withValues(
-                                alpha: .3,
-                              ),
-                            ),
-                            SizedBox(height: 16.h),
-                            Text(
-                              'No notifications',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            SizedBox(height: 8.h),
-                            Text(
-                              'You\'re all caught up!',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 13.sp,
-                              ),
-                            ),
-                          ],
+                        child: SabiEmptyState(
+                          key: const ValueKey('notifications_empty'),
+                          icon: Icons.notifications_none_rounded,
+                          title: 'No notifications',
+                          message: 'You\'re all caught up!',
+                          actionLabel: 'Back to Home',
+                          onAction: () => Navigator.maybePop(context),
                         ),
                       )
                       : RefreshIndicator(
-                        backgroundColor: AppColors.surface,
-                        color: AppColors.primary,
+                        backgroundColor: AppColors.surfaceCard,
+                        color: AppColors.textPrimary,
                         onRefresh: _loadNotifications,
                         child: ListView.builder(
                           padding: EdgeInsets.symmetric(
@@ -171,7 +130,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
             onPressed: () => Navigator.pop(context),
           ),
           SizedBox(width: 10.w),
@@ -188,8 +148,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             Container(
               padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
               decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(12.r),
+                color: AppColors.surfaceElevated,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               child: Text(
                 unreadCount.toString(),
@@ -265,11 +225,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         break;
       case 'payment_sent':
         icon = Icons.arrow_upward_rounded;
-        iconColor = const Color(0xFFFF4D4F);
+        iconColor = AppColors.textPrimary;
         break;
       default:
         icon = Icons.info_outline;
-        iconColor = AppColors.primary;
+        iconColor = AppColors.textPrimary;
     }
 
     return Dismissible(
@@ -279,8 +239,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         margin: EdgeInsets.only(bottom: 12.h),
         padding: EdgeInsets.symmetric(horizontal: 20.w),
         decoration: BoxDecoration(
-          color: Colors.red,
-          borderRadius: BorderRadius.circular(16.r),
+          color: AppColors.statusDanger,
+          borderRadius: BorderRadius.circular(AppRadius.card.r),
         ),
         alignment: Alignment.centerRight,
         child: const Icon(Icons.delete_outline, color: Colors.white),
@@ -298,16 +258,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           decoration: BoxDecoration(
             color:
                 notification.isRead
-                    ? AppColors.surface
-                    : AppColors.surface.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(
-              color:
-                  notification.isRead
-                      ? Colors.transparent
-                      : AppColors.primary.withValues(alpha: 0.3),
-              width: 1.w,
-            ),
+                    ? AppColors.surfaceCard
+                    : AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(AppRadius.card.r),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,7 +269,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 width: 48.w,
                 height: 48.h,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.1),
+                  color:
+                      iconColor == AppColors.textPrimary
+                          ? AppColors.surfaceElevated
+                          : iconColor.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: iconColor, size: 24.sp),
@@ -346,7 +302,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             width: 8.w,
                             height: 8.w,
                             decoration: const BoxDecoration(
-                              color: AppColors.primary,
+                              color: AppColors.statusSuccess,
                               shape: BoxShape.circle,
                             ),
                           ),

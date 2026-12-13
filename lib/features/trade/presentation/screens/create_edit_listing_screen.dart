@@ -487,7 +487,7 @@ class _CreateEditListingScreenState
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         body: SafeArea(
           child: Column(
             children: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
@@ -33,11 +34,21 @@ void main() {
     tester,
   ) async {
     _usePhoneSize(tester);
-    await tester.pumpWidget(_app(const Scaffold(body: ProfileMenuSection())));
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(
+      _app(
+        const Scaffold(body: SingleChildScrollView(child: ProfileMenuSection())),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Backup & recovery'), findsOneWidget);
     expect(find.text('Ecash (beta)'), findsNothing);
+    // The row stays visible but only explains that ecash is coming.
+    expect(find.text('Soon'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile_row_ecash')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ecash_sheet')), findsOneWidget);
+    expect(find.byType(EcashBetaScreen), findsNothing);
   });
 
   testWidgets('Ecash screen shows the beta label and mints via Lightning', (
