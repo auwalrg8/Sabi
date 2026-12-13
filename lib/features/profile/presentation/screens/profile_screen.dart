@@ -18,6 +18,7 @@ import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/shorguard/presentation/screens/quantum_exposure_screen.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
@@ -75,12 +76,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         _nostrNsec = nsec;
       });
 
-      if (npub == null) return;
       final profileService = nostr_v2.NostrProfileService();
+      // Force reinit to pick up any newly created/imported/removed keys, and
+      // share it with Trade so Sell and chat never ask for an identity that
+      // already exists.
+      await syncNostrIdentity(ref);
+      if (npub == null || !mounted) return;
       final relayPool = nostr_v2.RelayPoolManager();
-      // Force reinit to pick up any newly created/imported keys.
-      await profileService.init(force: true);
-      if (!mounted) return;
       setState(() {
         _nostrProfile = profileService.currentProfile ?? _nostrProfile;
         _relaysConnected = relayPool.connectedCount;

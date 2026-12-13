@@ -59,10 +59,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
-  // Tabs: 0 Home, 1 Trade, 2 Activity, 3 Profile.
+  // Tabs: 0 Home, 1 Wallet, 2 Trade, 3 Profile. Wallet hosts the
+  // transaction history (formerly the Activity tab).
   static const _homeTab = 0;
-  static const _tradeTab = 1;
-  static const _activityTab = 2;
+  static const _walletTab = 1;
+  static const _tradeTab = 2;
   static const _profileTab = 3;
 
   int _currentIndex = _homeTab;
@@ -469,7 +470,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     switch (index) {
       case _tradeTab:
         return const MarketplaceScreen();
-      case _activityTab:
+      case _walletTab:
         return const TransactionsScreen(showBackButton: false);
       case _profileTab:
         return const ProfileScreen(showBackButton: false);
@@ -536,12 +537,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onToggleBalance:
                     () =>
                         setState(() => _isBalanceVisible = !_isBalanceVisible),
-                onOpenActivity: () => _selectTab(_activityTab),
+                onOpenActivity: () => _selectTab(_walletTab),
                 onOpenProfile: () => _selectTab(_profileTab),
               ),
             ),
+            _buildTab(_walletTab),
             _buildTab(_tradeTab),
-            _buildTab(_activityTab),
             _buildTab(_profileTab),
           ],
         ),
@@ -555,15 +556,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               label: l10n.navHome,
             ),
             SabiTabItem(
+              icon: Iconsax.wallet_2,
+              activeIcon: Iconsax.wallet_25,
+              label: l10n.navWallet,
+            ),
+            SabiTabItem(
               icon: Iconsax.shop,
               activeIcon: Iconsax.shop5,
               label: l10n.navTrade,
               badgeCount: unreadMessages,
-            ),
-            SabiTabItem(
-              icon: Iconsax.activity,
-              activeIcon: Iconsax.activity5,
-              label: l10n.navActivity,
             ),
             SabiTabItem(
               icon: Iconsax.profile_circle,

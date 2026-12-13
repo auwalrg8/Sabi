@@ -525,6 +525,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navTrade => 'Trade';
 
   @override
+  String get navWallet => 'Wallet';
+
+  @override
   String get navActivity => 'Activity';
 
   @override

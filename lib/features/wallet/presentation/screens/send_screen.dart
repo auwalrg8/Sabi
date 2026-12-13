@@ -303,7 +303,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _selectRecipientFromInput(scannedCode);
       }
     } catch (e) {
-      _showSnack('QR Scanner error: $e');
+      LoggerService.warn('QR scanner failed: ${e.runtimeType}');
+      _showSnack('Couldn\'t open the scanner. Paste the invoice or address instead.');
     }
   }
 
@@ -360,7 +361,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _bitcoinFeeError = e.toString().replaceAll('Exception: ', '');
+          _bitcoinFeeError = BreezSparkService.getUserFriendlyErrorMessage(e);
           _loadingBitcoinFees = false;
         });
       }
@@ -480,7 +481,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         errorMessage: e.toString(),
         recipientName: _recipient?.name,
       );
-      _showSnack('Send failed: $friendly');
+      _showSnack(friendly);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }

@@ -524,6 +524,9 @@ class AppLocalizationsYo extends AppLocalizations {
   String get navTrade => 'Ìṣòwò';
 
   @override
+  String get navWallet => 'Àpamọ́wọ́';
+
+  @override
   String get navActivity => 'Ìṣẹ̀lẹ̀';
 
   @override

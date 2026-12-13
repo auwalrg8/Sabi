@@ -240,6 +240,10 @@
   "@navTrade": {
     "description": "Bottom tab: trade / marketplace"
   },
+  "navWallet": "Wallet",
+  "@navWallet": {
+    "description": "Bottom tab: wallet (balances and transaction history)"
+  },
   "navActivity": "Activity",
   "@navActivity": {
     "description": "Bottom tab: transaction history"

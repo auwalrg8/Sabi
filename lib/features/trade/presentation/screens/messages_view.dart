@@ -7,6 +7,7 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
+import 'package:sabi_wallet/features/trade/domain/listing_mention.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/peer_avatar.dart';
 
@@ -132,10 +133,18 @@ class ConversationTile extends ConsumerWidget {
     final c = conversation;
     final last = c.last;
     rememberPeerName(ref, c.peer);
+    // Listing links (`nostr:naddr1…`) are noise in a one-line preview.
+    final parsed = parseListingMentions(last.content);
+    final body =
+        parsed.text.isNotEmpty
+            ? parsed.text
+            : parsed.hasMentions
+            ? 'Shared a listing'
+            : last.content;
     final preview = switch (last.status) {
-      ChatStatus.failed => 'Not sent: ${last.content}',
-      _ when last.outgoing => 'You: ${last.content}',
-      _ => last.content,
+      ChatStatus.failed => 'Not sent: $body',
+      _ when last.outgoing => 'You: $body',
+      _ => body,
     };
     final listingTitle = c.listing?.title;
 

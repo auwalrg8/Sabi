@@ -6,7 +6,6 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_onboarding_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
-import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// What the identity is needed for (only changes the explanation).
 enum IdentityPurpose { sell, chat }
@@ -21,6 +20,11 @@ Future<MarketplaceIdentity?> ensureSigningIdentity(
   IdentityPurpose purpose = IdentityPurpose.sell,
 }) async {
   var identity = await ref.read(marketplaceIdentityProvider.future);
+  if (identity.hasIdentity && identity.canSign) return identity;
+  // The cached value may predate an identity created in Profile (or
+  // elsewhere) since Trade was first opened: re-read the stored keys before
+  // asking the user to set one up.
+  identity = await syncNostrIdentity(ref);
   if (identity.hasIdentity && identity.canSign) return identity;
   if (!context.mounted) return null;
 
@@ -92,8 +96,6 @@ Future<MarketplaceIdentity?> ensureSigningIdentity(
   if (done != true) return null;
   // The onboarding screen saves keys through the legacy NostrService; reload
   // them into NostrProfileService (same as the Profile screen does).
-  await NostrProfileService().init(force: true);
-  ref.invalidate(marketplaceIdentityProvider);
-  identity = await ref.read(marketplaceIdentityProvider.future);
+  identity = await syncNostrIdentity(ref);
   return identity.hasIdentity && identity.canSign ? identity : null;
 }

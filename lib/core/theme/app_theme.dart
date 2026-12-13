@@ -17,6 +17,14 @@ class AppRadius {
   static double get md => 16.r;
   static double get lg => 20.r;
   static double get xl => 24.r;
+
+  /// Primary cards and modal bottom sheets.
+  static const double card = 24;
+
+  /// Cards nested in a card, inputs, list tiles inside sheets.
+  static const double nested = 18;
+
+  /// Stadium: primary / secondary buttons and filter chips.
   static const double pill = 999;
 }
 
@@ -90,13 +98,25 @@ class AppText {
 class AppTheme {
   static ThemeData get dark {
     const scheme = ColorScheme.dark(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      secondary: AppColors.accentGreen,
-      surface: AppColors.surface,
+      // Material's "primary" drives default buttons, switches, focus and
+      // selection: white in the calm dark style. Bitcoin orange stays the
+      // brand accent ([AppColors.accentOrange]) and is used sparingly.
+      primary: AppColors.ctaPrimaryBg,
+      onPrimary: AppColors.ctaPrimaryFg,
+      secondary: AppColors.accentOrange,
+      onSecondary: AppColors.onPrimary,
+      surface: AppColors.surfaceCard,
       onSurface: AppColors.textPrimary,
-      error: AppColors.accentRed,
+      surfaceContainerHighest: AppColors.surfaceElevated,
+      error: AppColors.statusDanger,
       outline: AppColors.lineStrong,
+      outlineVariant: Colors.transparent,
+    );
+
+    const pillShape = StadiumBorder();
+    const buttonText = TextStyle(
+      fontFamily: AppFonts.body,
+      fontWeight: FontWeight.w700,
     );
 
     return ThemeData(
@@ -104,14 +124,22 @@ class AppTheme {
       brightness: Brightness.dark,
       fontFamily: AppFonts.body,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.background,
-      canvasColor: AppColors.background,
-      dividerColor: AppColors.line,
+      scaffoldBackgroundColor: AppColors.bgCanvas,
+      canvasColor: AppColors.bgCanvas,
+      // No divider lines: sections are separated by spacing and the
+      // canvas / card contrast.
+      dividerColor: Colors.transparent,
+      dividerTheme: const DividerThemeData(
+        color: Colors.transparent,
+        thickness: 0,
+      ),
       splashFactory: InkSparkle.splashFactory,
+      highlightColor: AppColors.surfacePressed.withValues(alpha: 0.5),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.bgCanvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         foregroundColor: AppColors.textPrimary,
         titleTextStyle: TextStyle(
@@ -122,35 +150,91 @@ class AppTheme {
           color: AppColors.textPrimary,
         ),
       ),
+      cardTheme: const CardThemeData(
+        color: AppColors.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
+        ),
+      ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.surfaceCard,
+        modalBackgroundColor: AppColors.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: AppColors.surfacePressed,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.card),
+          ),
+        ),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: AppColors.surfaceCard,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
         backgroundColor: AppColors.surfaceElevated,
         contentTextStyle: TextStyle(color: AppColors.textPrimary),
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.nested)),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
+          backgroundColor: AppColors.ctaPrimaryBg,
+          foregroundColor: AppColors.ctaPrimaryFg,
+          disabledBackgroundColor: AppColors.surfaceElevated,
+          disabledForegroundColor: AppColors.textMuted,
           elevation: 0,
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(
-            fontFamily: AppFonts.body,
-            fontWeight: FontWeight.w700,
-          ),
+          shape: pillShape,
+          textStyle: buttonText,
         ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.ctaPrimaryBg,
+          foregroundColor: AppColors.ctaPrimaryFg,
+          disabledBackgroundColor: AppColors.surfaceElevated,
+          disabledForegroundColor: AppColors.textMuted,
+          shape: pillShape,
+          textStyle: buttonText,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.textPrimary,
+          backgroundColor: AppColors.surfaceElevated,
+          side: BorderSide.none,
+          shape: pillShape,
+          textStyle: buttonText,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.textPrimary,
+          shape: pillShape,
+          textStyle: buttonText,
+        ),
+      ),
+      chipTheme: const ChipThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        selectedColor: AppColors.ctaPrimaryBg,
+        side: BorderSide.none,
+        shape: StadiumBorder(),
+        labelStyle: TextStyle(color: AppColors.textPrimary),
+        secondaryLabelStyle: TextStyle(color: AppColors.ctaPrimaryFg),
       ),
       // No global inputDecorationTheme yet: many older screens wrap a
       // borderless TextField in their own box and would get a double fill.
       // Add it once those screens move to the new components.
       progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.primary,
+        color: AppColors.textPrimary,
       ),
     );
   }

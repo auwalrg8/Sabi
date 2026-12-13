@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi_buttons.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_surfaces.dart';
 
-/// Full-width pill button. Orange by default; [secondary] gives a dark one.
+/// Full-width pill button: white [SabiPrimaryButton] by default,
+/// [secondary] gives the dark [SabiSecondaryButton].
 class SabiButton extends StatelessWidget {
   const SabiButton({
     super.key,
@@ -23,68 +25,20 @@ class SabiButton extends StatelessWidget {
   final bool loading;
 
   @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null && !loading;
-    final bg =
-        !enabled
-            ? AppColors.surfaceElevated
-            : secondary
-            ? AppColors.surface
-            : AppColors.primary;
-    final fg =
-        !enabled
-            ? AppColors.textMuted
-            : secondary
-            ? AppColors.textPrimary
-            : AppColors.onPrimary;
-
-    return SizedBox(
-      width: double.infinity,
-      height: 54.h,
-      child: Material(
-        color: bg,
-        shape: StadiumBorder(
-          side:
-              secondary && enabled
-                  ? const BorderSide(color: AppColors.lineStrong)
-                  : BorderSide.none,
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: enabled ? onPressed : null,
-          child: Center(
-            child:
-                loading
-                    ? SizedBox(
-                      width: 20.w,
-                      height: 20.w,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: fg,
-                      ),
-                    )
-                    : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (icon != null) ...[
-                          Icon(icon, color: fg, size: 18.sp),
-                          SizedBox(width: 8.w),
-                        ],
-                        Text(
-                          label,
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      secondary
+          ? SabiSecondaryButton(
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            loading: loading,
+          )
+          : SabiPrimaryButton(
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            loading: loading,
+          );
 }
 
 /// Square icon button with a label underneath (Send, Receive, Scan, ...).
@@ -264,8 +218,9 @@ class SabiTabItem {
   final int badgeCount;
 }
 
-/// Bottom navigation bar in the website mockup style: outline icons,
-/// orange when selected, hairline on top.
+/// Floating dark bottom navigation bar: a rounded `surfaceCard` bar with a
+/// bottom margin. The selected tab sits on a soft `surfaceElevated` pill
+/// with a white icon and label; other tabs are grey.
 class SabiTabBar extends StatelessWidget {
   const SabiTabBar({
     super.key,
@@ -280,15 +235,28 @@ class SabiTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xF20B0B16), // background, 95%
-        border: Border(top: BorderSide(color: AppColors.line)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64.h,
+    return SafeArea(
+      top: false,
+      minimum: EdgeInsets.only(bottom: 12.h),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 0),
+        child: Container(
+          key: const ValueKey('sabi_tab_bar'),
+          // Fixed (not screen-scaled) so short screens never clip the labels.
+          height: 66,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceCard.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(AppRadius.card + 4),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x66000000),
+                blurRadius: 24,
+                offset: Offset(0, 8),
+                spreadRadius: -6,
+              ),
+            ],
+          ),
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
@@ -323,7 +291,7 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.textMuted;
+    final color = selected ? AppColors.textPrimary : AppColors.textSecondary;
     return Semantics(
       selected: selected,
       button: true,
@@ -332,29 +300,27 @@ class _TabButton extends StatelessWidget {
               ? '${item.label}, ${item.badgeCount} unread'
               : item.label,
       excludeSemantics: true,
-      child: InkResponse(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        radius: 36.r,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
-              decoration: BoxDecoration(
-                color:
-                    selected
-                        ? AppColors.primary.withValues(alpha: 0.12)
-                        : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-              child: Stack(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          margin: EdgeInsets.symmetric(horizontal: 2.w),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.surfaceElevated : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Icon(
                     selected ? (item.activeIcon ?? item.icon) : item.icon,
                     color: color,
-                    size: 22.sp,
+                    size: 21.sp,
                   ),
                   if (item.badgeCount > 0)
                     Positioned(
@@ -367,17 +333,19 @@ class _TabButton extends StatelessWidget {
                     ),
                 ],
               ),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              item.label,
-              style: TextStyle(
-                color: color,
-                fontSize: 11.sp,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              SizedBox(height: 3.h),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11.sp,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
