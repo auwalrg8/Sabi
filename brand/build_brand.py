@@ -199,14 +199,14 @@ if TICKS == 'full':
     AB = (cx - sideA / 2, cy - sideA / 2, cx + sideA / 2, cy + sideA / 2)
     png([(symbol, ORANGE)], AB, 1024, 1024, path=f'{OUT}/source/launcher-foreground.png')
     ratio = (maxx - minx) / (maxy - miny)
-    png(WORD['dark'], WB, 768, round(768 / ratio), path=f'{OUT}/source/splash-wordmark.png')
+    png(WORD['mono-white'], WB, 768, round(768 / ratio), path=f'{OUT}/source/splash-wordmark.png')
     side12 = BH / 0.42  # Android 12 splash: 1152 canvas, icon inside the 768 circle
     S12 = (cx - side12 / 2, cy - side12 / 2, cx + side12 / 2, cy + side12 / 2)
     png([(symbol, ORANGE)], S12, 1152, 1152, path=f'{OUT}/source/splash-android12.png')
     # in-app wordmark, resolution-aware (1x = 80 px tall)
     for mul, folder in ((1, ''), (2, '2.0x/'), (3, '3.0x/'), (4, '4.0x/')):
         hh = 80 * mul
-        png(WORD['dark'], WB, round(hh * ratio), hh, path=f'{OUT}/app/{folder}sabi_wordmark.png')
+        png(WORD['mono-white'], WB, round(hh * ratio), hh, path=f'{OUT}/app/{folder}sabi_wordmark.png')
 else:
     padF = 40
     for n in (16, 32):
