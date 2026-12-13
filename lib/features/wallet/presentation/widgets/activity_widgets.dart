@@ -45,53 +45,6 @@ class ActivityFilterPills extends StatelessWidget {
   }
 }
 
-/// One stadium filter / preset pill.
-class SabiFilterPill extends StatelessWidget {
-  const SabiFilterPill({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 9.h),
-          decoration: ShapeDecoration(
-            color: selected ? AppColors.ctaPrimaryBg : AppColors.surfaceElevated,
-            shape: const StadiumBorder(),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? AppColors.ctaPrimaryFg : AppColors.textPrimary,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Divider-free activity rows: green amounts in, white amounts out. Shows
 /// [emptyText] when nothing matches [filter].
 class ActivityRows extends ConsumerWidget {

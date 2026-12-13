@@ -194,17 +194,28 @@ void main() {
       expect(find.text(kMarketplaceDisclaimer), findsNothing);
     });
 
-    testWidgets('category grid has every category and a Latest tile', (
-      tester,
-    ) async {
+    testWidgets('category pills: All, five quick categories and More with '
+        'every category', (tester) async {
       await _pumpBrowse(tester);
-      expect(
-        find.byKey(const ValueKey('category_tile_latest')),
-        findsOneWidget,
-      );
+      for (final key in [
+        'category_pill_all',
+        'category_pill_phones',
+        'category_pill_electronics',
+        'category_pill_fashion',
+        'category_pill_home',
+        'category_pill_services',
+        'category_pill_more',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+      // The old 18-tile grid is gone.
+      expect(find.byType(GridView), findsNothing);
+
+      await _tap(tester, find.byKey(const ValueKey('category_pill_more')));
+      expect(find.byKey(const ValueKey('category_sheet')), findsOneWidget);
       for (final c in MarketplaceCategory.all) {
         expect(
-          find.byKey(ValueKey('category_tile_$c')),
+          find.byKey(ValueKey('category_option_$c')),
           findsOneWidget,
           reason: c,
         );
@@ -213,7 +224,25 @@ void main() {
       expect(find.text('Seeking Work'), findsOneWidget);
     });
 
-    testWidgets('tapping a category tile filters, chip clears it', (
+    testWidgets('a quick category pill filters; All clears it', (
+      tester,
+    ) async {
+      await _pumpBrowse(
+        tester,
+        events: [
+          _listing('a', 'Samsung TV', 'electronics'),
+          _listing('b', 'Jollof catering', 'food'),
+        ],
+      );
+      await _tap(tester, find.byKey(const ValueKey('category_pill_electronics')));
+      expect(find.text('Samsung TV'), findsOneWidget);
+      expect(find.text('Jollof catering'), findsNothing);
+
+      await _tap(tester, find.byKey(const ValueKey('category_pill_all')));
+      expect(find.byType(ListingGridCard), findsNWidgets(2));
+    });
+
+    testWidgets('a category from More filters and shows as a selected pill', (
       tester,
     ) async {
       await _pumpBrowse(
@@ -223,37 +252,30 @@ void main() {
           _listing('b', 'Jollof catering', 'food'),
           // Foreign client alias for Food & Farming.
           _listing('c', 'Fresh yams', 'farming'),
-          // Unknown tag: only under Latest.
+          // Unknown tag: only under All.
           _listing('d', 'Mystery box', 'crypto-stuff'),
         ],
       );
       expect(find.byType(ListingGridCard), findsNWidgets(4));
 
-      await _tap(tester, find.byKey(const ValueKey('category_tile_food')));
+      await _tap(tester, find.byKey(const ValueKey('category_pill_more')));
+      await _tap(tester, find.byKey(const ValueKey('category_option_food')));
       expect(find.text('Jollof catering'), findsOneWidget);
       expect(find.text('Fresh yams'), findsOneWidget);
       expect(find.text('Samsung TV'), findsNothing);
       expect(find.text('Mystery box'), findsNothing);
-      // The grid is replaced by the selected-category chip.
+      // The pick gets its own selected pill in the row.
+      final pill = find.byKey(const ValueKey('category_pill_food'));
       expect(
-        find.byKey(const ValueKey('marketplace_categories')),
-        findsNothing,
-      );
-      final chip = find.byKey(const ValueKey('selected_category_chip'));
-      expect(
-        find.descendant(of: chip, matching: find.text('Food & Farming')),
+        find.descendant(of: pill, matching: find.text('Food & Farming')),
         findsOneWidget,
       );
 
-      await _tap(tester, chip);
-      expect(
-        find.byKey(const ValueKey('selected_category_chip')),
-        findsNothing,
-      );
-      expect(find.byType(ListingGridCard), findsNWidgets(4));
-
-      await _tap(tester, find.byKey(const ValueKey('category_tile_latest')));
+      // Tapping it clears the filter.
+      await _tap(tester, pill);
+      expect(find.byKey(const ValueKey('category_pill_food')), findsNothing);
       expect(find.text('Mystery box'), findsOneWidget);
+      expect(find.byType(ListingGridCard), findsNWidgets(4));
     });
 
     testWidgets('category with no listings shows the filtered empty state', (
@@ -263,7 +285,8 @@ void main() {
         tester,
         events: [_listing('a', 'Samsung TV', 'electronics')],
       );
-      await _tap(tester, find.byKey(const ValueKey('category_tile_pets')));
+      await _tap(tester, find.byKey(const ValueKey('category_pill_more')));
+      await _tap(tester, find.byKey(const ValueKey('category_option_pets')));
       expect(find.byType(ListingGridCard), findsNothing);
       expect(find.text('No listings found'), findsOneWidget);
     });
@@ -415,12 +438,61 @@ void main() {
       await _pumpApp(tester, home: const MarketplaceScreen(), prefs: prefs);
 
       expect(find.text(kMarketplaceDisclaimer), findsOneWidget);
+      expect(find.text('Before you trade'), findsOneWidget);
       expect(prefs.accepted, isFalse);
+      // A white primary pill, not a plain button.
+      expect(
+        tester.widget(find.byKey(const ValueKey('disclaimer_accept'))),
+        isA<SabiPrimaryButton>(),
+      );
 
       await tester.tap(find.text('I understand'));
       await _pumpFrames(tester);
       expect(find.text(kMarketplaceDisclaimer), findsNothing);
       expect(prefs.accepted, isTrue);
+    });
+
+    testWidgets('section tabs are one row of pills; the open one is white', (
+      tester,
+    ) async {
+      await _pumpBrowse(tester);
+      bool selected(String key) =>
+          tester.widget<SabiFilterPill>(find.byKey(ValueKey(key))).selected;
+
+      final row = find.byKey(const ValueKey('marketplace_subnav'));
+      expect(row, findsOneWidget);
+      final keys = [
+        'subnav_browse',
+        'subnav_saved',
+        'subnav_sell',
+        'subnav_messages',
+        'subnav_mine',
+      ];
+      final ys = <double>{};
+      for (final k in keys) {
+        final pill = find.byKey(ValueKey(k));
+        expect(find.descendant(of: row, matching: pill), findsOneWidget);
+        ys.add(tester.getCenter(pill).dy);
+      }
+      expect(ys, hasLength(1), reason: 'all on one line');
+      expect(selected('subnav_browse'), isTrue);
+      expect(selected('subnav_saved'), isFalse);
+
+      await _tap(tester, find.byKey(const ValueKey('subnav_saved')));
+      expect(selected('subnav_saved'), isTrue);
+      expect(selected('subnav_browse'), isFalse);
+    });
+
+    testWidgets('search and the location chip share one line', (tester) async {
+      await _pumpBrowse(tester);
+      final search = find.widgetWithText(TextField, 'What are you looking for?');
+      final chip = find.byKey(const ValueKey('location_chip'));
+      expect(chip, findsOneWidget);
+      expect(find.text('Anywhere'), findsOneWidget);
+      expect(
+        (tester.getCenter(chip).dy - tester.getCenter(search).dy).abs(),
+        lessThan(4),
+      );
     });
 
     test('disclaimer copy makes no protection claims', () {
@@ -507,7 +579,13 @@ void main() {
       expect(find.text('≈ 16,667 sats'), findsOneWidget);
       expect(find.text('Chat with the seller'), findsOneWidget);
       expect(find.textContaining('Call'), findsNothing);
+      expect(find.text('Message seller'), findsOneWidget);
       expect(find.text('Pay / Zap seller'), findsOneWidget);
+      // Report / Block live in the "..." menu, not on the page.
+      expect(find.text('Report'), findsNothing);
+      expect(find.text('Block seller'), findsNothing);
+      await _tap(tester, find.byKey(const ValueKey('listing_more')));
+      expect(find.byKey(const ValueKey('menu_report')), findsOneWidget);
       expect(find.text('Report'), findsOneWidget);
       expect(find.text('Block seller'), findsOneWidget);
     });
@@ -638,6 +716,50 @@ void main() {
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Mark sold'), findsOneWidget);
       expect(find.text('Delete listing'), findsOneWidget);
+    });
+
+    testWidgets('no Lightning address: a friendly sheet, not an error', (
+      tester,
+    ) async {
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        home: ListingDetailScreen(listing: _parsed(event)),
+      );
+      await _tap(tester, find.byKey(const ValueKey('pay_seller')));
+      expect(find.byKey(const ValueKey('no_lightning_address')), findsOneWidget);
+      expect(find.text('This seller can\'t receive zaps yet'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      await _tap(tester, find.text('Not now'));
+      expect(find.byKey(const ValueKey('no_lightning_address')), findsNothing);
+    });
+
+    testWidgets('a long description starts collapsed with Read more', (
+      tester,
+    ) async {
+      final long = signedEvent(
+        priv: otherKey,
+        kind: 30402,
+        createdAt: _t0,
+        content: List.filled(40, 'Very clean, barely used.').join(' '),
+        tags: [
+          ['d', 'long'],
+          ['title', 'Fridge'],
+          ['price', '90000', 'NGN'],
+          ['t', 'home'],
+          ['status', 'active'],
+        ],
+      );
+      await _pumpApp(
+        tester,
+        physicalSize: _tall,
+        home: ListingDetailScreen(listing: _parsed(long)),
+      );
+      expect(find.byKey(const ValueKey('description_collapsed')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('description_toggle')));
+      expect(find.byKey(const ValueKey('description_collapsed')), findsNothing);
+      expect(find.text('Show less'), findsOneWidget);
     });
 
     testWidgets('heart on the detail page saves the listing', (tester) async {
@@ -856,82 +978,6 @@ void main() {
   });
 
   group('CreateEditListingScreen', () {
-    testWidgets('shows validation errors and does not publish', (tester) async {
-      final relays = FakeRelayClient();
-      // Tall viewport so the whole (lazy) form is built at once.
-      await _pumpApp(
-        tester,
-        physicalSize: const Size(1080, 9000),
-        home: const CreateEditListingScreen(),
-        service: MarketplaceService(
-          relays: relays,
-          signer: KeySigner(sellerKey),
-          cache: MemoryCache(),
-          fetchProfile: (_) async => null,
-        ),
-      );
-
-      final publish = find.byKey(const ValueKey('listing_publish'));
-      await tester.ensureVisible(publish);
-      await tester.tap(publish);
-      await _pumpFrames(tester);
-
-      expect(find.text('Enter a title'), findsOneWidget);
-      expect(find.text('Enter a price'), findsOneWidget);
-      expect(find.text('Pick a category'), findsOneWidget);
-      expect(find.text('Enter a town or area'), findsOneWidget);
-      expect(relays.published, isEmpty);
-
-      // Errors clear as fields are fixed.
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('listing_title')),
-          matching: find.byType(TextField),
-        ),
-        'Generator 2.5kVA',
-      );
-      await tester.pump();
-      expect(find.text('Enter a title'), findsNothing);
-    });
-
-    testWidgets('condition is published as a tag', (tester) async {
-      final relays = FakeRelayClient();
-      await _pumpApp(
-        tester,
-        physicalSize: const Size(1080, 9000),
-        home: const CreateEditListingScreen(),
-        service: MarketplaceService(
-          relays: relays,
-          signer: KeySigner(sellerKey),
-          cache: MemoryCache(),
-          fetchProfile: (_) async => null,
-        ),
-      );
-      Finder field(String key) => find.descendant(
-        of: find.byKey(ValueKey(key)),
-        matching: find.byType(TextField),
-      );
-      await tester.enterText(field('listing_title'), 'Generator 2.5kVA');
-      await tester.enterText(field('listing_price'), '250000');
-      await tester.enterText(field('listing_location'), 'Kaduna');
-      await _tap(tester, find.byKey(const ValueKey('listing_category')));
-      await _tap(
-        tester,
-        find.byKey(const ValueKey('category_option_equipment')),
-      );
-      expect(find.text('Commercial Equipment'), findsOneWidget);
-      await _tap(tester, find.byKey(const ValueKey('condition_Used')));
-      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
-
-      expect(relays.published, hasLength(1));
-      final tags =
-          (relays.published.single['tags'] as List)
-              .map((t) => (t as List).cast<String>())
-              .toList();
-      expect(tags, contains(equals(['condition', 'used'])));
-      expect(tags, contains(equals(['t', 'equipment'])));
-    });
-
     Future<FakeRelayClient> pumpForm(
       WidgetTester tester, {
       MarketplacePrefs? prefs,
@@ -958,15 +1004,22 @@ void main() {
       matching: find.byType(TextField),
     );
 
+    Future<void> next(WidgetTester tester) =>
+        _tap(tester, find.byKey(const ValueKey('listing_continue')));
+
+    /// Fills every required field, step by step; ends on the last step.
     Future<void> fillRequired(WidgetTester tester) async {
       await tester.enterText(formField('listing_title'), 'Generator 2.5kVA');
+      await next(tester);
       await tester.enterText(formField('listing_price'), '250000');
-      await tester.enterText(formField('listing_location'), 'Kaduna');
       await _tap(tester, find.byKey(const ValueKey('listing_category')));
       await _tap(
         tester,
         find.byKey(const ValueKey('category_option_equipment')),
       );
+      await next(tester);
+      await tester.enterText(formField('listing_location'), 'Kaduna');
+      await tester.pump();
     }
 
     List<List<String>> publishedTags(FakeRelayClient relays) =>
@@ -974,12 +1027,105 @@ void main() {
             .map((t) => (t as List).cast<String>())
             .toList();
 
+    testWidgets('three steps with a progress line; each step validates its '
+        'own fields', (tester) async {
+      final relays = await pumpForm(tester);
+      expect(find.text('Step 1 of 3 · Photos & title'), findsOneWidget);
+      expect(find.byKey(const ValueKey('listing_publish')), findsNothing);
+
+      // Step 1 errors only; later steps are not judged yet.
+      await next(tester);
+      expect(find.text('Enter a title'), findsOneWidget);
+      expect(find.text('Enter a price'), findsNothing);
+      expect(find.text('Step 1 of 3 · Photos & title'), findsOneWidget);
+
+      // Errors clear as fields are fixed.
+      await tester.enterText(formField('listing_title'), 'Generator 2.5kVA');
+      await tester.pump();
+      expect(find.text('Enter a title'), findsNothing);
+
+      await next(tester);
+      expect(find.text('Step 2 of 3 · Price & category'), findsOneWidget);
+      await next(tester);
+      expect(find.text('Enter a price'), findsOneWidget);
+      expect(find.text('Pick a category'), findsOneWidget);
+      expect(find.text('Enter a town or area'), findsNothing);
+
+      await tester.enterText(formField('listing_price'), '250000');
+      await _tap(tester, find.byKey(const ValueKey('listing_category')));
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('category_option_equipment')),
+      );
+      await next(tester);
+      expect(find.text('Step 3 of 3 · Location & contact'), findsOneWidget);
+      expect(find.text('Post listing'), findsOneWidget);
+      for (final d in kExpiryDays) {
+        expect(find.byKey(ValueKey('expiry_$d')), findsOneWidget);
+      }
+
+      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
+      expect(find.text('Enter a town or area'), findsOneWidget);
+      expect(relays.published, isEmpty);
+
+      // Back returns to the previous step with the values kept.
+      await _tap(tester, find.byTooltip('Back'));
+      expect(find.text('Step 2 of 3 · Price & category'), findsOneWidget);
+      expect(find.text('250000'), findsOneWidget);
+    });
+
+    testWidgets('publishing with an error on an earlier step jumps back to '
+        'it', (tester) async {
+      final relays = await pumpForm(tester);
+      await fillRequired(tester);
+      // Back to step 1, clear the title, then walk forward again: Continue
+      // is refused on step 1 with the error shown.
+      await _tap(tester, find.byTooltip('Back'));
+      await _tap(tester, find.byTooltip('Back'));
+      await tester.enterText(formField('listing_title'), '');
+      await tester.pump();
+      await next(tester);
+      expect(find.text('Enter a title'), findsOneWidget);
+      expect(find.text('Step 1 of 3 · Photos & title'), findsOneWidget);
+      expect(relays.published, isEmpty);
+    });
+
+    testWidgets('condition and expiry are published as tags', (tester) async {
+      final relays = await pumpForm(tester);
+      await tester.enterText(formField('listing_title'), 'Generator 2.5kVA');
+      await next(tester);
+      await tester.enterText(formField('listing_price'), '250000');
+      await _tap(tester, find.byKey(const ValueKey('listing_category')));
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('category_option_equipment')),
+      );
+      expect(find.text('Commercial Equipment'), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('condition_Used')));
+      await next(tester);
+      await tester.enterText(formField('listing_location'), 'Kaduna');
+      await _tap(tester, find.byKey(const ValueKey('expiry_90')));
+      await _tap(tester, find.byKey(const ValueKey('listing_publish')));
+
+      expect(relays.published, hasLength(1));
+      final tags = publishedTags(relays);
+      expect(tags, contains(equals(['condition', 'used'])));
+      expect(tags, contains(equals(['t', 'equipment'])));
+      final expiration = int.parse(
+        tags.firstWhere((t) => t[0] == 'expiration')[1],
+      );
+      final days =
+          (expiration - DateTime.now().millisecondsSinceEpoch ~/ 1000) / 86400;
+      expect(days, closeTo(90, 1));
+    });
+
     testWidgets('phone: prefilled from the saved number, not published '
         'unless opted in', (tester) async {
       final relays = await pumpForm(
         tester,
         prefs: MemoryMarketplacePrefs(accepted: true, phone: '+2348031234567'),
       );
+      await fillRequired(tester);
       expect(find.text('+234 803 123 4567'), findsOneWidget);
       expect(find.textContaining(kPhonePublicWarning), findsOneWidget);
       final toggle = tester.widget<SwitchListTile>(
@@ -987,7 +1133,6 @@ void main() {
       );
       expect(toggle.value, isFalse, reason: 'off by default');
 
-      await fillRequired(tester);
       await _tap(tester, find.byKey(const ValueKey('listing_publish')));
       expect(publishedTags(relays).where((t) => t[0] == 'phone'), isEmpty);
     });
@@ -1043,6 +1188,9 @@ void main() {
             ),
           )!;
       final relays = await pumpForm(tester, existing: existing);
+      // An edit is prefilled, so Continue walks straight to the last step.
+      await next(tester);
+      await next(tester);
       expect(
         tester
             .widget<SwitchListTile>(

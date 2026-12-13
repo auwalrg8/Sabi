@@ -22,11 +22,12 @@ const String kMarketplaceShortWarning =
 /// Shows the safety disclaimer. The user must tap "I understand"; returns
 /// true when they did.
 Future<bool> showMarketplaceDisclaimer(BuildContext context) async {
-  final ok = await showModalBottomSheet<bool>(
+  final ok = await showSabiBottomSheet<bool>(
     context: context,
     isDismissible: false,
     enableDrag: false,
-    isScrollControlled: true,
+    scrollable: true,
+    padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 16.h),
     builder: (ctx) => const MarketplaceDisclaimerSheet(),
   );
   return ok ?? false;
@@ -39,29 +40,30 @@ class MarketplaceDisclaimerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 16.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SabiToneIcon(
-                icon: Iconsax.shield_tick,
-                tone: SabiTone.yellow,
-              ),
-              SizedBox(height: 14.h),
-              Text('Before you trade', style: AppText.h2),
-              SizedBox(height: 10.h),
-              Text(kMarketplaceDisclaimer, style: AppText.body),
-              SizedBox(height: 22.h),
-              SabiButton(
-                label: 'I understand',
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-            ],
+      child: Column(
+        key: const ValueKey('marketplace_disclaimer'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SabiToneIcon(
+              icon: Iconsax.shield_tick,
+              tone: SabiTone.neutral,
+              size: 48.w,
+            ),
           ),
-        ),
+          SizedBox(height: 14.h),
+          Text('Before you trade', style: AppText.h2),
+          SizedBox(height: 10.h),
+          Text(kMarketplaceDisclaimer, style: AppText.body),
+          SizedBox(height: 22.h),
+          SabiPrimaryButton(
+            key: const ValueKey('disclaimer_accept'),
+            label: 'I understand',
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
       ),
     );
   }

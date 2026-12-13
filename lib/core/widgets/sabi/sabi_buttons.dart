@@ -178,3 +178,129 @@ class _SabiPillButtonState extends State<SabiPillButton> {
     );
   }
 }
+
+/// One stadium choice pill (filters, tabs, presets, categories): white with
+/// near-black text when [selected], `surfaceElevated` with white text
+/// otherwise. Optional leading [icon], unread [badge] and [trailing] widget.
+class SabiFilterPill extends StatelessWidget {
+  const SabiFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.badge = 0,
+    this.trailing,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// Count shown in a small dot after the label (hidden at 0).
+  final int badge;
+  final Widget? trailing;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.ctaPrimaryFg : AppColors.textPrimary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          semanticLabel ?? (badge > 0 ? '$label, $badge unread' : label),
+      excludeSemantics: trailing == null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (!selected) HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: EdgeInsets.fromLTRB(
+            icon == null ? 16.w : 12.w,
+            9.h,
+            trailing == null ? 16.w : 8.w,
+            9.h,
+          ),
+          decoration: ShapeDecoration(
+            color: selected ? AppColors.ctaPrimaryBg : AppColors.surfaceElevated,
+            shape: const StadiumBorder(),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 15.sp, color: fg),
+                SizedBox(width: 6.w),
+              ],
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 200.w),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (badge > 0) ...[
+                SizedBox(width: 6.w),
+                Container(
+                  constraints: BoxConstraints(minWidth: 16.w),
+                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1),
+                  decoration: ShapeDecoration(
+                    color: AppColors.statusDanger,
+                    shape: const StadiumBorder(),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    badge > 99 ? '99+' : '$badge',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+              if (trailing != null) ...[SizedBox(width: 4.w), trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Horizontally scrolling row of pills with even gaps.
+class SabiPillRow extends StatelessWidget {
+  const SabiPillRow({super.key, required this.children, this.padding});
+
+  final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: padding,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) SizedBox(width: 8.w),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}

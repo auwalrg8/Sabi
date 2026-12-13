@@ -62,7 +62,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.surfaceCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
             title: Text(title, style: AppText.h2),
             content: Text(message, style: AppText.body),
             actions: [
@@ -75,7 +78,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 child: Text(
                   action,
                   style: TextStyle(
-                    color: danger ? AppColors.accentRed : AppColors.primary,
+                    color:
+                        danger ? AppColors.statusDanger : AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -238,6 +242,43 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     }
   }
 
+  /// "..." menu: Report and Block, kept out of the main actions.
+  Future<void> _showMoreMenu() async {
+    final choice = await showSabiBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => Column(
+            key: const ValueKey('listing_more_sheet'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _MenuRow(
+                key: const ValueKey('menu_report'),
+                icon: Iconsax.flag,
+                label: 'Report',
+                subtitle: 'Hide this listing on this phone',
+                onTap: () => Navigator.pop(ctx, 'report'),
+              ),
+              _MenuRow(
+                key: const ValueKey('menu_block'),
+                icon: Iconsax.user_remove,
+                label: 'Block seller',
+                subtitle: 'Stop seeing this seller\'s listings',
+                danger: true,
+                onTap: () => Navigator.pop(ctx, 'block'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'report':
+        await _report();
+      case 'block':
+        await _block();
+    }
+  }
+
   void _quickReply(String text) {
     _message.value = TextEditingValue(
       text: text,
@@ -261,7 +302,23 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           children: [
             SabiTopBar(
               title: 'Listing',
-              trailing: SaveListingButton(listing: l, size: 22.sp),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SaveListingButton(listing: l, size: 22.sp),
+                  if (!isOwner)
+                    IconButton(
+                      key: const ValueKey('listing_more'),
+                      tooltip: 'More',
+                      onPressed: _showMoreMenu,
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: AppColors.textPrimary,
+                        size: 24.sp,
+                      ),
+                    ),
+                ],
+              ),
             ),
             Expanded(
               child: ListView(
@@ -305,15 +362,21 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       ],
                     ],
                   ),
-                  SizedBox(height: 8.h),
-                  Text(
-                    price.primary,
-                    style: AppText.display(26.sp, color: kListingPriceColor),
+                  SizedBox(height: 10.h),
+                  Wrap(
+                    key: const ValueKey('listing_price_block'),
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10.w,
+                    runSpacing: 6.h,
+                    children: [
+                      Text(
+                        price.primary,
+                        style: AppText.display(28.sp, color: kListingPriceColor),
+                      ),
+                      if (price.secondary != null)
+                        SatsLabel(price.secondary!, large: true),
+                    ],
                   ),
-                  if (price.secondary != null) ...[
-                    SizedBox(height: 2.h),
-                    Text(price.secondary!, style: AppText.label),
-                  ],
                   SizedBox(height: 12.h),
                   ListingAttributeChips(listing: l),
                   if (l.expiration != null) ...[
@@ -326,13 +389,13 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   SizedBox(height: 14.h),
                   const SabiNotice(
                     icon: Iconsax.shield_tick,
-                    tone: SabiTone.yellow,
+                    tone: SabiTone.neutral,
                     message: kMarketplaceShortWarning,
                   ),
                   SizedBox(height: 16.h),
                   Text('Description', style: AppText.title),
                   SizedBox(height: 8.h),
-                  ListingDescription(markdown: l.content),
+                  ExpandableListingDescription(markdown: l.content),
                   SizedBox(height: 16.h),
                   Text('Seller', style: AppText.title),
                   SizedBox(height: 8.h),
@@ -354,9 +417,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   List<Widget> _buyerActions(MarketplaceListing l) => [
     SabiCard(
       key: const ValueKey('chat_box'),
-      padding: EdgeInsets.all(14.w),
+      color: AppColors.surfaceCard,
+      padding: EdgeInsets.all(16.w),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Chat with the seller', style: AppText.title),
           SizedBox(height: 10.h),
@@ -365,18 +429,11 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             runSpacing: 8.h,
             children: [
               for (final (label, text) in kQuickReplies)
-                ActionChip(
+                SabiFilterPill(
                   key: ValueKey('quick_reply_$label'),
-                  label: Text(label),
-                  labelStyle: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  backgroundColor: AppColors.surfaceElevated,
-                  side: const BorderSide(color: AppColors.lineStrong),
-                  shape: const StadiumBorder(),
-                  onPressed: () => _quickReply(text),
+                  label: label,
+                  selected: false,
+                  onTap: () => _quickReply(text),
                 ),
             ],
           ),
@@ -389,13 +446,20 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             minLines: 2,
             inputFormatters: [LengthLimitingTextInputFormatter(500)],
           ),
-          SizedBox(height: 10.h),
-          SabiButton(
+          SizedBox(height: 12.h),
+          SabiPrimaryButton(
             key: const ValueKey('start_chat'),
-            label: 'Start chat',
+            label: 'Message seller',
             icon: Iconsax.message,
             loading: _startingChat,
             onPressed: () => _startChat(l),
+          ),
+          SizedBox(height: 10.h),
+          SabiSecondaryButton(
+            key: const ValueKey('pay_seller'),
+            label: 'Pay / Zap seller',
+            icon: Iconsax.flash_1,
+            onPressed: l.isActive ? () => showPaySellerSheet(context, l) : null,
           ),
           // Only when the seller opted in and published a valid number.
           if (l.phone != null) ...[
@@ -423,53 +487,19 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         ],
       ),
     ),
-    SizedBox(height: 10.h),
-    SabiButton(
-      label: 'Pay / Zap seller',
-      icon: Iconsax.flash_1,
-      secondary: true,
-      onPressed: l.isActive ? () => showPaySellerSheet(context, l) : null,
-    ),
-    SizedBox(height: 14.h),
-    Row(
-      children: [
-        Expanded(
-          child: TextButton.icon(
-            onPressed: _report,
-            icon: Icon(Iconsax.flag, size: 16.sp, color: AppColors.textSecondary),
-            label: Text('Report', style: AppText.label),
-          ),
-        ),
-        Expanded(
-          child: TextButton.icon(
-            onPressed: _block,
-            icon: Icon(
-              Iconsax.user_remove,
-              size: 16.sp,
-              color: AppColors.accentRed,
-            ),
-            label: Text(
-              'Block seller',
-              style: AppText.label.copyWith(color: AppColors.accentRed),
-            ),
-          ),
-        ),
-      ],
-    ),
   ];
 
   List<Widget> _ownerActions(MarketplaceListing l) => [
-    SabiButton(
+    SabiPrimaryButton(
       label: 'Edit',
       icon: Iconsax.edit,
       onPressed: _busy ? null : _edit,
     ),
     SizedBox(height: 10.h),
     if (l.isActive) ...[
-      SabiButton(
+      SabiSecondaryButton(
         label: 'Mark sold',
         icon: Iconsax.tick_circle,
-        secondary: true,
         loading: _busy,
         onPressed: _markSold,
       ),
@@ -477,10 +507,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     ],
     TextButton.icon(
       onPressed: _busy ? null : _delete,
-      icon: Icon(Iconsax.trash, size: 16.sp, color: AppColors.accentRed),
+      icon: Icon(Iconsax.trash, size: 16.sp, color: AppColors.statusDanger),
       label: Text(
         'Delete listing',
-        style: AppText.label.copyWith(color: AppColors.accentRed),
+        style: AppText.label.copyWith(color: AppColors.statusDanger),
       ),
     ),
   ];
@@ -517,7 +547,6 @@ class ListingAttributeChips extends StatelessWidget {
             l.isActive
                 ? 'Active'
                 : (l.status == ListingStatus.sold ? 'Sold' : 'Inactive'),
-        tone: l.isActive ? SabiTone.green : SabiTone.red,
       ),
       for (final t in l.extraTags) _AttrChip(label: '#$t', small: true),
     ];
@@ -525,38 +554,32 @@ class ListingAttributeChips extends StatelessWidget {
   }
 }
 
+/// Dark tag pill.
 class _AttrChip extends StatelessWidget {
-  const _AttrChip({
-    required this.label,
-    this.icon,
-    this.tone = SabiTone.neutral,
-    this.small = false,
-  });
+  const _AttrChip({required this.label, this.icon, this.small = false});
 
   final String label;
   final IconData? icon;
-  final SabiTone tone;
   final bool small;
 
   @override
   Widget build(BuildContext context) {
-    final fg = tone == SabiTone.neutral ? AppColors.textSecondary : tone.color;
+    final fg = small ? AppColors.textSecondary : AppColors.textPrimary;
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: small ? 8.w : 10.w,
-        vertical: small ? 3.h : 5.h,
+        horizontal: small ? 10.w : 12.w,
+        vertical: small ? 5.h : 7.h,
       ),
-      decoration: BoxDecoration(
-        color: tone.soft,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: AppColors.line),
+      decoration: const ShapeDecoration(
+        color: AppColors.surfaceElevated,
+        shape: StadiumBorder(),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
             Icon(icon, size: 13.sp, color: fg),
-            SizedBox(width: 4.w),
+            SizedBox(width: 5.w),
           ],
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 200.w),
@@ -573,6 +596,132 @@ class _AttrChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Row in the listing "..." sheet.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = danger ? AppColors.statusDanger : AppColors.textPrimary;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.nested),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 12.h),
+          child: Row(
+            children: [
+              Container(
+                width: 40.w,
+                height: 40.w,
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 18.sp, color: fg),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: AppText.title.copyWith(color: fg)),
+                    SizedBox(height: 2.h),
+                    Text(subtitle, style: AppText.caption),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Listing description, clipped to a few lines with a "Read more" pill
+/// when it is long.
+class ExpandableListingDescription extends StatefulWidget {
+  const ExpandableListingDescription({super.key, required this.markdown});
+
+  final String markdown;
+
+  /// Descriptions longer than this (characters or lines) start collapsed.
+  static const int collapseChars = 280;
+  static const int collapseLines = 6;
+
+  @override
+  State<ExpandableListingDescription> createState() =>
+      _ExpandableListingDescriptionState();
+}
+
+class _ExpandableListingDescriptionState
+    extends State<ExpandableListingDescription> {
+  bool _expanded = false;
+
+  bool get _long =>
+      widget.markdown.length > ExpandableListingDescription.collapseChars ||
+      '\n'.allMatches(widget.markdown).length >=
+          ExpandableListingDescription.collapseLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = ListingDescription(markdown: widget.markdown);
+    if (!_long) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child:
+              _expanded
+                  ? body
+                  : ConstrainedBox(
+                    key: const ValueKey('description_collapsed'),
+                    constraints: BoxConstraints(maxHeight: 132.h),
+                    child: ShaderMask(
+                      shaderCallback:
+                          (rect) => const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.white, Colors.white, Colors.transparent],
+                            stops: [0, 0.7, 1],
+                          ).createShader(rect),
+                      blendMode: BlendMode.dstIn,
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: body,
+                      ),
+                    ),
+                  ),
+        ),
+        SizedBox(height: 8.h),
+        SabiFilterPill(
+          key: const ValueKey('description_toggle'),
+          label: _expanded ? 'Show less' : 'Read more',
+          selected: false,
+          onTap: () => setState(() => _expanded = !_expanded),
+        ),
+      ],
     );
   }
 }
@@ -594,7 +743,7 @@ class _ListingPhotoCarouselState extends State<ListingPhotoCarousel> {
   Widget build(BuildContext context) {
     final images = widget.images;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: AspectRatio(
         aspectRatio: 4 / 3,
         child:
@@ -609,9 +758,35 @@ class _ListingPhotoCarouselState extends State<ListingPhotoCarousel> {
                           (_, i) =>
                               ListingImage(url: images[i], iconSize: 40.sp),
                     ),
+                    if (images.length > 1)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 12.h,
+                        child: Row(
+                          key: const ValueKey('photo_dots'),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 0; i < images.length; i++)
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                margin: EdgeInsets.symmetric(horizontal: 3.w),
+                                width: i == _page ? 18.w : 6.w,
+                                height: 6.w,
+                                decoration: ShapeDecoration(
+                                  color:
+                                      i == _page
+                                          ? Colors.white
+                                          : Colors.white.withValues(alpha: 0.45),
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     Positioned(
                       right: 10.w,
-                      bottom: 10.h,
+                      top: 10.h,
                       child: Container(
                         key: const ValueKey('photo_counter'),
                         padding: EdgeInsets.symmetric(

@@ -24,6 +24,9 @@ class AppRadius {
   /// Cards nested in a card, inputs, list tiles inside sheets.
   static const double nested = 18;
 
+  /// Compact grid tiles (marketplace listing cards).
+  static const double tile = 20;
+
   /// Stadium: primary / secondary buttons and filter chips.
   static const double pill = 999;
 }
