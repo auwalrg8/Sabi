@@ -52,7 +52,8 @@ Let **X** be the height of the letter "a", which is about half the wordmark's he
 
 ## In the app
 
-- `SabiBrandMark` (onboarding widgets) draws `assets/brand/sabi_wordmark.png`, which the build writes at 1x to 4x.
+- `SabiBrandMark` (onboarding widgets) draws `assets/brand/sabi_wordmark.png`: the mono-white wordmark, which the build writes at 1x to 4x. Inside the app the mark is white; orange stays for bitcoin amounts and the launcher icon.
+- The native splash is the white wordmark on the app canvas `#0F0F0F`. Android 12+ shows the orange symbol, like the launcher icon.
 - Launcher icons and the native splash come from `source/`. After changing the kit, run
   `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.
 - Android notifications use `drawable-*/ic_notification.png`: the small symbol in white.
