@@ -305,3 +305,85 @@ class SabiPillRow extends StatelessWidget {
     );
   }
 }
+
+/// Tall stadium action (icon over a short label), as in the Home quick
+/// actions row. [primary] gives the white fill; otherwise [background]
+/// (defaults to `surfaceCard`). Use inside an [Expanded] for even widths.
+class SabiActionPill extends StatefulWidget {
+  const SabiActionPill({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.primary = false,
+    this.background = AppColors.surfaceCard,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool primary;
+  final Color background;
+
+  @override
+  State<SabiActionPill> createState() => _SabiActionPillState();
+}
+
+class _SabiActionPillState extends State<SabiActionPill> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = widget.primary ? AppColors.ctaPrimaryBg : widget.background;
+    final fg = widget.primary ? AppColors.ctaPrimaryFg : AppColors.textPrimary;
+    final pressedBg = Color.lerp(widget.background, Colors.white, 0.05)!;
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTap();
+        },
+        child: AnimatedScale(
+          scale: _pressed ? 0.95 : 1,
+          duration: const Duration(milliseconds: 110),
+          child: Container(
+            height: 64.h,
+            decoration: ShapeDecoration(
+              color: _pressed && !widget.primary ? pressedBg : bg,
+              shape: const StadiumBorder(),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(widget.icon, color: fg, size: 20.sp),
+                SizedBox(height: 4.h),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6.w),
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

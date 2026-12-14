@@ -379,10 +379,16 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
     final sats = '${_formatSats(widget.balanceSats)} sats';
     if (_showStable && _btcToUsdRate != null) return '≈ $sats';
     if (_showFiat && _btcToFiatRate != null) return '≈ $sats';
+    // Showing sats: lead with the fiat value. BTC only adds anything once
+    // it reaches 0.00001 BTC (1,000 sats); below that it reads "0.00000".
+    final showBtc = widget.balanceSats >= 1000;
+    final btc = '${_satsToBTC(widget.balanceSats)} BTC';
     if (_btcToFiatRate != null) {
-      return '≈ ${_currentCurrency.symbol}${_formatFiat(widget.balanceSats, _btcToFiatRate!)} · ${_satsToBTC(widget.balanceSats)} BTC';
+      final fiat =
+          '≈ ${_currentCurrency.symbol}${_formatFiat(widget.balanceSats, _btcToFiatRate!)}';
+      return showBtc ? '$fiat · $btc' : fiat;
     }
-    return '≈ ${_satsToBTC(widget.balanceSats)} BTC';
+    return showBtc ? '≈ $btc' : '';
   }
 
   String _formatFiat(int sats, double rate) {

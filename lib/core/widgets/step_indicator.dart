@@ -35,7 +35,7 @@ class StepIndicator extends StatelessWidget {
                     decoration: BoxDecoration(
                       color:
                           i <= currentStep
-                              ? AppColors.primary
+                              ? AppColors.textPrimary
                               : AppColors.surfaceElevated,
                       borderRadius: BorderRadius.circular(4.r),
                     ),
@@ -50,7 +50,7 @@ class StepIndicator extends StatelessWidget {
                             i == currentStep ? FontWeight.w700 : FontWeight.w500,
                         color:
                             i == currentStep
-                                ? AppColors.primary
+                                ? AppColors.textPrimary
                                 : i < currentStep
                                 ? AppColors.textSecondary
                                 : AppColors.textMuted,

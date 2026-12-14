@@ -284,22 +284,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             'Showing payment received screen: ${payment.amountSats} sats',
           );
           Navigator.of(context).push(
-            PageRouteBuilder(
-              opaque: false,
-              pageBuilder:
-                  (context, animation, secondaryAnimation) =>
-                      PaymentReceivedScreen(
-                        amountSats: payment.amountSats,
-                        description: payment.description,
-                      ),
-              transitionsBuilder: (
-                context,
-                animation,
-                secondaryAnimation,
-                child,
-              ) {
-                return FadeTransition(opacity: animation, child: child);
-              },
+            MaterialPageRoute(
+              builder:
+                  (context) => PaymentReceivedScreen(
+                    amountSats: payment.amountSats,
+                    description: payment.description,
+                  ),
             ),
           );
         }
@@ -346,22 +336,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             'Showing payment received screen (from event service): ${payment.amountSats} sats',
           );
           Navigator.of(context).push(
-            PageRouteBuilder(
-              opaque: false,
-              pageBuilder:
-                  (context, animation, secondaryAnimation) =>
-                      PaymentReceivedScreen(
-                        amountSats: payment.amountSats,
-                        description: payment.description ?? '',
-                      ),
-              transitionsBuilder: (
-                context,
-                animation,
-                secondaryAnimation,
-                child,
-              ) {
-                return FadeTransition(opacity: animation, child: child);
-              },
+            MaterialPageRoute(
+              builder:
+                  (context) => PaymentReceivedScreen(
+                    amountSats: payment.amountSats,
+                    description: payment.description ?? '',
+                  ),
             ),
           );
         }
