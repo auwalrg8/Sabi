@@ -517,7 +517,7 @@ class ProfileMenuSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SabiSettingsGroup(
-          title: 'Wallet',
+          title: 'Ecash and Stable Balance',
           children: [
             SabiSettingsRow(
               key: const ValueKey('profile_row_ecash'),
@@ -568,7 +568,8 @@ class ProfileMenuSection extends ConsumerWidget {
               key: const ValueKey('profile_row_quantum'),
               icon: Iconsax.security_safe,
               title: 'Quantum exposure check',
-              subtitle: 'Shorguard. Works offline',
+              subtitle:
+                  'See if your Bitcoin is safe from future quantum computers',
               onTap: () => _push(context, const QuantumExposureScreen()),
             ),
           ],
@@ -608,7 +609,7 @@ class ProfileMenuSection extends ConsumerWidget {
               key: const ValueKey('profile_row_nostr'),
               icon: Iconsax.profile_circle,
               title: 'Nostr identity',
-              subtitle: 'Profile and keys',
+              subtitle: 'Your public profile for zaps and chat',
               onTap: () => _push(context, const NostrIdentityScreen()),
             ),
             SabiSettingsRow(

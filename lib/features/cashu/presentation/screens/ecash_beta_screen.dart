@@ -446,32 +446,44 @@ class _EcashHomeState extends State<EcashHome> {
           ],
           SizedBox(height: 20.h),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              SabiActionTile(
-                key: const Key('ecash-action-mint'),
-                icon: Iconsax.add,
-                label: 'Add',
-                onTap: () => _open(EcashMintScreen(service: _service)),
-              ),
-              SabiActionTile(
-                key: const Key('ecash-action-send'),
-                icon: Iconsax.arrow_up_3,
-                label: 'Send',
-                onTap: () => _open(EcashSendScreen(service: _service)),
-              ),
-              SabiActionTile(
-                key: const Key('ecash-action-receive'),
-                icon: Iconsax.arrow_down,
-                label: 'Receive',
-                onTap: () => _open(EcashReceiveScreen(service: _service)),
-              ),
-              SabiActionTile(
-                key: const Key('ecash-action-melt'),
-                icon: Iconsax.flash_1,
-                label: 'Withdraw',
-                onTap: () => _open(EcashMeltScreen(service: _service)),
-              ),
+              for (final (i, a) in [
+                (
+                  const Key('ecash-action-mint'),
+                  Iconsax.add,
+                  'Add',
+                  () => _open(EcashMintScreen(service: _service)),
+                ),
+                (
+                  const Key('ecash-action-send'),
+                  Iconsax.arrow_up_3,
+                  'Send',
+                  () => _open(EcashSendScreen(service: _service)),
+                ),
+                (
+                  const Key('ecash-action-receive'),
+                  Iconsax.arrow_down,
+                  'Receive',
+                  () => _open(EcashReceiveScreen(service: _service)),
+                ),
+                (
+                  const Key('ecash-action-melt'),
+                  Iconsax.flash_1,
+                  'Withdraw',
+                  () => _open(EcashMeltScreen(service: _service)),
+                ),
+              ].indexed) ...[
+                if (i > 0) SizedBox(width: 8.w),
+                Expanded(
+                  child: SabiActionPill(
+                    key: a.$1,
+                    icon: a.$2,
+                    label: a.$3,
+                    onTap: a.$4,
+                    background: AppColors.surfaceElevated,
+                  ),
+                ),
+              ],
             ],
           ),
           SizedBox(height: 24.h),

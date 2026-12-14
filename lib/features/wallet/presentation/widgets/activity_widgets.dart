@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:iconsax/iconsax.dart';
@@ -170,7 +169,7 @@ class HomeQuickActions extends StatelessWidget {
         for (var i = 0; i < actions.length; i++) ...[
           if (i > 0) SizedBox(width: 8.w),
           Expanded(
-            child: _QuickActionPill(
+            child: SabiActionPill(
               key: ValueKey('quick_action_$i'),
               label: actions[i].$1,
               icon: actions[i].$2,
@@ -180,82 +179,6 @@ class HomeQuickActions extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _QuickActionPill extends StatefulWidget {
-  const _QuickActionPill({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    required this.primary,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool primary;
-
-  @override
-  State<_QuickActionPill> createState() => _QuickActionPillState();
-}
-
-class _QuickActionPillState extends State<_QuickActionPill> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = widget.primary ? AppColors.ctaPrimaryBg : AppColors.surfaceCard;
-    final fg = widget.primary ? AppColors.ctaPrimaryFg : AppColors.textPrimary;
-    return Semantics(
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onTap();
-        },
-        child: AnimatedScale(
-          scale: _pressed ? 0.95 : 1,
-          duration: const Duration(milliseconds: 110),
-          child: Container(
-            height: 64.h,
-            decoration: ShapeDecoration(
-              color: _pressed && !widget.primary ? AppColors.surfacePressed : bg,
-              shape: const StadiumBorder(),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(widget.icon, color: fg, size: 20.sp),
-                SizedBox(height: 4.h),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6.w),
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

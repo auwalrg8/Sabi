@@ -145,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final label in [
-        'WALLET',
+        'ECASH AND STABLE BALANCE',
         'SECURITY',
         'PREFERENCES',
         'MESSAGES',

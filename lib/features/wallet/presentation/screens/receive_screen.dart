@@ -607,17 +607,22 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     return ListView(
       padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 28.h),
       children: [
-        Center(
-          child: SabiQrCard(
-            data: address,
-            caption: address == null ? null : 'Tap to copy',
-            onTap:
-                address == null
-                    ? null
-                    : () => sabiCopy(context, address, 'Bitcoin address'),
-            placeholder: _bitcoinPlaceholder(),
+        if (address == null &&
+            _loadingBitcoinAddress &&
+            _bitcoinAddressError == null)
+          const _QrCardSkeleton()
+        else
+          Center(
+            child: SabiQrCard(
+              data: address,
+              caption: address == null ? null : 'Tap to copy',
+              onTap:
+                  address == null
+                      ? null
+                      : () => sabiCopy(context, address, 'Bitcoin address'),
+              placeholder: _bitcoinPlaceholder(),
+            ),
           ),
-        ),
         SizedBox(height: 18.h),
         if (address != null)
           _ShareBlock(
@@ -676,7 +681,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
               _infoRow(
                 Iconsax.info_circle,
                 'A network fee is taken when a deposit is claimed.',
-                warning: true,
               ),
             ],
           ),
@@ -696,12 +700,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
         ),
       );
     }
-    if (_loadingBitcoinAddress) {
-      return const SabiQrPlaceholder(
-        message: 'Loading Bitcoin address…',
-        loading: true,
-      );
-    }
     return SabiQrPlaceholder(
       message: 'Get an address for on-chain deposits.',
       icon: Iconsax.bitcoin_refresh,
@@ -712,8 +710,8 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     );
   }
 
-  Widget _infoRow(IconData icon, String text, {bool warning = false}) {
-    final color = warning ? AppColors.accentYellow : AppColors.textSecondary;
+  Widget _infoRow(IconData icon, String text) {
+    const color = AppColors.textSecondary;
     return Padding(
       padding: EdgeInsets.only(bottom: 10.h),
       child: Row(
@@ -724,6 +722,34 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
           Expanded(
             child: Text(text, style: AppText.label.copyWith(color: color)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Grey stand-in for the on-chain QR card and address block while the
+/// Bitcoin address loads.
+class _QrCardSkeleton extends StatelessWidget {
+  const _QrCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    // Same footprint as SabiQrCard: 210 QR + 10 inner + 14 outer padding.
+    final cardSize = 210.w + 48.w;
+    return Semantics(
+      label: 'Loading Bitcoin address',
+      child: Column(
+        children: [
+          Center(
+            child: SabiSkeleton(
+              width: cardSize,
+              height: cardSize,
+              radius: AppRadius.xl + 4.r,
+            ),
+          ),
+          SizedBox(height: 18.h),
+          SabiSkeleton(height: 72.h, radius: AppRadius.lg),
         ],
       ),
     );
