@@ -87,6 +87,17 @@ flutter run
 
 Never commit these files, a keystore or `android/key.properties`. They're listed in `.gitignore`.
 
+### Build options
+
+Payee verification on Send (Settings > Preferences > "Verify who you're paying") looks payees up with [Branta](https://developer.branta.pro/setup/send). Debug builds use Branta's staging server and release builds use production. To choose one explicitly in any build, pass `BRANTA_ENV`:
+
+```bash
+flutter run --dart-define=BRANTA_ENV=production   # real merchant QR codes in a debug build
+flutter build apk --release --dart-define=BRANTA_ENV=staging
+```
+
+Any other value is ignored and the default applies.
+
 ### Checks
 
 Run the same checks as CI before opening a pull request:
@@ -96,6 +107,8 @@ flutter analyze
 flutter test
 dart format lib test
 ```
+
+After editing an `.arb` file in `lib/l10n`, run `flutter gen-l10n` and commit the regenerated `lib/l10n/app_localizations*.dart` and `untranslated_messages.json`. CI fails if they're missing or out of date. If a local build ever deletes them, `flutter gen-l10n` (or `git checkout -- lib/l10n untranslated_messages.json`) brings them back.
 
 ### Releasing
 

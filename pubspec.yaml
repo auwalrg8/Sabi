@@ -91,8 +91,13 @@ dependencies:
       path: dart
       ref: cc6bcb3ab93f3b51625274f2ad0937fa0caf256b
 
-# nostr_dart 0.6.5 still pins http ^0.13.5, but it only uses http.Client()
-# and get(Uri), which are unchanged in http 1.x. branta needs http ^1.6.0.
+# branta needs http ^1.6.0, but nostr_dart pins http ^0.13.5. nostr_dart
+# 0.6.5 (Feb 2023) is its latest release, and its repository
+# (github.com/Satswalker/nostr_dart) has had no commits since and has no
+# forks. It only uses http.Client() and Client.get(Uri) (relay info
+# lookups), which behave the same in http 1.x; the nostr tests cover it.
+# TODO(deps): drop this override once nostr_dart allows http ^1.x, or
+# replace nostr_dart (only nostr_service.dart imports it).
 dependency_overrides:
   http: ^1.6.0
 
@@ -115,7 +120,12 @@ dev_dependencies:
   path_provider_platform_interface: any
 flutter:
   uses-material-design: true
-  generate: true # Enable localization generation
+  # Required by `flutter gen-l10n` (Flutter 3.41 refuses to run without it).
+  # It also makes pub get / run / build regenerate lib/l10n through Flutter's
+  # build system. The output is checked in (see l10n.yaml); if a build ever
+  # removes it, `flutter gen-l10n` restores it and CI fails until it is
+  # committed.
+  generate: true
   assets:
     - assets/fonts/
     - assets/anim/

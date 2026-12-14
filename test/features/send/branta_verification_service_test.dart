@@ -181,8 +181,32 @@ void main() {
     });
 
     test('uses staging in debug builds and production otherwise', () {
-      // Tests run in debug mode.
+      // Tests run in debug mode without BRANTA_ENV.
       expect(BrantaPayeeVerifier.environment, BrantaEnvironment.staging);
+      expect(
+        BrantaPayeeVerifier.environmentFor('', debug: true),
+        BrantaEnvironment.staging,
+      );
+      expect(
+        BrantaPayeeVerifier.environmentFor('', debug: false),
+        BrantaEnvironment.production,
+      );
+    });
+
+    test('BRANTA_ENV overrides the default in any build', () {
+      expect(
+        BrantaPayeeVerifier.environmentFor('production', debug: true),
+        BrantaEnvironment.production,
+      );
+      expect(
+        BrantaPayeeVerifier.environmentFor('Staging', debug: false),
+        BrantaEnvironment.staging,
+      );
+      // Unknown values (including localhost) fall back to the default.
+      expect(
+        BrantaPayeeVerifier.environmentFor('localhost', debug: false),
+        BrantaEnvironment.production,
+      );
     });
   });
 

@@ -263,10 +263,33 @@ class BrantaPayeeVerifier implements PayeeVerifier {
   final Future<VerifyResult> Function(String input)? _lookup;
   BrantaService? _service;
 
-  /// Staging in debug builds, production otherwise. No API key: the send
-  /// side does not need one.
+  /// `--dart-define=BRANTA_ENV=production|staging`. Empty when not set.
+  static const _envOverride = String.fromEnvironment('BRANTA_ENV');
+
+  /// Branta environment for lookups. No API key: the send side does not
+  /// need one.
   static BrantaEnvironment get environment =>
-      kDebugMode ? BrantaEnvironment.staging : BrantaEnvironment.production;
+      environmentFor(_envOverride, debug: kDebugMode);
+
+  /// [override] is the `BRANTA_ENV` dart-define: `production` or `staging`
+  /// (any case). Anything else, or nothing, falls back to staging in debug
+  /// builds and production otherwise.
+  @visibleForTesting
+  static BrantaEnvironment environmentFor(
+    String override, {
+    required bool debug,
+  }) {
+    switch (override.trim().toLowerCase()) {
+      case 'production':
+        return BrantaEnvironment.production;
+      case 'staging':
+        return BrantaEnvironment.staging;
+      default:
+        return debug
+            ? BrantaEnvironment.staging
+            : BrantaEnvironment.production;
+    }
+  }
 
   @override
   Future<PayeeVerification> verify(String input) async {

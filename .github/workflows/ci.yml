@@ -51,6 +51,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # Generated localizations are checked in. Fail if they are missing or
+      # out of date (an .arb change committed without regenerating them).
+      - name: Check generated localizations
+        run: |
+          flutter gen-l10n
+          git diff --exit-code -- lib/l10n untranslated_messages.json
+
       # Errors and warnings fail the build. The existing backlog of info-level
       # lints (13 on main) is reported but not fatal yet.
       # TODO: drop --no-fatal-infos (make infos fatal) once the lint backlog
