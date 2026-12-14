@@ -284,7 +284,7 @@ class SabiSegmented extends StatelessWidget {
                   curve: Curves.easeOut,
                   padding: EdgeInsets.symmetric(vertical: 10.h),
                   decoration: BoxDecoration(
-                    color: i == index ? AppColors.primary : Colors.transparent,
+                    color: i == index ? AppColors.textPrimary : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Row(
@@ -296,7 +296,7 @@ class SabiSegmented extends StatelessWidget {
                           size: 16.sp,
                           color:
                               i == index
-                                  ? AppColors.onPrimary
+                                  ? AppColors.bgCanvas
                                   : AppColors.textSecondary,
                         ),
                         SizedBox(width: 6.w),
@@ -308,7 +308,7 @@ class SabiSegmented extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color:
                               i == index
-                                  ? AppColors.onPrimary
+                                  ? AppColors.bgCanvas
                                   : AppColors.textSecondary,
                         ),
                       ),

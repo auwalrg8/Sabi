@@ -244,13 +244,14 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // While the wallet restores, show a full step instead of the form, and
+    // keep Back from abandoning a restore half way.
+    if (_isRestoring) {
+      return const PopScope(canPop: false, child: _RestoringView());
+    }
     return OnboardingScaffold(
       title: 'Restore wallet',
-      bottom: SabiButton(
-        label: _isRestoring ? 'Restoring…' : 'Restore wallet',
-        loading: _isRestoring,
-        onPressed: _restoreWallet,
-      ),
+      bottom: SabiButton(label: 'Restore wallet', onPressed: _restoreWallet),
       children: [
         const OnboardingIntro(
           icon: Iconsax.key,
@@ -381,6 +382,64 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
           children: [column(0), SizedBox(width: 8.w), column(half)],
         ),
       ],
+    );
+  }
+}
+
+/// Full-screen step shown while the wallet restores from the phrase.
+class _RestoringView extends StatelessWidget {
+  const _RestoringView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      key: const ValueKey('seed_recovery_restoring'),
+      backgroundColor: AppColors.bgCanvas,
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24.w),
+          child: Column(
+            children: [
+              const Spacer(flex: 3),
+              Container(
+                width: 76.w,
+                height: 76.w,
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceCard,
+                  shape: BoxShape.circle,
+                ),
+                padding: EdgeInsets.all(22.w),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              SizedBox(height: 24.h),
+              Text(
+                'Restoring your wallet',
+                style: AppText.h1,
+                textAlign: TextAlign.center,
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                'Finding your balance and payment history. This can take '
+                'a minute, so keep the app open.',
+                style: AppText.body,
+                textAlign: TextAlign.center,
+              ),
+              const Spacer(flex: 4),
+              const SabiNotice(
+                icon: Iconsax.lock_1,
+                tone: SabiTone.neutral,
+                message:
+                    'Your words never leave this phone. Sabi will never ask '
+                    'you for them.',
+              ),
+              SizedBox(height: 16.h),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
