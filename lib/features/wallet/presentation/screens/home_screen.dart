@@ -27,11 +27,7 @@ import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dar
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 
 import 'package:sabi_wallet/features/home/providers/suggestions_provider.dart';
-import 'package:sabi_wallet/features/home/widgets/suggestions_slider.dart';
-import 'package:sabi_wallet/features/home/widgets/setup_tooltip_overlay.dart';
 import 'package:sabi_wallet/features/onboarding/presentation/screens/backup_choice_screen.dart';
-import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_screen.dart';
-import 'package:sabi_wallet/features/nostr/presentation/widgets/nostr_edit_modal.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../providers/wallet_info_provider.dart';
@@ -599,42 +595,6 @@ class _HomeContent extends ConsumerStatefulWidget {
 
 class _HomeContentState extends ConsumerState<_HomeContent> {
   ActivityFilter _filter = ActivityFilter.all;
-  bool _showSetupTooltip = false;
-  bool _tooltipChecked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkSetupTooltip();
-  }
-
-  Future<void> _checkSetupTooltip() async {
-    if (_tooltipChecked) return;
-    _tooltipChecked = true;
-
-    final storage = ref.read(secureStorageServiceProvider);
-    final shown = await storage.read(key: SecureStorageService.keySetupTooltipShown);
-    
-    if (shown == 'true') {
-      return; // Already shown and dismissed
-    }
-
-    // Check if there are pending suggestions to show
-    final suggestions = ref.read(suggestionsProvider);
-    if (suggestions.isNotEmpty && mounted) {
-      // Small delay to let the home screen render first
-      await Future.delayed(const Duration(milliseconds: 800));
-      if (mounted) {
-        setState(() => _showSetupTooltip = true);
-      }
-    }
-  }
-
-  Future<void> _dismissSetupTooltip() async {
-    setState(() => _showSetupTooltip = false);
-    final storage = ref.read(secureStorageServiceProvider);
-    await storage.write(key: SecureStorageService.keySetupTooltipShown, value: 'true');
-  }
 
   String _greeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
@@ -662,12 +622,9 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
     final walletAsync = ref.watch(walletInfoProvider);
     final suggestions = ref.watch(suggestionsProvider);
     final l10n = AppLocalizations.of(context)!;
+    // The only setup prompt left on Home is the backup pill; Nostr and
+    // PIN setup live in Profile and Settings.
     final needsBackup = suggestions.contains(SuggestionType.backup);
-    // Backup has its own compact pill; the slider keeps the other tasks.
-    final otherSuggestions = [
-      for (final s in suggestions)
-        if (s != SuggestionType.backup) s,
-    ];
 
     return Stack(
       children: [
@@ -696,10 +653,10 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                 if (needsBackup) ...[
                   SizedBox(height: 12.h),
                   _BackupWarningPill(
-                    onTap: () {
-                      if (_showSetupTooltip) _dismissSetupTooltip();
-                      _push(const BackupChoiceScreen(isExistingWallet: true));
-                    },
+                    onTap:
+                        () => _push(
+                          const BackupChoiceScreen(isExistingWallet: true),
+                        ),
                     onDismiss:
                         () => ref
                             .read(suggestionsProvider.notifier)
@@ -782,38 +739,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                   onScan: _scanToPay,
                   onBills: () => _push(const UtilitiesHubScreen()),
                 ),
-                if (otherSuggestions.isNotEmpty) ...[
-                  SizedBox(height: 18.h),
-                  SuggestionsSlider(
-                    suggestions: otherSuggestions,
-                    shouldPulse: _showSetupTooltip,
-                    onDismiss:
-                        (type) =>
-                            ref.read(suggestionsProvider.notifier).dismiss(type),
-                    onTap: (type) {
-                      // Dismiss tooltip when user taps a suggestion
-                      if (_showSetupTooltip) _dismissSetupTooltip();
-                      switch (type) {
-                        case SuggestionType.backup:
-                          _push(
-                            const BackupChoiceScreen(isExistingWallet: true),
-                          );
-                        case SuggestionType.nostr:
-                          NostrEditModal.show(
-                            context,
-                            onSaved: () {
-                              // Mark nostr suggestion as completed
-                              ref
-                                  .read(suggestionsProvider.notifier)
-                                  .markCompleted(SuggestionType.nostr);
-                            },
-                          );
-                        case SuggestionType.pin:
-                          _push(const ChangePinScreen(isCreate: true));
-                      }
-                    },
-                  ),
-                ],
                 SizedBox(height: 26.h),
                 const SabiSectionHeader(title: 'Your wallets'),
                 SizedBox(height: 12.h),
@@ -861,12 +786,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
             ),
           ),
         ),
-        // Setup tooltip overlay
-        if (_showSetupTooltip && suggestions.isNotEmpty)
-          SetupTooltipOverlay(
-            onDismiss: _dismissSetupTooltip,
-            pendingSetupItems: suggestions.map((s) => s.name).toList(),
-          ),
       ],
     );
   }
