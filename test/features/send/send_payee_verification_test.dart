@@ -20,8 +20,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fake_breez_sdk.dart';
 
-/// 15 sat invoice: the Send screen opens straight on Confirm.
+/// 15 sat invoice: carries its own amount, so To goes straight to Confirm.
 const _invoice = 'lnbc150n1pjexampleqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4js';
+
+/// Invoice without an amount: To goes to Amount.
+const _openInvoice = 'lnbc1pjexampleqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4js';
 
 /// Fake verifier: answers with whatever the test completes, and counts calls.
 class _FakeVerifier implements PayeeVerifier {
@@ -40,8 +43,22 @@ const _match = PayeeVerification(
   name: 'Acme Coffee',
   parentName: 'PayHub',
   verifyUrl: 'https://guardrail.branta.pro/v2/verify/abc',
-  matched: [PayeeDestination(type: 'bolt11', value: _invoice)],
+  matched: [
+    PayeeDestination(type: 'bolt11', value: _invoice),
+    PayeeDestination(type: 'bolt11', value: _openInvoice),
+  ],
 );
+
+const _toCard = ValueKey('payee_to_card');
+const _confirmCard = ValueKey('payee_verified_card');
+const _loading = ValueKey('payee_check_loading');
+
+void _expectOnTo() => expect(find.text('Who are you paying?'), findsOneWidget);
+
+Future<void> _tapContinue(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(SabiButton, 'Continue'));
+  await _pumpFor(tester);
+}
 
 /// The Send button is enabled: a payee check never blocks the send.
 void _expectSendEnabled(WidgetTester tester) {
@@ -113,60 +130,127 @@ void main() {
 
   tearDown(() => BreezSparkService.debugSetSdk(null));
 
-  testWidgets('toggle off: Branta is never called', (tester) async {
+  testWidgets('toggle off: Branta is never called, To moves on at once', (
+    tester,
+  ) async {
     _settings(enabled: false);
     final verifier = _FakeVerifier();
     await _pumpSend(tester, verifier);
 
     expect(find.text('Send 15 sats'), findsOneWidget);
     expect(verifier.calls, isEmpty);
-    expect(find.byKey(const ValueKey('payee_check_loading')), findsNothing);
-    expect(find.byKey(const ValueKey('payee_verified_card')), findsNothing);
+    expect(find.byKey(_loading), findsNothing);
+    expect(find.byKey(_toCard), findsNothing);
+    expect(find.byKey(_confirmCard), findsNothing);
   });
 
-  testWidgets('loading: grey skeleton row while the check runs', (
+  testWidgets('To step: grey skeleton under the field while checking', (
     tester,
   ) async {
     _settings(enabled: true);
     final verifier = _FakeVerifier();
     await _pumpSend(tester, verifier);
 
+    _expectOnTo();
     expect(verifier.calls, [_invoice]);
-    expect(find.byKey(const ValueKey('payee_check_loading')), findsOneWidget);
-    // Never blocks the send.
-    _expectSendEnabled(tester);
+    expect(find.byKey(_loading), findsOneWidget);
+    expect(find.byKey(_toCard), findsNothing);
   });
 
-  testWidgets('match: green card next to Sabi\'s own amount', (tester) async {
+  testWidgets('To step: match shows the payee card under the field', (
+    tester,
+  ) async {
     _settings(enabled: true);
     final verifier = _FakeVerifier();
     await _pumpSend(tester, verifier);
     verifier.pending.complete(_match);
     await _pumpFor(tester);
 
-    expect(find.byKey(const ValueKey('payee_verified_card')), findsOneWidget);
-    expect(find.text('Acme Coffee'), findsOneWidget);
-    expect(find.text('Verified by Branta'), findsOneWidget);
-    expect(find.text('View details'), findsOneWidget);
-    expect(find.text('via PayHub'), findsOneWidget);
+    _expectOnTo();
+    expect(find.byKey(_loading), findsNothing);
+    expect(find.byKey(_toCard), findsOneWidget);
+    final card = find.byKey(_toCard);
+    expect(
+      find.descendant(of: card, matching: find.text('Acme Coffee')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Verified by Branta')),
+      findsOneWidget,
+    );
+    // The card sits directly under the recipient field.
+    final field = tester.getRect(find.byType(TextField).first);
+    final cardRect = tester.getRect(card);
+    expect(cardRect.top, greaterThan(field.bottom));
+    expect(cardRect.top - field.bottom, lessThan(40));
+
+    // Continue carries the result to Confirm: full card, no second lookup.
+    await _tapContinue(tester);
+    expect(find.byKey(_confirmCard), findsOneWidget);
     expect(find.text('You are sending'), findsOneWidget);
     _expectSendEnabled(tester);
+    expect(verifier.calls, hasLength(1));
   });
 
-  testWidgets('unknown: shows nothing', (tester) async {
+  testWidgets('match carries to Amount (one line) and Confirm, one lookup', (
+    tester,
+  ) async {
+    _settings(enabled: true);
+    final verifier = _FakeVerifier();
+    await _pumpSend(tester, verifier, initialAddress: _openInvoice);
+    verifier.pending.complete(_match);
+    await _pumpFor(tester);
+    expect(find.byKey(_toCard), findsOneWidget);
+
+    await _tapContinue(tester);
+    final line = find.byKey(const ValueKey('payee_amount_line'));
+    expect(line, findsOneWidget);
+    expect(
+      find.descendant(of: line, matching: find.text('Acme Coffee')),
+      findsOneWidget,
+    );
+    // Above the keypad.
+    expect(
+      tester.getRect(line).bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('1')).top),
+    );
+
+    await tester.tap(find.text('1'));
+    await tester.tap(find.text('5'));
+    await _pumpFor(tester, 4);
+    await _tapContinue(tester);
+    expect(find.byKey(_confirmCard), findsOneWidget);
+    expect(verifier.calls, [_openInvoice]);
+  });
+
+  testWidgets('To step: editing the field drops the card', (tester) async {
+    _settings(enabled: true);
+    final verifier = _FakeVerifier();
+    await _pumpSend(tester, verifier);
+    verifier.pending.complete(_match);
+    await _pumpFor(tester);
+    expect(find.byKey(_toCard), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '${_invoice}x');
+    await _pumpFor(tester, 2);
+    expect(find.byKey(_toCard), findsNothing);
+  });
+
+  testWidgets('To step: unknown shows nothing and moves on', (tester) async {
     _settings(enabled: true);
     final verifier = _FakeVerifier();
     await _pumpSend(tester, verifier);
     verifier.pending.complete(const PayeeVerification.unknown());
     await _pumpFor(tester);
 
-    expect(find.byKey(const ValueKey('payee_check_loading')), findsNothing);
-    expect(find.byKey(const ValueKey('payee_verified_card')), findsNothing);
+    expect(find.byKey(_loading), findsNothing);
+    expect(find.byKey(_toCard), findsNothing);
+    expect(find.byKey(_confirmCard), findsNothing);
     expect(find.byKey(const ValueKey('payee_incomplete_note')), findsNothing);
-    expect(find.text('Send 15 sats'), findsOneWidget);
+    _expectSendEnabled(tester);
   });
 
-  testWidgets('incomplete: small grey note, send still allowed', (
+  testWidgets('To step: incomplete shows the grey note, send still allowed', (
     tester,
   ) async {
     _settings(enabled: true);
@@ -177,17 +261,22 @@ void main() {
     );
     await _pumpFor(tester);
 
+    _expectOnTo();
     expect(find.text("Couldn't verify this payee right now"), findsOneWidget);
-    expect(find.byKey(const ValueKey('payee_verified_card')), findsNothing);
+    expect(find.byKey(_toCard), findsNothing);
+
+    await _tapContinue(tester);
+    expect(find.text("Couldn't verify this payee right now"), findsOneWidget);
+    expect(find.byKey(_confirmCard), findsNothing);
     _expectSendEnabled(tester);
   });
 
-  testWidgets('tampered: red sheet, Send anyway needs a second confirm', (
+  testWidgets('To step: tampered warns before any amount is typed', (
     tester,
   ) async {
     _settings(enabled: true);
     final verifier = _FakeVerifier();
-    await _pumpSend(tester, verifier);
+    await _pumpSend(tester, verifier, initialAddress: _openInvoice);
     verifier.pending.complete(
       const PayeeVerification(status: PayeeStatus.tampered),
     );
@@ -196,7 +285,10 @@ void main() {
     expect(find.text('This destination was changed'), findsOneWidget);
     expect(find.text('Do not send unless you trust it.'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.byKey(const ValueKey('payee_verified_card')), findsNothing);
+    expect(find.byKey(_toCard), findsNothing);
+    // Still on To: the Amount keypad has not been shown.
+    _expectOnTo();
+    expect(find.byKey(const ValueKey('amount')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('payee_tampered_send_anyway')));
     await _pumpFor(tester);
@@ -205,13 +297,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('payee_tampered_confirm')));
     await _pumpFor(tester);
     expect(find.byKey(const ValueKey('payee_tampered_sheet')), findsNothing);
-    expect(find.text('Send 15 sats'), findsOneWidget);
-    expect(find.byKey(const ValueKey('payee_verified_card')), findsNothing);
+    // Confirmed twice: moves on to Amount, with no verified card anywhere.
+    expect(find.byKey(const ValueKey('amount')), findsOneWidget);
+    expect(find.byKey(const ValueKey('payee_amount_line')), findsNothing);
   });
 
-  testWidgets('tampered: Cancel goes back to pick a recipient', (
-    tester,
-  ) async {
+  testWidgets('To step: tampered Cancel clears the recipient', (tester) async {
     _settings(enabled: true);
     final verifier = _FakeVerifier();
     await _pumpSend(tester, verifier);
@@ -222,8 +313,11 @@ void main() {
 
     await tester.tap(find.text('Cancel'));
     await _pumpFor(tester);
-    expect(find.text('Who are you paying?'), findsOneWidget);
+    _expectOnTo();
+    expect(find.byKey(const ValueKey('payee_tampered_sheet')), findsNothing);
     expect(find.text('Send 15 sats'), findsNothing);
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.controller?.text, isEmpty);
   });
 
   testWidgets('suggests the setting once on the first Send', (tester) async {

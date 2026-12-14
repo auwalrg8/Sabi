@@ -11,35 +11,66 @@ import 'package:url_launcher/url_launcher.dart';
 /// Payee logo: the Branta-hosted image, or the name's initial when there is
 /// no logo or it fails to load.
 class PayeeLogo extends StatelessWidget {
-  const PayeeLogo({super.key, required this.name, this.url, this.size});
+  const PayeeLogo({
+    super.key,
+    required this.name,
+    this.url,
+    this.size,
+    this.square = false,
+  });
 
   final String name;
   final String? url;
   final double? size;
 
+  /// A rounded square instead of a circle.
+  final bool square;
+
   @override
   Widget build(BuildContext context) {
     final s = size ?? 40.w;
-    final placeholder = SabiInitialAvatar(name: name, size: s);
+    final radius = BorderRadius.circular(s * 0.28);
+    final Widget placeholder =
+        square
+            ? Container(
+              width: s,
+              height: s,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                borderRadius: radius,
+              ),
+              child: Text(
+                name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: s * 0.42,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+            : SabiInitialAvatar(name: name, size: s);
     final src = url;
     if (src == null || src.isEmpty) return placeholder;
-    return ClipOval(
-      child: Image.network(
-        src,
-        width: s,
-        height: s,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
-        loadingBuilder:
-            (_, child, progress) => progress == null ? child : placeholder,
-      ),
+    final image = Image.network(
+      src,
+      width: s,
+      height: s,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => placeholder,
+      loadingBuilder:
+          (_, child, progress) => progress == null ? child : placeholder,
     );
+    if (square) return ClipRRect(borderRadius: radius, child: image);
+    return ClipOval(child: image);
   }
 }
 
 /// Grey placeholder row while the payee check runs.
 class PayeeCheckSkeleton extends StatelessWidget {
-  const PayeeCheckSkeleton({super.key});
+  const PayeeCheckSkeleton({super.key, this.radius});
+
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +78,7 @@ class PayeeCheckSkeleton extends StatelessWidget {
       key: const ValueKey('payee_check_loading'),
       label: 'Checking who you are paying',
       child: SabiCard(
+        radius: radius,
         padding: EdgeInsets.all(16.w),
         child: Row(
           children: [
@@ -202,6 +234,147 @@ class PayeeIncompleteNote extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+void _openVerifyUrl(String? url) {
+  if (url == null) return;
+  launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+}
+
+/// Payee card on the To step, under the recipient field: name in white with
+/// a small green check, "Verified by Branta" in grey underlined below it
+/// (opens the verify URL), and the logo in a rounded square on the right.
+class PayeeToCard extends StatelessWidget {
+  const PayeeToCard({super.key, required this.verification});
+
+  final PayeeVerification verification;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = verification.name ?? 'Verified payee';
+    final url = verification.verifyUrl;
+    return Container(
+      key: const ValueKey('payee_to_card'),
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(AppRadius.nested),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.title.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 6.w),
+                    Icon(
+                      Iconsax.verify5,
+                      size: 16.sp,
+                      color: AppColors.statusSuccess,
+                    ),
+                  ],
+                ),
+                SizedBox(height: 4.h),
+                GestureDetector(
+                  key: const ValueKey('payee_to_card_verified_link'),
+                  onTap: url == null ? null : () => _openVerifyUrl(url),
+                  child: Text(
+                    'Verified by Branta',
+                    style: AppText.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: 12.w),
+          PayeeLogo(
+            name: name,
+            url: verification.logoFor(Theme.of(context).brightness),
+            size: 44.w,
+            square: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One-line payee for the Amount step: logo, name and a green check.
+class PayeeCompactLine extends StatelessWidget {
+  const PayeeCompactLine({super.key, required this.verification});
+
+  final PayeeVerification verification;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = verification.name ?? 'Verified payee';
+    return Row(
+      key: const ValueKey('payee_amount_line'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PayeeLogo(
+          name: name,
+          url: verification.logoFor(Theme.of(context).brightness),
+          size: 22.w,
+          square: true,
+        ),
+        SizedBox(width: 8.w),
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.label.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        SizedBox(width: 4.w),
+        Icon(Iconsax.verify5, size: 14.sp, color: AppColors.statusSuccess),
+      ],
+    );
+  }
+}
+
+/// What the To step shows under the recipient field.
+class PayeeToStepSlot extends StatelessWidget {
+  const PayeeToStepSlot({
+    super.key,
+    required this.loading,
+    required this.verification,
+  });
+
+  final bool loading;
+  final PayeeVerification? verification;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const PayeeCheckSkeleton(radius: AppRadius.nested);
+    final v = verification;
+    if (v == null) return const SizedBox.shrink();
+    return switch (v.status) {
+      PayeeStatus.match => PayeeToCard(verification: v),
+      PayeeStatus.incomplete => const PayeeIncompleteNote(),
+      PayeeStatus.unknown || PayeeStatus.tampered => const SizedBox.shrink(),
+    };
   }
 }
 

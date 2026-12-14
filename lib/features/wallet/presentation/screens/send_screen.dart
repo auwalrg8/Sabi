@@ -89,6 +89,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   /// The one-time suggestion is on screen for this visit.
   bool _showingPayeeSuggestion = false;
 
+  /// The raw text the current recipient was picked from.
+  String? _recipientInput;
+
+  /// The picked invoice carries its own amount, so To goes straight to
+  /// Confirm.
+  bool _recipientHasAmount = false;
+
   @override
   void initState() {
     super.initState();
@@ -189,16 +196,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         identifier: parsed.value,
         type: type,
       );
+      _recipientInput = input;
+      _recipientHasAmount = parsedInvoiceSats != null;
       if (parsedInvoiceSats != null) {
         _mode = _CurrencyMode.sats;
         _userChoseUnit = true;
         _amountText = parsedInvoiceSats.toString();
-        _step = _SendStep.confirm;
-      } else {
-        _step = _SendStep.amount;
       }
     });
-    _startPayeeCheck(
+    _routeAfterRecipient(
       input,
       paidIdentifier: parsed.value,
       paidType: payeeTypeFor(
@@ -206,6 +212,89 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         value: parsed.value,
       ),
     );
+  }
+
+  /// Leaves the To step: Confirm for an invoice with an amount, else Amount.
+  void _advanceFromRecipient() {
+    if (_recipient == null) return;
+    setState(
+      () =>
+          _step =
+              _recipientHasAmount ? _SendStep.confirm : _SendStep.amount,
+    );
+  }
+
+  /// After a scan, paste or typed recipient. With "Verify who you're
+  /// paying" on and a destination Branta can check, Send stays on To while
+  /// the check runs: a match or incomplete result is shown there and
+  /// Continue moves on; unknown moves on by itself; tampered shows the
+  /// warning before any amount is typed. Otherwise it moves on at once.
+  Future<void> _routeAfterRecipient(
+    String input, {
+    required String paidIdentifier,
+    required String? paidType,
+  }) async {
+    setState(_clearPayeeCheck);
+    // TODO(branta): Lightning addresses and LNURL are not supported by
+    // Branta yet, so they are not checked (paidType is null for them).
+    final token = _payeeCheckToken;
+    if (paidType != null && !ref.read(settingsNotifierProvider).loaded) {
+      // Send can open with an address before saved settings are read.
+      await ref.read(settingsNotifierProvider.notifier).ready;
+      if (!mounted || token != _payeeCheckToken) return;
+    }
+    final verify =
+        paidType != null &&
+        ref.read(settingsNotifierProvider).payeeVerificationEnabled;
+    if (!verify) {
+      _advanceFromRecipient();
+      return;
+    }
+
+    setState(() {
+      _step = _SendStep.recipient;
+      _checkingPayee = true;
+    });
+    final result = await ref.read(payeeVerifierProvider).verify(input);
+    if (!mounted || token != _payeeCheckToken) return;
+    setState(() {
+      _checkingPayee = false;
+      _payee = result;
+      _payeeCheckedFor = paidIdentifier;
+    });
+    switch (result.status) {
+      case PayeeStatus.unknown:
+        _advanceFromRecipient();
+      case PayeeStatus.tampered:
+        if (await _warnTampered()) _advanceFromRecipient();
+      case PayeeStatus.match:
+      case PayeeStatus.incomplete:
+        break; // Shown on To; Continue moves on.
+    }
+  }
+
+  /// Continue on the To step: moves on with the recipient already checked,
+  /// or picks up what was typed (a new lookup).
+  void _continueFromRecipient() {
+    final typed = _recipientController.text.trim();
+    if (_recipient != null && typed == _recipientInput) {
+      _advanceFromRecipient();
+      return;
+    }
+    _selectRecipientFromInput(typed);
+  }
+
+  /// The user edited the field after picking: the card no longer applies.
+  void _onRecipientEdited(String value) {
+    if (_recipientInput == null || value.trim() == _recipientInput) return;
+    setState(() {
+      _clearPayeeCheck();
+      _recipient = null;
+      _recipientInput = null;
+      _recipientHasAmount = false;
+      _isBitcoinAddress = false;
+      _bitcoinPrepareResponse = null;
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -220,17 +309,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     _tamperAcknowledged = false;
   }
 
-  /// Checks the payee once after a scan or paste. Does nothing (and never
-  /// calls Branta) while "Verify who you're paying" is off, or for
-  /// destinations Branta cannot check.
+  /// Checks [input] again without leaving the current step (the binding
+  /// check found the destination changed after the first lookup). Does
+  /// nothing, and never calls Branta, while the setting is off.
   Future<void> _startPayeeCheck(
     String input, {
     required String paidIdentifier,
     required String? paidType,
   }) async {
     setState(_clearPayeeCheck);
-    // TODO(branta): Lightning addresses and LNURL are not supported by
-    // Branta yet, so they are not checked.
     if (paidType == null) return;
     final token = _payeeCheckToken;
 
@@ -265,6 +352,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     setState(() {
       _clearPayeeCheck();
       _recipient = null;
+      _recipientInput = null;
+      _recipientHasAmount = false;
       _isBitcoinAddress = false;
       _bitcoinPrepareResponse = null;
       _recipientController.clear();
@@ -338,6 +427,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   void _selectRecipient(ContactInfo contact) {
     setState(() {
+      _clearPayeeCheck();
+      _recipientInput = contact.identifier;
+      _recipientHasAmount = false;
       _recipient = Recipient(
         name: contact.displayName,
         identifier: contact.identifier,
@@ -864,8 +956,16 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               SabiTextField(
                 controller: _recipientController,
                 hint: 'Address or invoice',
+                onChanged: _onRecipientEdited,
                 onSubmitted: _selectRecipientFromInput,
               ),
+              if (_checkingPayee || _payee != null) ...[
+                SizedBox(height: 12.h),
+                PayeeToStepSlot(
+                  loading: _checkingPayee,
+                  verification: _payee,
+                ),
+              ],
               SizedBox(height: 12.h),
               Row(
                 key: const ValueKey('send_entry_pills'),
@@ -944,10 +1044,14 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _bottomAction(
           SabiButton(
             label: 'Continue',
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              _selectRecipientFromInput(_recipientController.text);
-            },
+            loading: _checkingPayee,
+            onPressed:
+                _checkingPayee
+                    ? null
+                    : () {
+                      HapticFeedback.mediumImpact();
+                      _continueFromRecipient();
+                    },
           ),
         ),
       ],
@@ -1153,6 +1257,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             ),
           ),
         ),
+        if (_payee?.isMatch ?? false)
+          Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 10.h),
+            child: PayeeCompactLine(verification: _payee!),
+          ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12.w),
           child: AmountKeypad(onDigit: _appendDigit, onDelete: _deleteDigit),
