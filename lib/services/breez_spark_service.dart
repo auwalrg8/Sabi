@@ -692,7 +692,7 @@ class BreezSparkService {
       // Mark wallet as created in app state
       await AppStateService.markWalletCreated();
 
-      LoggerService.debug('ONBOARDING FLAG SAVED — WILL NEVER SHOW AGAIN');
+      LoggerService.debug('ONBOARDING FLAG SAVED, WILL NEVER SHOW AGAIN');
       LoggerService.info('Wallet state saved to AppStateService');
 
       // SDK events drive balance/payment updates; the polls are a slow

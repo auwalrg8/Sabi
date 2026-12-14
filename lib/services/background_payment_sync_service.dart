@@ -73,7 +73,7 @@ Future<void> _performBackgroundSync() async {
   LoggerService.debug('[Background] Starting payment sync...');
   // Show a persistent foreground notification while the sync runs
   await showForegroundNotification(
-    title: 'Sabi Wallet — Syncing wallet data',
+    title: 'Sabi Wallet: syncing wallet data',
     body: 'Keeping your wallet up to date',
   );
 

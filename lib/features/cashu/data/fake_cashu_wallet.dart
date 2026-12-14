@@ -7,8 +7,8 @@ import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 /// No network, no mint, no real money. Tokens look like
 /// `cashuFake<base64>` and only this fake (sharing a [FakeCashuLedger])
 /// accepts them. Mint quotes must be marked paid with [simulatePayment],
-/// standing in for paying the Lightning invoice, or — like the FakeWallet
-/// test mint — turn paid by themselves after [autoPayAfterChecks] checks.
+/// standing in for paying the Lightning invoice, or (like the FakeWallet
+/// test mint) turn paid by themselves after [autoPayAfterChecks] checks.
 class FakeCashuWallet implements CashuWallet {
   FakeCashuWallet({
     this.mintUrl = 'https://fake-mint.invalid',
