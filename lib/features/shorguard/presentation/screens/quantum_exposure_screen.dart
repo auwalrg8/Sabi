@@ -18,7 +18,7 @@ import 'package:sabi_wallet/features/wallet/presentation/screens/qr_scanner_scre
 /// Shown at the top of the screen. Kept honest on purpose.
 const quantumExposureBanner =
     'Offline check powered by Shorguard (draft BIP-362). Quantum computers '
-    'cannot break Bitcoin today — these are public-key exposure levels, not '
+    'cannot break Bitcoin today. These are public-key exposure levels, not '
     'a risk score.';
 
 /// Badge colour for each level.
