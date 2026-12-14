@@ -171,7 +171,7 @@ class VtuService {
             VtuOrderStatus.completed,
             token: apiResponse.transactionId,
             errorMessage:
-                'Delivery successful — settlement pending (will retry in background).',
+                'Delivered, settlement pending. We will retry in the background.',
           );
 
           // Save to recent contacts
@@ -274,7 +274,7 @@ class VtuService {
             VtuOrderStatus.completed,
             token: apiResponse.transactionId,
             errorMessage:
-                'Delivery successful — settlement pending (will retry in background).',
+                'Delivered, settlement pending. We will retry in the background.',
           );
 
           await _saveToRecentContacts(phone, 'Data Purchase');
@@ -373,7 +373,7 @@ class VtuService {
             VtuOrderStatus.completed,
             token: apiResponse.token ?? apiResponse.transactionId,
             errorMessage:
-                'Delivery successful — settlement pending (will retry in background).',
+                'Delivered, settlement pending. We will retry in the background.',
           );
           return completedOrder!;
         }
@@ -472,7 +472,7 @@ class VtuService {
             VtuOrderStatus.completed,
             token: apiResponse.transactionId,
             errorMessage:
-                'Delivery successful — settlement pending (will retry in background).',
+                'Delivered, settlement pending. We will retry in the background.',
           );
           return completedOrder!;
         }

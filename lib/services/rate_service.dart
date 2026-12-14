@@ -22,7 +22,7 @@ enum FiatCurrency {
 }
 
 class RateService {
-  // Best free API in 2025 — no key needed, unlimited calls
+  // Best free API in 2025: no key needed, unlimited calls
   static const String _btcUrl =
       'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/btc.json';
   static const String _boxName = 'app_box';
