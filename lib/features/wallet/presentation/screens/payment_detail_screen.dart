@@ -6,6 +6,8 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
+import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/receipt_service.dart';
@@ -162,6 +164,10 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
             ? AppColors.accentGreen
             : AppColors.textPrimary;
     final fiat = _fiatLabel(payment.amountSats);
+    final payee = VerifiedPayeeStore.lookup(
+      ref.watch(verifiedPayeesProvider).valueOrNull ?? const {},
+      payment,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
@@ -216,6 +222,10 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                               color: status.color,
                             ),
                             SizedBox(height: 22.h),
+                            if (payee != null) ...[
+                              VerifiedPayeeDetail(payee: payee),
+                              SizedBox(height: 12.h),
+                            ],
                             SabiDetailsCard(
                               rows: [
                                 SabiDetail(

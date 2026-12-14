@@ -5,6 +5,8 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
+import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_rails_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/payment_detail_screen.dart';
@@ -109,20 +111,26 @@ class ActivityRows extends ConsumerWidget {
 }
 
 /// One payment row: arrow icon, title + time, signed amount in sats.
-class ActivityRow extends StatelessWidget {
+class ActivityRow extends ConsumerWidget {
   const ActivityRow({super.key, required this.payment});
 
   final PaymentRecord payment;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final inbound = payment.isIncoming;
+    final payee = VerifiedPayeeStore.lookup(
+      ref.watch(verifiedPayeesProvider).valueOrNull ?? const {},
+      payment,
+    );
     final title =
-        payment.description.isNotEmpty
+        payee?.name ??
+        (payment.description.isNotEmpty
             ? payment.description
-            : (inbound ? l10n.receivedPayment : l10n.sentPayment);
+            : (inbound ? l10n.receivedPayment : l10n.sentPayment));
     return SabiActivityRow(
+      leading: payee == null ? null : VerifiedPayeeAvatar(payee: payee),
       icon: inbound ? Iconsax.arrow_down : Iconsax.arrow_up_3,
       tone: inbound ? SabiTone.green : SabiTone.neutral,
       title: title,

@@ -5,6 +5,9 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
+import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
+import 'package:sabi_wallet/features/wallet/domain/activity_search.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/pending_payments_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/recent_transactions_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/payment_detail_screen.dart';
@@ -13,6 +16,11 @@ import 'package:sabi_wallet/features/wallet/presentation/screens/unclaimed_depos
 import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
+
+/// What the user typed in the Activity search box.
+final activitySearchQueryProvider = StateProvider.autoDispose<String>(
+  (ref) => '',
+);
 
 class TransactionsScreen extends ConsumerWidget {
   const TransactionsScreen({super.key, this.showBackButton = true});
@@ -26,6 +34,16 @@ class TransactionsScreen extends ConsumerWidget {
     final pendingAsync = ref.watch(pendingPaymentsProvider);
     final pendingPayments =
         pendingAsync.valueOrNull ?? const <PendingPaymentRecord>[];
+    final payees =
+        ref.watch(verifiedPayeesProvider).valueOrNull ??
+        const <String, VerifiedPayee>{};
+    final query = ref.watch(activitySearchQueryProvider);
+    final l10n = AppLocalizations.of(context)!;
+    String titleFor(PaymentRecord p, VerifiedPayee? payee) =>
+        payee?.name ??
+        (p.description.isNotEmpty
+            ? p.description
+            : (p.isIncoming ? l10n.received : l10n.sent));
 
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
@@ -33,11 +51,50 @@ class TransactionsScreen extends ConsumerWidget {
         child: Column(
           children: [
             _buildHeader(context),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 4.h),
+              child: SabiTextField(
+                key: const ValueKey('activity_search'),
+                hint: 'Search activity',
+                icon: Iconsax.search_normal_1,
+                textInputAction: TextInputAction.search,
+                onChanged:
+                    (value) =>
+                        ref.read(activitySearchQueryProvider.notifier).state =
+                            value,
+              ),
+            ),
             if (pendingPayments.isNotEmpty)
               _buildPendingSection(context, pendingPayments),
             Expanded(
               child: paymentsAsync.when(
-                data: (payments) {
+                data: (allPayments) {
+                  final payments =
+                      query.trim().isEmpty
+                          ? allPayments
+                          : [
+                            for (final p in allPayments)
+                              if (activityMatchesQuery(
+                                query: query,
+                                title: titleFor(
+                                  p,
+                                  VerifiedPayeeStore.lookup(payees, p),
+                                ),
+                                amountSats: p.amountSats,
+                                description: p.description,
+                                payeeName:
+                                    VerifiedPayeeStore.lookup(payees, p)?.name,
+                              ))
+                                p,
+                          ];
+                  if (allPayments.isNotEmpty && payments.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'No activity matches "${query.trim()}"',
+                        style: AppText.body,
+                      ),
+                    );
+                  }
                   if (payments.isEmpty) {
                     return Center(
                       child: Column(
@@ -99,16 +156,19 @@ class TransactionsScreen extends ConsumerWidget {
                           payment.paymentTime,
                         );
 
-                        final title =
-                            payment.description.isNotEmpty
-                                ? payment.description
-                                : (isInbound
-                                    ? AppLocalizations.of(context)!.received
-                                    : AppLocalizations.of(context)!.sent);
+                        final payee = VerifiedPayeeStore.lookup(
+                          payees,
+                          payment,
+                        );
+                        final title = titleFor(payment, payee);
 
                         return Padding(
                           padding: EdgeInsets.only(bottom: 10.h),
                           child: SabiActivityRow(
+                            leading:
+                                payee == null
+                                    ? null
+                                    : VerifiedPayeeAvatar(payee: payee),
                             icon:
                                 isInbound
                                     ? Iconsax.arrow_down
