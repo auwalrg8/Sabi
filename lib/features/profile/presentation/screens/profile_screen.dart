@@ -8,6 +8,7 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
@@ -598,6 +599,38 @@ class ProfileMenuSection extends ConsumerWidget {
               title: 'Currency display',
               value: settings.currency,
               onTap: () => _pickCurrency(context, ref),
+            ),
+            SabiSettingsRow(
+              key: const ValueKey('profile_row_payee_verification'),
+              icon: Iconsax.verify,
+              title: "Verify who you're paying",
+              subtitle: 'Checks payees with Branta, a third-party service',
+              onTap:
+                  () => ref
+                      .read(settingsNotifierProvider.notifier)
+                      .setPayeeVerification(!settings.payeeVerificationEnabled),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: const ValueKey('payee_verification_what_is_this'),
+                    tooltip: 'What is this?',
+                    icon: Icon(
+                      Iconsax.info_circle,
+                      size: 18.sp,
+                      color: AppColors.textSecondary,
+                    ),
+                    onPressed: () => showPayeeVerificationInfoSheet(context),
+                  ),
+                  SabiSwitch(
+                    value: settings.payeeVerificationEnabled,
+                    onChanged:
+                        (on) => ref
+                            .read(settingsNotifierProvider.notifier)
+                            .setPayeeVerification(on),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -10,6 +10,10 @@ import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi_pin_sheet.dart';
 import 'package:sabi_wallet/core/widgets/widgets.dart';
+import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
+import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
+import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
+import 'package:sabi_wallet/features/send/services/branta_verification_service.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/recipient.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
 import 'package:sabi_wallet/features/wallet/domain/recipient_parser.dart';
@@ -68,6 +72,22 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   OnchainConfirmationSpeed _selectedSpeed = OnchainConfirmationSpeed.medium;
   bool _loadingBitcoinFees = false;
   String? _bitcoinFeeError;
+
+  // Payee verification (Branta). Only used when the setting is on.
+  PayeeVerification? _payee;
+  bool _checkingPayee = false;
+
+  /// The destination [_payee] was looked up for.
+  String? _payeeCheckedFor;
+
+  /// Bumped per lookup so a late answer for an old recipient is ignored.
+  int _payeeCheckToken = 0;
+
+  /// The user saw the tampered warning and chose to send anyway.
+  bool _tamperAcknowledged = false;
+
+  /// The one-time suggestion is on screen for this visit.
+  bool _showingPayeeSuggestion = false;
 
   @override
   void initState() {
@@ -178,6 +198,142 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _step = _SendStep.amount;
       }
     });
+    _startPayeeCheck(
+      input,
+      paidIdentifier: parsed.value,
+      paidType: payeeTypeFor(
+        isBitcoinAddress: isBtcAddress,
+        value: parsed.value,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Payee verification
+  // ---------------------------------------------------------------------
+
+  void _clearPayeeCheck() {
+    _payeeCheckToken++;
+    _payee = null;
+    _payeeCheckedFor = null;
+    _checkingPayee = false;
+    _tamperAcknowledged = false;
+  }
+
+  /// Checks the payee once after a scan or paste. Does nothing (and never
+  /// calls Branta) while "Verify who you're paying" is off, or for
+  /// destinations Branta cannot check.
+  Future<void> _startPayeeCheck(
+    String input, {
+    required String paidIdentifier,
+    required String? paidType,
+  }) async {
+    setState(_clearPayeeCheck);
+    // TODO(branta): Lightning addresses and LNURL are not supported by
+    // Branta yet, so they are not checked.
+    if (paidType == null) return;
+    final token = _payeeCheckToken;
+
+    // Send can open with an address before saved settings are read.
+    if (!ref.read(settingsNotifierProvider).loaded) {
+      await ref.read(settingsNotifierProvider.notifier).ready;
+      if (!mounted || token != _payeeCheckToken) return;
+    }
+    if (!ref.read(settingsNotifierProvider).payeeVerificationEnabled) return;
+
+    setState(() => _checkingPayee = true);
+    final result = await ref.read(payeeVerifierProvider).verify(input);
+    if (!mounted || token != _payeeCheckToken) return;
+    setState(() {
+      _checkingPayee = false;
+      _payee = result;
+      _payeeCheckedFor = paidIdentifier;
+    });
+    if (result.status == PayeeStatus.tampered) await _warnTampered();
+  }
+
+  /// Shows the tampered warning. Returns true when the user confirmed
+  /// "Send anyway" twice; Cancel takes them back to pick a recipient.
+  Future<bool> _warnTampered() async {
+    if (_tamperAcknowledged) return true;
+    final sendAnyway = await showPayeeTamperedSheet(context);
+    if (!mounted) return false;
+    if (sendAnyway) {
+      setState(() => _tamperAcknowledged = true);
+      return true;
+    }
+    setState(() {
+      _clearPayeeCheck();
+      _recipient = null;
+      _isBitcoinAddress = false;
+      _bitcoinPrepareResponse = null;
+      _recipientController.clear();
+      _step = _SendStep.recipient;
+    });
+    return false;
+  }
+
+  /// Binding check, run where the payment is built and signed: the card is
+  /// only true if the destination being paid is the one Branta matched.
+  /// Returns false when the send must stop.
+  Future<bool> _bindPayee(String paidIdentifier, String? paidType) async {
+    final payee = _payee;
+    if (payee == null) return true;
+    if (payee.status == PayeeStatus.tampered) return _warnTampered();
+    if (paidType == null) {
+      // Paying something Branta did not check: the card does not apply.
+      if (payee.isMatch) setState(_clearPayeeCheck);
+      return true;
+    }
+    switch (checkPayeeBinding(
+      verification: payee,
+      verifiedIdentifier: _payeeCheckedFor,
+      paidIdentifier: paidIdentifier,
+      paidType: paidType,
+    )) {
+      case PayeeBinding.notApplicable:
+      case PayeeBinding.bound:
+        return true;
+      case PayeeBinding.stale:
+        _startPayeeCheck(
+          paidIdentifier,
+          paidIdentifier: paidIdentifier,
+          paidType: paidType,
+        );
+        _showSnack('The payee changed. Checking it again.');
+        return false;
+      case PayeeBinding.mismatch:
+        setState(() => _payee = payee.asTampered());
+        return _warnTampered();
+    }
+  }
+
+  /// Saves the verified payee on the transaction for Activity.
+  Future<void> _rememberVerifiedPayee({
+    required String? paymentId,
+    required String? bolt11,
+    required String? txid,
+  }) async {
+    final payee = _payee;
+    if (payee == null || !payee.isMatch) return;
+    try {
+      await ref
+          .read(verifiedPayeeStoreProvider)
+          .save(
+            VerifiedPayee(
+              name: payee.name ?? 'Verified payee',
+              logoUrl: payee.logoUrl,
+              logoLightUrl: payee.logoLightUrl,
+              verifiedAt: DateTime.now(),
+            ),
+            paymentId: paymentId,
+            bolt11: bolt11,
+            txid: txid,
+          );
+      ref.invalidate(verifiedPayeesProvider);
+    } catch (e) {
+      LoggerService.warn('Could not save verified payee: ${e.runtimeType}');
+    }
   }
 
   void _selectRecipient(ContactInfo contact) {
@@ -402,6 +558,17 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
       // Use Bitcoin-specific payment flow if it's a Bitcoin address
       if (_isBitcoinAddress && _bitcoinPrepareResponse != null) {
+        final prepared = _bitcoinPrepareResponse!;
+        final paidAddress = switch (prepared.paymentMethod) {
+          SendPaymentMethod_BitcoinAddress(:final address) => address.address,
+          _ => _recipient!.identifier,
+        };
+        if (!await _bindPayee(
+          paidAddress,
+          PayeeDestinationType.bitcoinAddress,
+        )) {
+          return;
+        }
         result = await BreezSparkService.sendBitcoinPayment(
           prepareResponse: _bitcoinPrepareResponse!,
           speed: _selectedSpeed,
@@ -413,6 +580,12 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           _recipient!,
           sats,
         );
+        if (!await _bindPayee(
+          paymentIdentifier,
+          payeeTypeFor(isBitcoinAddress: false, value: paymentIdentifier),
+        )) {
+          return;
+        }
         result = await BreezSparkService.sendPayment(
           paymentIdentifier,
           sats: sats,
@@ -426,9 +599,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       final amountSats = BreezSparkService.extractSendAmountSats(result);
       final feeFiat = _fiatPerSat != null ? feeSats * _fiatPerSat! : 0.0;
       final amountFiat = _fiatPerSat != null ? _amountFiat() : 0.0;
-      final transactionId =
-          (result['txid'] as String?) ??
-          (result['payment'] as dynamic)?.id as String?;
+      final txid = result['txid'] as String?;
+      final paymentId = (result['payment'] as dynamic)?.id as String?;
+      final transactionId = txid ?? paymentId;
+      await _rememberVerifiedPayee(
+        paymentId: paymentId,
+        bolt11: _isBitcoinAddress ? null : _recipient?.identifier,
+        txid: txid,
+      );
+      if (!mounted) return;
       final transaction = SendTransaction(
         recipient: _recipient!,
         amount: amountFiat,
@@ -633,6 +812,27 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   // Step 1: recipient
   // ---------------------------------------------------------------------
 
+  /// The suggestion appears once, on the first Send after settings load,
+  /// and only while the setting is off.
+  bool _showPayeeSuggestion() {
+    final settings = ref.watch(settingsNotifierProvider);
+    if (_showingPayeeSuggestion) return !settings.payeeVerificationEnabled;
+    if (!settings.loaded ||
+        settings.payeeVerificationEnabled ||
+        settings.payeeVerificationSuggested) {
+      return false;
+    }
+    _showingPayeeSuggestion = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref
+            .read(settingsNotifierProvider.notifier)
+            .markPayeeVerificationSuggested();
+      }
+    });
+    return true;
+  }
+
   Widget _buildRecipientStep() {
     return Column(
       key: const ValueKey('recipient'),
@@ -647,6 +847,19 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 'Paste or scan a Lightning address, invoice or Bitcoin address.',
                 style: AppText.body,
               ),
+              if (_showPayeeSuggestion()) ...[
+                SizedBox(height: 16.h),
+                PayeeVerificationSuggestion(
+                  onTurnOn: () {
+                    ref
+                        .read(settingsNotifierProvider.notifier)
+                        .setPayeeVerification(true);
+                    setState(() => _showingPayeeSuggestion = false);
+                  },
+                  onNotNow:
+                      () => setState(() => _showingPayeeSuggestion = false),
+                ),
+              ],
               SizedBox(height: 18.h),
               SabiTextField(
                 controller: _recipientController,
@@ -995,6 +1208,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                         ? '≈ ${_fiatLabel(fiat)}'
                         : '≈ ${sabiGroup(sats)} sats',
               ),
+              if (_checkingPayee || _payee != null) ...[
+                SizedBox(height: 12.h),
+                PayeeVerificationSlot(
+                  loading: _checkingPayee,
+                  verification: _payee,
+                ),
+              ],
               SizedBox(height: 16.h),
               SabiDetailsCard(
                 rows: [

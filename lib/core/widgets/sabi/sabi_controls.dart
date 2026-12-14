@@ -131,9 +131,13 @@ class SabiActivityRow extends StatelessWidget {
     this.amountColor,
     this.secondaryAmount,
     this.onTap,
+    this.leading,
   });
 
   final IconData icon;
+
+  /// Replaces the tone icon, e.g. with a verified payee's logo.
+  final Widget? leading;
   final String title;
   final String meta;
   final String amount;
@@ -151,7 +155,7 @@ class SabiActivityRow extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
       child: Row(
         children: [
-          SabiToneIcon(icon: icon, tone: tone),
+          leading ?? SabiToneIcon(icon: icon, tone: tone),
           SizedBox(width: 12.w),
           Expanded(
             child: Column(
