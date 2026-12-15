@@ -398,6 +398,15 @@ Week 1 delivers real Cashu in Sabi (the foundation) plus this spec. It does **no
 - [~] **Locking prototype.** Rust-level only (see docs/SAKO_SEALING.md section 6): lock to a public key and claim with the key, tested against an in-process CDK mint. NUT-18 request parser done. **Not in the Dart app**, and the key-management question is open for Auwal.
 - [x] **NUT-18 sms transport text**: `docs/SAKO_NUT_DRAFT.md`, documentation only, **not posted anywhere**.
 
+**W5. Week 5 status (screens), 15 Dec 2026, branch `sako/offline-and-screens`**
+
+- [x] **Send by SMS** and **Receive by SMS** screens in the ecash area (`lib/features/sako/presentation/sako_send_screen.dart`, `sako_receive_screen.dart`), in the redesign style (dark canvas, white primary buttons, orange only for sats, `showSabiBottomSheet`, `SabiPrimaryButton`). Entry buttons on the ecash beta screen, only when `SABI_SAKO_BETA` is on.
+- [x] **Strong plain-token warning** on every send: the text is bearer money, anyone who reads it can spend it, and it is sent to a test mint only. Paste and share paths on receive show the amount and mint before anything is claimed.
+- [x] **Strings:** 61 `sako*` keys in English. Hausa and Yoruba entries are **English placeholders** flagged `TODO(l10n)` in the ARB descriptions, not translations. Review list: `docs/SAKO_L10N_REVIEW.md`.
+- [x] **Send cap placeholder:** `lib/config/sako_limits.dart`, `SakoLimits.maxSendSats = null`. Unset, so only the existing ecash beta cap applies. **Auwal sets the number** (question 4).
+- [x] Tests: widget tests for both screens and for the limit; test mints only.
+- [ ] Not done: anything on a real phone, real SMS apps, real mints, iOS compile.
+
 **B. Spec and questions (this PR)**
 
 - B1. Auwal has read `docs/SAKO_SPEC.md` and answered the questions in section 13, or says "go with defaults".
