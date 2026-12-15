@@ -124,6 +124,12 @@ class SakoDleqVerifier {
     }
   }
 
+  /// The NUT-07 "Y" of a proof [secret]: hash_to_curve of the secret text,
+  /// as a compressed secp256k1 point in hex.
+  static String yHex(String secret) => _toHex(
+    hashToCurve(Uint8List.fromList(utf8.encode(secret))).getEncoded(true),
+  );
+
   /// NUT-00 hash_to_curve.
   static ECPoint hashToCurve(Uint8List message) {
     final domain = utf8.encode('Secp256k1_HashToCurve_Cashu_');

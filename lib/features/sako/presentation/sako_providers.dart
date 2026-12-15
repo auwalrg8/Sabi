@@ -8,17 +8,20 @@ import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/sako/application/sako_receive_controller.dart';
 import 'package:sabi_wallet/features/sako/application/sako_send_controller.dart';
+import 'package:sabi_wallet/features/sako/application/sako_sent_controller.dart';
 import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_mint_keys.dart';
 import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
 import 'package:sabi_wallet/features/sako/data/sako_platform_inbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_seen_store.dart';
+import 'package:sabi_wallet/features/sako/data/sako_sent_store.dart';
 import 'package:sabi_wallet/features/sako/data/sako_spend_check.dart';
 import 'package:sabi_wallet/features/sako/data/sako_transfer_store.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_sent_tokens.dart';
 
 /// The Sako flag ([FeatureFlags.sakoBeta]). Tests override it.
 final sakoEnabledProvider = Provider<bool>((ref) => FeatureFlags.sakoBeta);
@@ -58,6 +61,28 @@ final sakoSeenTokensProvider = Provider<SakoSeenTokens>(
 final sakoSpendCheckProvider = Provider<SakoSpendCheck>(
   (ref) => HttpSakoSpendCheck(),
 );
+
+/// Tokens this phone sent by SMS and might still take back (encrypted).
+final sakoSentStoreProvider = Provider<SakoSentStore>(
+  (ref) => SecureSakoSentStore(),
+);
+
+final sakoSentLedgerProvider = Provider<SakoSentLedger>(
+  (ref) => SakoSentLedger(
+    store: ref.watch(sakoSentStoreProvider),
+    ecashService: () => ref.read(ecashServiceProvider.future),
+    spendCheck: ref.watch(sakoSpendCheckProvider),
+  ),
+);
+
+/// The sender's "Sent by SMS" list.
+final sakoSentControllerProvider =
+    StateNotifierProvider<SakoSentController, SakoSentState>(
+      (ref) => SakoSentController(
+        enabled: ref.watch(sakoEnabledProvider),
+        ledger: ref.watch(sakoSentLedgerProvider),
+      ),
+    );
 
 final sakoPendingClaimerProvider = Provider<SakoPendingClaimer>(
   (ref) => SakoPendingClaimer(
@@ -101,6 +126,7 @@ final sakoSendControllerProvider =
         clipboard: ref.watch(sensitiveClipboardProvider),
         ecashService: () => ref.read(ecashServiceProvider.future),
         sendLimitSats: () => ref.read(sakoSendLimitProvider.future),
+        sentLedger: ref.watch(sakoSentLedgerProvider),
       ),
     );
 

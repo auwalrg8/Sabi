@@ -18,6 +18,7 @@ import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_recovery_s
 import 'package:sabi_wallet/features/sako/presentation/sako_debug_screen.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_receive_screen.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_send_screen.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_sent_screen.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 
@@ -522,6 +523,11 @@ class _EcashHomeState extends State<EcashHome> {
                           ),
                         ),
                       ],
+                    ),
+                    TextButton(
+                      key: const Key('ecash-sako-sent'),
+                      onPressed: () => _open(const SakoSentScreen()),
+                      child: Text(l.sakoEntrySent),
                     ),
                     TextButton(
                       key: const Key('ecash-sako-debug'),

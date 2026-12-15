@@ -797,4 +797,73 @@ class AppLocalizationsPcm extends AppLocalizations {
   @override
   String get sakoSpendUnknown =>
       'Could not ask the mint. Nothing is yours until the mint accepts it.';
+
+  @override
+  String get sakoEntrySent => 'Sent by SMS: status';
+
+  @override
+  String get sakoSentTitle => 'Sent by SMS';
+
+  @override
+  String get sakoSentEmpty => 'Nothing sent yet.';
+
+  @override
+  String get sakoSentRaceNote =>
+      'It is a race: whoever redeems the ecash first gets it. If you take it back before the receiver claims it, their text stops working. If they claim first, taking it back fails.';
+
+  @override
+  String get sakoSentNotChecked => 'Not checked yet';
+
+  @override
+  String get sakoSentNotClaimed =>
+      'Not claimed yet. You can still take it back.';
+
+  @override
+  String get sakoSentClaimed =>
+      'Claimed by someone. The mint says it is spent.';
+
+  @override
+  String get sakoSentPending => 'The mint is spending it right now.';
+
+  @override
+  String get sakoSentUnknown =>
+      'Could not check. Try again when you are online.';
+
+  @override
+  String sakoSentReclaimed(int sats) {
+    return 'Taken back by you: $sats sats are in your wallet again.';
+  }
+
+  @override
+  String get sakoSentCheckNow => 'Check now';
+
+  @override
+  String sakoSentAmount(int sats, String mint) {
+    return '$sats sats to $mint';
+  }
+
+  @override
+  String get sakoReclaim => 'Take it back';
+
+  @override
+  String get sakoReclaimConfirmTitle => 'Take this ecash back?';
+
+  @override
+  String get sakoReclaimConfirmBody =>
+      'If the receiver has not claimed it yet, it comes back to your wallet and their text stops working. If they claim first, this fails and nothing changes.';
+
+  @override
+  String sakoReclaimDone(int sats) {
+    return 'Taken back: $sats sats are in your wallet again.';
+  }
+
+  @override
+  String get sakoReclaimTooLate => 'Too late: it was already claimed.';
+
+  @override
+  String get sakoReclaimFailed =>
+      'Could not take it back now. Check your connection and try again.';
+
+  @override
+  String get sakoSentOpen => 'See sent ecash';
 }

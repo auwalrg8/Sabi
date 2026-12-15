@@ -76,7 +76,7 @@ void main() {
           }.contains(e.key) ||
           e.key.startsWith('sakoSent') ||
           e.key.startsWith('sakoReclaim');
-      expect(ok, isTrue, reason: 'unexpected claimed in ' + e.key);
+      expect(ok, isTrue, reason: 'unexpected claimed in ${e.key}');
     }
   });
 }

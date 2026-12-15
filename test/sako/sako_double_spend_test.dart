@@ -34,6 +34,12 @@ class _FakeSpend implements SakoSpendCheck {
     calls++;
     return answer;
   }
+
+  @override
+  Future<SakoSpendSummary?> checkYs(String mintUrl, List<String> ys) async {
+    calls++;
+    return answer;
+  }
 }
 
 void main() {

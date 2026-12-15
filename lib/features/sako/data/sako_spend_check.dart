@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:http/http.dart' as http;
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
@@ -11,6 +8,10 @@ abstract class SakoSpendCheck {
   /// The mint's answer for [token], or null when it could not be asked
   /// (unreadable token, offline, mint error). Null proves nothing.
   Future<SakoSpendSummary?> check(String token);
+
+  /// The mint's answer for proofs whose Ys are already known (see
+  /// [SakoDleqVerifier.yHex]), or null when it could not be asked.
+  Future<SakoSpendSummary?> checkYs(String mintUrl, List<String> ys);
 }
 
 /// NUT-07 over HTTPS, in Dart. The Rust CDK has `check_proofs_spent` but the
@@ -34,12 +35,7 @@ class HttpSakoSpendCheck implements SakoSpendCheck {
   final Duration timeout;
 
   /// The Y of a proof secret: compressed secp256k1 point, hex.
-  static String yOf(String secret) {
-    final Uint8List enc = SakoDleqVerifier.hashToCurve(
-      Uint8List.fromList(utf8.encode(secret)),
-    ).getEncoded(true);
-    return enc.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  }
+  static String yOf(String secret) => SakoDleqVerifier.yHex(secret);
 
   @override
   Future<SakoSpendSummary?> check(String token) async {
@@ -49,7 +45,7 @@ class HttpSakoSpendCheck implements SakoSpendCheck {
     return checkYs(view.mint, ys);
   }
 
-  /// Asks [mintUrl] about already computed [ys]. Null on any failure.
+  @override
   Future<SakoSpendSummary?> checkYs(String mintUrl, List<String> ys) async {
     try {
       final base = mintUrl.trim().replaceAll(RegExp(r'/+$'), '');
