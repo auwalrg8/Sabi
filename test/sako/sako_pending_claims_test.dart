@@ -39,12 +39,14 @@ class StubEcash implements EcashService {
 }
 
 class _Verdict extends SakoDleqVerifier {
-  _Verdict(this.status) : super(InMemorySakoMintKeysStore());
-  final SakoDleqStatus status;
+  _Verdict(this.state) : super(InMemorySakoMintKeysStore());
+  final SakoDleqState state;
 
   @override
-  Future<SakoDleqVerdict> verifyToken(String token) async =>
-      SakoDleqVerdict(status);
+  Future<SakoDleqResult> verifyToken(
+    String token, {
+    bool mintKnown = true,
+  }) async => SakoDleqResult(state);
 }
 
 class _NoClipboard implements ClipboardPort {
@@ -181,7 +183,7 @@ void main() {
   });
 
   test('an offline signature check that fails blocks the claim', () async {
-    claimer = make(dleq: _Verdict(SakoDleqStatus.invalid));
+    claimer = make(dleq: _Verdict(SakoDleqState.invalid));
     await claimer.add(token);
     await claimer.runOnce();
     expect(svc.redeemCalls, 0);
@@ -189,7 +191,7 @@ void main() {
   });
 
   test('unverifiable (no DLEQ) still claims normally', () async {
-    claimer = make(dleq: _Verdict(SakoDleqStatus.unverifiable));
+    claimer = make(dleq: _Verdict(SakoDleqState.noDleqInToken));
     await claimer.add(token);
     final s = await claimer.runOnce();
     expect(s.claimed, 1);
@@ -281,7 +283,7 @@ void main() {
     );
 
     test('a failing offline signature check refuses the token', () async {
-      final c = controller(dleq: _Verdict(SakoDleqStatus.invalid));
+      final c = controller(dleq: _Verdict(SakoDleqState.invalid));
       await c.receive(text, SakoInboundSource.link);
       expect(c.state.status, SakoClaimStatus.failed);
       expect(c.state.message, contains('offline signature check'));
@@ -289,9 +291,9 @@ void main() {
     });
 
     test('a valid verdict is shown on the candidate', () async {
-      final c = controller(dleq: _Verdict(SakoDleqStatus.valid));
+      final c = controller(dleq: _Verdict(SakoDleqState.valid));
       await c.receive(text, SakoInboundSource.link);
-      expect(c.state.candidate!.dleq!.status, SakoDleqStatus.valid);
+      expect(c.state.candidate!.dleq!.state, SakoDleqState.valid);
     });
   });
 }

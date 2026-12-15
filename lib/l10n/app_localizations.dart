@@ -1513,6 +1513,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receive by SMS'**
   String get sakoEntryReceive;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This text has no signature proof, so it could not be checked offline.'**
+  String get sakoDleqNoProof;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked offline yet. Sabi has not saved this mint\'s keys. Go online once with this mint.'**
+  String get sakoDleqNoKeys;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked: this mint is not in your list.'**
+  String get sakoDleqUnknownMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'You already claimed this ecash on this phone. Claiming it again will not work.'**
+  String get sakoReplayClaimed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has seen this ecash before. It may be a repeated or forwarded text. Only the mint can say if it is still unspent.'**
+  String get sakoReplaySeen;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Check with the mint'**
+  String get sakoCheckWithMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the mint...'**
+  String get sakoSpendChecking;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint says it is not spent yet. Whoever claims it first gets it.'**
+  String get sakoSpendUnspent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint says it is already spent. Claiming will not work.'**
+  String get sakoSpendSpent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint says it is being spent right now. Try again in a moment.'**
+  String get sakoSpendPending;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Could not ask the mint. Nothing is yours until the mint accepts it.'**
+  String get sakoSpendUnknown;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by SMS: status'**
+  String get sakoEntrySent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by SMS'**
+  String get sakoSentTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent yet.'**
+  String get sakoSentEmpty;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'It is a race: whoever redeems the ecash first gets it. If you take it back before the receiver claims it, their text stops working. If they claim first, taking it back fails.'**
+  String get sakoSentRaceNote;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet'**
+  String get sakoSentNotChecked;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not claimed yet. You can still take it back.'**
+  String get sakoSentNotClaimed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Claimed by someone. The mint says it is spent.'**
+  String get sakoSentClaimed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint is spending it right now.'**
+  String get sakoSentPending;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check. Try again when you are online.'**
+  String get sakoSentUnknown;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Taken back by you: {sats} sats are in your wallet again.'**
+  String sakoSentReclaimed(int sats);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get sakoSentCheckNow;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'{sats} sats to {mint}'**
+  String sakoSentAmount(int sats, String mint);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Take it back'**
+  String get sakoReclaim;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Take this ecash back?'**
+  String get sakoReclaimConfirmTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'If the receiver has not claimed it yet, it comes back to your wallet and their text stops working. If they claim first, this fails and nothing changes.'**
+  String get sakoReclaimConfirmBody;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Taken back: {sats} sats are in your wallet again.'**
+  String sakoReclaimDone(int sats);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Too late: it was already claimed.'**
+  String get sakoReclaimTooLate;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Could not take it back now. Check your connection and try again.'**
+  String get sakoReclaimFailed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'See sent ecash'**
+  String get sakoSentOpen;
 }
 
 class _AppLocalizationsDelegate

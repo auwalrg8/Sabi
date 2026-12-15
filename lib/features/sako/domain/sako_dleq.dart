@@ -4,49 +4,6 @@ import 'dart:typed_data';
 import 'package:pointycastle/export.dart';
 import 'package:sako/sako.dart';
 
-/// Result of the offline NUT-12 check on a token.
-enum SakoDleqStatus {
-  /// Every proof carries a DLEQ proof and each one verified against the
-  /// cached keys of the mint: the mint signed these proofs.
-  valid,
-
-  /// At least one proof carries a DLEQ proof that does NOT verify. Do not
-  /// claim; warn.
-  invalid,
-
-  /// Could not be checked: no DLEQ proofs in the token (the default, they
-  /// are stripped to save SMS), keys not cached, or the token is not a
-  /// readable V4 token. This is not a sign of fraud.
-  unverifiable,
-}
-
-/// Why a token was [SakoDleqStatus.unverifiable].
-enum SakoDleqReason { notVerifiable, noDleq, noCachedKeys, unreadable }
-
-/// Typed result of [SakoDleqVerifier.verifyToken]. Holds no token data.
-class SakoDleqVerdict {
-  const SakoDleqVerdict(
-    this.status, {
-    this.reason,
-    this.proofCount = 0,
-    this.verifiedCount = 0,
-  });
-
-  final SakoDleqStatus status;
-  final SakoDleqReason? reason;
-  final int proofCount;
-  final int verifiedCount;
-
-  /// What a valid result proves, and what it does not.
-  static const validMeaning =
-      'The mint signed these proofs (checked offline). This does not prove '
-      'they are unspent; only the mint can say that when you claim.';
-
-  @override
-  String toString() =>
-      'SakoDleqVerdict(${status.name}, $verifiedCount/$proofCount)';
-}
-
 /// Public keys of one keyset: amount to compressed point (hex).
 typedef SakoKeysetKeys = Map<int, String>;
 
@@ -103,69 +60,40 @@ class SakoDleqVerifier {
   static final ECDomainParameters _curve = ECCurve_secp256k1();
 
   /// Checks every proof of [token] against the cached keys of its mint.
-  Future<SakoDleqVerdict> verifyToken(String token) async {
+  ///
+  /// [mintKnown] is false when the mint is not in the wallet's list
+  /// ([SakoDleqState.unknownMint]). A text that is not a readable V4 token
+  /// is reported as [SakoDleqState.noDleqInToken] with no proofs: there is
+  /// nothing to check, and the claim itself will refuse it.
+  Future<SakoDleqResult> verifyToken(
+    String token, {
+    bool mintKnown = true,
+  }) async {
     final view = parseCashuToken(token.trim());
     if (view == null || view.proofs.isEmpty) {
-      return const SakoDleqVerdict(
-        SakoDleqStatus.unverifiable,
-        reason: SakoDleqReason.unreadable,
-      );
-    }
-    if (view.proofs.any((p) => p.dleq == null)) {
-      return SakoDleqVerdict(
-        SakoDleqStatus.unverifiable,
-        reason: SakoDleqReason.noDleq,
-        proofCount: view.proofs.length,
-      );
+      return const SakoDleqResult(SakoDleqState.noDleqInToken);
     }
     final cache = <String, SakoKeysetKeys?>{};
-    for (final p in view.proofs) {
-      cache[p.keysetId] ??= await _keys.keysFor(view.mint, p.keysetId);
+    if (mintKnown) {
+      for (final p in view.proofs) {
+        if (p.dleq == null) continue;
+        cache[p.keysetId] ??= await _keys.keysFor(view.mint, p.keysetId);
+      }
     }
-    return verifyProofs(view, cache);
+    return verifyProofs(view, cache, mintKnown: mintKnown);
   }
 
   /// Synchronous core: [keysets] maps keyset id to its keys.
-  SakoDleqVerdict verifyProofs(
+  SakoDleqResult verifyProofs(
     CashuTokenView view,
-    Map<String, SakoKeysetKeys?> keysets,
-  ) {
-    var verified = 0;
-    var missing = false;
-    for (final p in view.proofs) {
-      final dleq = p.dleq;
-      final keys = keysets[p.keysetId];
-      final a = keys?[p.amount];
-      if (dleq == null || a == null) {
-        missing = true;
-        continue;
-      }
-      if (!verifyProof(p, a)) {
-        return SakoDleqVerdict(
-          SakoDleqStatus.invalid,
-          proofCount: view.proofs.length,
-          verifiedCount: verified,
-        );
-      }
-      verified++;
-    }
-    if (missing) {
-      return SakoDleqVerdict(
-        SakoDleqStatus.unverifiable,
-        reason:
-            view.proofs.any((p) => p.dleq == null)
-                ? SakoDleqReason.noDleq
-                : SakoDleqReason.noCachedKeys,
-        proofCount: view.proofs.length,
-        verifiedCount: verified,
-      );
-    }
-    return SakoDleqVerdict(
-      SakoDleqStatus.valid,
-      proofCount: view.proofs.length,
-      verifiedCount: verified,
-    );
-  }
+    Map<String, SakoKeysetKeys?> keysets, {
+    bool mintKnown = true,
+  }) => classifySakoDleq(
+    view,
+    mintKnown: mintKnown,
+    keysFor: (id) => keysets[id],
+    verify: verifyProof,
+  );
 
   /// NUT-12 verification of one proof against the mint key [keyHex] for its
   /// amount. False on any malformed input.
@@ -195,6 +123,12 @@ class SakoDleqVerifier {
       return false;
     }
   }
+
+  /// The NUT-07 "Y" of a proof [secret]: hash_to_curve of the secret text,
+  /// as a compressed secp256k1 point in hex.
+  static String yHex(String secret) => _toHex(
+    hashToCurve(Uint8List.fromList(utf8.encode(secret))).getEncoded(true),
+  );
 
   /// NUT-00 hash_to_curve.
   static ECPoint hashToCurve(Uint8List message) {

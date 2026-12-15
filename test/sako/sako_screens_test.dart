@@ -149,7 +149,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('sako-candidate')), findsOneWidget);
       expect(find.textContaining('300 sats'), findsOneWidget);
-      expect(find.text('Not checked offline'), findsOneWidget);
+      expect(
+        find.text(
+          'This text has no signature proof, so it could not be checked offline.',
+        ),
+        findsOneWidget,
+      );
       expect(await bob.h.service.balance(), 0, reason: 'never auto-claimed');
       await tester.tap(find.byKey(const Key('sako-claim')));
       await tester.pumpAndSettle();

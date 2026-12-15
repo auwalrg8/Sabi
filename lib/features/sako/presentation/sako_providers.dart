@@ -8,14 +8,21 @@ import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/sako/application/sako_receive_controller.dart';
 import 'package:sabi_wallet/features/sako/application/sako_send_controller.dart';
+import 'package:sabi_wallet/features/sako/application/sako_sent_controller.dart';
 import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_mint_keys.dart';
 import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
 import 'package:sabi_wallet/features/sako/data/sako_platform_inbound.dart';
+import 'package:sabi_wallet/features/sako/data/sako_seen_store.dart';
+import 'package:sabi_wallet/features/sako/data/sako_sent_store.dart';
+import 'package:sabi_wallet/features/sako/data/sako_spend_check.dart';
 import 'package:sabi_wallet/features/sako/data/sako_transfer_store.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_sent_tokens.dart';
+import 'package:sako/sako.dart';
 
 /// The Sako flag ([FeatureFlags.sakoBeta]). Tests override it.
 final sakoEnabledProvider = Provider<bool>((ref) => FeatureFlags.sakoBeta);
@@ -42,11 +49,48 @@ final sakoMintKeysRefresherProvider = Provider<SakoMintKeysRefresher>(
   (ref) => SakoMintKeysRefresher(ref.watch(sakoMintKeysStoreProvider)),
 );
 
+/// Fingerprints (hashes, never secrets) of ecash seen or claimed here.
+final sakoSeenStoreProvider = Provider<SakoSeenStore>(
+  (ref) => const SharedPrefsSakoSeenStore(),
+);
+
+final sakoSeenTokensProvider = Provider<SakoSeenTokens>(
+  (ref) => SakoSeenTokens(ref.watch(sakoSeenStoreProvider)),
+);
+
+/// NUT-07 spent-state check over HTTPS (optional, user initiated).
+final sakoSpendCheckProvider = Provider<SakoSpendCheck>(
+  (ref) => HttpSakoSpendCheck(),
+);
+
+/// Tokens this phone sent by SMS and might still take back (encrypted).
+final sakoSentStoreProvider = Provider<SakoSentStore>(
+  (ref) => SecureSakoSentStore(),
+);
+
+final sakoSentLedgerProvider = Provider<SakoSentLedger>(
+  (ref) => SakoSentLedger(
+    store: ref.watch(sakoSentStoreProvider),
+    ecashService: () => ref.read(ecashServiceProvider.future),
+    spendCheck: ref.watch(sakoSpendCheckProvider),
+  ),
+);
+
+/// The sender's "Sent by SMS" list.
+final sakoSentControllerProvider =
+    StateNotifierProvider<SakoSentController, SakoSentState>(
+      (ref) => SakoSentController(
+        enabled: ref.watch(sakoEnabledProvider),
+        ledger: ref.watch(sakoSentLedgerProvider),
+      ),
+    );
+
 final sakoPendingClaimerProvider = Provider<SakoPendingClaimer>(
   (ref) => SakoPendingClaimer(
     store: ref.watch(sakoPendingClaimStoreProvider),
     ecashService: () => ref.read(ecashServiceProvider.future),
     dleq: ref.watch(sakoDleqVerifierProvider),
+    seen: ref.watch(sakoSeenTokensProvider),
   ),
 );
 
@@ -74,6 +118,13 @@ final sakoShareSheetProvider = Provider<SakoShareSheet>(
 
 /// Send by SMS. App-wide (not auto-disposed) so a transfer survives the
 /// trip to the SMS app and back.
+/// How Sako texts leave the phone. The default is the phone's own SMS app
+/// (the person presses Send). Gateway adapters for an operator server exist in
+/// packages/sako but are not offered in the app.
+final sakoSmsGatewayProvider = Provider<SakoSmsGateway>(
+  (ref) => sakoIntentGatewayFor(ref.watch(smsComposerProvider)),
+);
+
 final sakoSendControllerProvider =
     StateNotifierProvider<SakoSendController, SakoSendState>(
       (ref) => SakoSendController(
@@ -83,6 +134,8 @@ final sakoSendControllerProvider =
         clipboard: ref.watch(sensitiveClipboardProvider),
         ecashService: () => ref.read(ecashServiceProvider.future),
         sendLimitSats: () => ref.read(sakoSendLimitProvider.future),
+        sentLedger: ref.watch(sakoSentLedgerProvider),
+        gateway: ref.watch(sakoSmsGatewayProvider),
       ),
     );
 
@@ -95,6 +148,8 @@ final sakoReceiveControllerProvider =
         ecashService: () => ref.read(ecashServiceProvider.future),
         pendingClaims: ref.watch(sakoPendingClaimerProvider),
         dleq: ref.watch(sakoDleqVerifierProvider),
+        seen: ref.watch(sakoSeenTokensProvider),
+        spendCheck: ref.watch(sakoSpendCheckProvider),
       ),
     );
 

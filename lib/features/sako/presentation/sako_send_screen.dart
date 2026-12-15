@@ -8,6 +8,7 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/sako/application/sako_send_controller.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_send_flow.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_sent_screen.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_widgets.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sako/sako.dart';
@@ -360,6 +361,15 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
         ),
       ] else ...[
         SizedBox(height: 12.h),
+        SabiSecondaryButton(
+          key: const Key('sako-open-sent'),
+          label: l.sakoSentOpen,
+          onPressed:
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SakoSentScreen()),
+              ),
+        ),
+        SizedBox(height: 8.h),
         SabiPrimaryButton(
           key: const Key('sako-done'),
           label: l.sakoDone,

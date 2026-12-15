@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
+import 'package:sabi_wallet/features/sako/data/sako_spend_check.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
+import 'package:sako/sako.dart';
 
 enum SakoClaimStatus {
   /// No complete token yet.
@@ -32,6 +35,10 @@ class SakoClaimCandidate {
     this.mintUrl,
     this.mintAllowed = false,
     this.dleq,
+    this.replay = SakoReplayState.fresh,
+    this.spend,
+    this.checkingSpend = false,
+    this.spendCheckFailed = false,
   });
 
   final SakoInboundSource source;
@@ -46,7 +53,38 @@ class SakoClaimCandidate {
 
   /// Offline NUT-12 check, when the token carries DLEQ proofs and the mint's
   /// keys are cached. Null when no verifier is wired.
-  final SakoDleqVerdict? dleq;
+  final SakoDleqResult? dleq;
+
+  /// Whether this phone has seen or claimed this ecash before.
+  final SakoReplayState replay;
+
+  /// What the mint said when asked (NUT-07), or null when not asked yet.
+  /// Only the mint can say if ecash is spent; this is a snapshot, and
+  /// whoever redeems first wins.
+  final SakoSpendState? spend;
+
+  /// True while the mint is being asked.
+  final bool checkingSpend;
+
+  /// True when the last ask could not reach the mint.
+  final bool spendCheckFailed;
+
+  /// Copy with the spend-check fields changed.
+  SakoClaimCandidate withSpend({
+    SakoSpendState? spend,
+    bool? checkingSpend,
+    bool? spendCheckFailed,
+  }) => SakoClaimCandidate(
+    source: source,
+    amountSats: amountSats,
+    mintUrl: mintUrl,
+    mintAllowed: mintAllowed,
+    dleq: dleq,
+    replay: replay,
+    spend: spend ?? this.spend,
+    checkingSpend: checkingSpend ?? this.checkingSpend,
+    spendCheckFailed: spendCheckFailed ?? this.spendCheckFailed,
+  );
 }
 
 class SakoReceiveState {
@@ -123,11 +161,15 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     required Future<EcashService> Function() ecashService,
     SakoPendingClaimer? pendingClaims,
     SakoDleqVerifier? dleq,
+    SakoSeenTokens? seen,
+    SakoSpendCheck? spendCheck,
   }) : _router = router,
        _clipboard = clipboard,
        _service = ecashService,
        _pending = pendingClaims,
        _dleq = dleq,
+       _seen = seen,
+       _spendCheck = spendCheck,
        super(SakoReceiveState(enabled: router.enabled));
 
   final SakoInboundRouter _router;
@@ -135,6 +177,11 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
   final Future<EcashService> Function() _service;
   final SakoPendingClaimer? _pending;
   final SakoDleqVerifier? _dleq;
+  final SakoSeenTokens? _seen;
+  final SakoSpendCheck? _spendCheck;
+
+  /// True when "Check with the mint" can be offered.
+  bool get canCheckWithMint => _spendCheck != null;
 
   /// The token shown as [SakoReceiveState.candidate], and complete tokens
   /// waiting behind it. Bearer secrets, memory only.
@@ -198,6 +245,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     try {
       final sats = await (await _service()).redeemToken(token.value);
       _current = null;
+      await _seen?.markClaimed(token.value);
       // Its parts were deleted when it completed; make sure.
       if (token.transferKey != null) await _router.discard(token.transferKey!);
       await _pending?.remove(SakoPendingClaimer.idOf(token.value));
@@ -214,10 +262,14 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       final code = e is CashuException ? e.code : null;
       if (code == CashuErrorCode.tokenAlreadySpent ||
           code == CashuErrorCode.invalidToken) {
+        final before = state.candidate?.replay == SakoReplayState.claimedBefore;
         _current = null;
         state = state.copyWith(
           status: SakoClaimStatus.failed,
-          message: ecashErrorMessage(e),
+          message:
+              before && code == CashuErrorCode.tokenAlreadySpent
+                  ? 'You already claimed this ecash on this phone.'
+                  : ecashErrorMessage(e),
         );
         return;
       }
@@ -234,6 +286,40 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
         message: ecashErrorMessage(e),
       );
     }
+  }
+
+  /// Asks the mint whether the current token is spent (NUT-07), without
+  /// claiming it. Only for a mint the user approved. When the mint cannot
+  /// be reached the answer is "unknown", never "unspent".
+  Future<void> checkWithMint() async {
+    final token = _current;
+    final c = state.candidate;
+    final check = _spendCheck;
+    if (!state.enabled ||
+        token == null ||
+        c == null ||
+        check == null ||
+        !c.mintAllowed ||
+        c.checkingSpend) {
+      return;
+    }
+    state = state.copyWith(candidate: c.withSpend(checkingSpend: true));
+    SakoSpendSummary? summary;
+    try {
+      summary = await check.check(token.value);
+    } catch (_) {
+      summary = null;
+    }
+    if (_current != token) return; // moved on while waiting
+    final now = state.candidate;
+    if (now == null) return;
+    state = state.copyWith(
+      candidate: now.withSpend(
+        spend: summary?.overall ?? SakoSpendState.unknown,
+        checkingSpend: false,
+        spendCheckFailed: summary == null,
+      ),
+    );
   }
 
   /// Saves the current token on this phone (encrypted) to be claimed when
@@ -328,8 +414,11 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     );
     try {
       final info = await (await _service()).inspectToken(token.value);
-      final verdict = await _dleq?.verifyToken(token.value);
-      if (verdict?.status == SakoDleqStatus.invalid) {
+      final verdict = await _dleq?.verifyToken(
+        token.value,
+        mintKnown: info.mintAllowed,
+      );
+      if (verdict?.blocksClaim ?? false) {
         // The proofs do not verify against the mint's keys: not claimed.
         _current = null;
         state = state.copyWith(
@@ -340,6 +429,8 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
         );
         return;
       }
+      final replay = await _seen?.check(token.value) ?? SakoReplayState.fresh;
+      await _seen?.markSeen(token.value);
       state = state.copyWith(
         candidate: SakoClaimCandidate(
           source: token.source,
@@ -347,6 +438,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
           mintUrl: info.mintUrl,
           mintAllowed: info.mintAllowed,
           dleq: verdict,
+          replay: replay,
         ),
         status: SakoClaimStatus.ready,
         message:

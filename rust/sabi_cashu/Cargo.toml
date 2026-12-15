@@ -43,3 +43,4 @@ cdk-fake-wallet = "=0.18.7"
 cdk-axum = { version = "=0.18.7", default-features = false }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util"] }
+serde_json = "1"

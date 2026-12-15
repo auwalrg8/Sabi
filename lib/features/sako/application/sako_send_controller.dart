@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_send_flow.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_sent_tokens.dart';
 import 'package:sabi_wallet/features/sako/domain/sms_uri.dart';
 import 'package:sako/sako.dart';
 
@@ -89,16 +92,21 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     required Future<EcashService> Function() ecashService,
     SakoEncoder? encoder,
     Future<int?> Function()? sendLimitSats,
+    SakoSentLedger? sentLedger,
+    SakoSmsGateway? gateway,
     this.maxFrameChars = SakoOptions.defaultMaxFrameChars,
-  }) : _composer = composer,
+  }) : _gateway = gateway ?? sakoIntentGatewayFor(composer),
        _share = shareSheet,
        _clipboard = clipboard,
        _service = ecashService,
        _encoder = encoder ?? SakoEncoder(),
        _limit = sendLimitSats,
+       _sent = sentLedger,
        super(SakoSendState(enabled: enabled));
 
-  final SmsComposer _composer;
+  /// How a part leaves the phone. The default opens the SMS app (the person
+  /// presses Send). Other gateways are not wired into the screens yet.
+  final SakoSmsGateway _gateway;
   final SakoShareSheet _share;
   final SensitiveClipboard _clipboard;
   final Future<EcashService> Function() _service;
@@ -107,6 +115,10 @@ class SakoSendController extends StateNotifier<SakoSendState> {
   /// The largest send in sats (beta limit), or null for no limit. See
   /// `SakoLimits` in lib/config/sako_limits.dart.
   final Future<int?> Function()? _limit;
+
+  /// Remembers what was sent so its status can be checked (and the token
+  /// taken back) later. Null: nothing is remembered.
+  final SakoSentLedger? _sent;
 
   /// Characters per part in parts mode (40..160; default 153). The week 7
   /// field test may change it.
@@ -180,6 +192,11 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     int? sats,
     bool includeDleq,
   ) {
+    // Remember it for the sender status screen. Never blocks sending.
+    final ledger = _sent;
+    if (ledger != null) {
+      unawaited(ledger.record(token).then((_) {}, onError: (_) {}));
+    }
     final frames = _encode(token, mode, includeDleq);
     final flow = SakoSendFlow.start(frames);
     state = SakoSendState(
@@ -223,12 +240,10 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     if (!state.enabled || flow == null || flow.phase != SakoSendPhase.ready) {
       return;
     }
-    final uri = SmsUri.buildUri(
-      recipient: state.recipient,
-      body: flow.currentText,
-      flavor: _composer.flavor,
+    final result = await _gateway.send(
+      SakoOutgoingText(to: state.recipient ?? '', body: flow.currentText),
     );
-    if (await _composer.open(uri)) {
+    if (result.status == SakoSmsStatus.handedToSmsApp) {
       state = state.copyWith(flow: flow.opened());
     } else {
       state = state.copyWith(notice: SakoSendNotice.noSmsApp);
