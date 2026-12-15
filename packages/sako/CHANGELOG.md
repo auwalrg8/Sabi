@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Five-state DLEQ result (`SakoDleqState`, `classifySakoDleq`): valid,
+  invalid, noDleqInToken, mintKeysNotCached, unknownMint.
+- NUT-07 helpers (`SakoNut07`, `SakoSpendState`, `SakoSpendSummary`).
+- SMS gateway interface (`SakoSmsGateway`), the intent default
+  (`SakoIntentGateway`) and an operator-server skeleton
+  (`SakoHttpSmsGateway`, mock tests only; provider details unverified).
+
 - `findSakoFrames` and `SakoFrameScan`, and `SakoFrame` is now exported:
   find every verified frame in a piece of text without choosing a transfer,
   so an app can track several partial transfers at once (Sabi week 3).
