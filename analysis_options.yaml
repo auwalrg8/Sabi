@@ -32,3 +32,7 @@ analyzer:
     # Cargokit's build tool is its own Dart package (resolved by cargokit at
     # build time), not part of the app.
     - rust_builder/**
+    # Packages in packages/ have their own analysis_options.yaml and dev
+    # dependencies (e.g. `test`); analyze them from their own directory
+    # (cd packages/sako && dart pub get && dart analyze).
+    - packages/**
