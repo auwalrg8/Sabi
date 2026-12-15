@@ -6,6 +6,8 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/mempool_link_button.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/receipt_service.dart';
 
@@ -191,6 +193,14 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen> {
                                         ? 'Bitcoin on-chain'
                                         : 'Lightning',
                                   ),
+                                  // Broadcast is not confirmed: the receiver
+                                  // only gets it after confirmations.
+                                  if (tx.isOnchain)
+                                    SabiDetail(
+                                      l10n.status,
+                                      l10n.onchainStatusConfirming,
+                                      valueColor: AppColors.accentYellow,
+                                    ),
                                   if (tx.feeSats != null)
                                     SabiDetail(
                                       'Network fee',
@@ -227,6 +237,11 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen> {
                     padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
                     child: Column(
                       children: [
+                        if (tx.isOnchain &&
+                            isBitcoinTxid(tx.transactionId)) ...[
+                          MempoolLinkButton(txid: tx.transactionId),
+                          SizedBox(height: 10.h),
+                        ],
                         SabiButton(label: 'Done', onPressed: _done),
                         SizedBox(height: 10.h),
                         SabiButton(

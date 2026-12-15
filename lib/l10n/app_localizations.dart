@@ -1233,6 +1233,76 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The quote expired. We\'ll get a fresh one, please check it before you confirm.'**
   String get crossChainQuoteExpired;
+
+  /// Title of the hint shown when sending to a Bitcoin address
+  ///
+  /// In en, this message translates to:
+  /// **'Sending to another Sabi wallet?'**
+  String get onchainSendHintTitle;
+
+  /// Hint shown when sending to a Bitcoin address
+  ///
+  /// In en, this message translates to:
+  /// **'Use their Lightning address or Sabi name instead: it\'s instant and almost free. An on-chain payment needs about 3 confirmations (30 minutes or more), and the receiver has to open Sabi to claim it.'**
+  String get onchainSendHint;
+
+  /// Status of an on-chain payment that is not confirmed yet
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming on the Bitcoin network'**
+  String get onchainStatusConfirming;
+
+  /// Button that opens the transaction on the mempool.space explorer
+  ///
+  /// In en, this message translates to:
+  /// **'View on mempool.space'**
+  String get viewOnMempool;
+
+  /// Shown when the on-chain fee quote expired before sending
+  ///
+  /// In en, this message translates to:
+  /// **'The network fee changed. Please check the new fee and confirm again.'**
+  String get onchainFeesUpdated;
+
+  /// Deposit status after a refund was broadcast
+  ///
+  /// In en, this message translates to:
+  /// **'Refund sent, waiting for confirmation'**
+  String get depositRefundSent;
+
+  /// Deposit status when the refund transaction is not broadcast yet
+  ///
+  /// In en, this message translates to:
+  /// **'Refund not sent yet. Try the refund again.'**
+  String get depositRefundNotBroadcast;
+
+  /// Title of the refund confirmation sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm refund'**
+  String get depositRefundConfirmTitle;
+
+  /// Body of the refund confirmation sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Send {amount} sats back to {address}? The network fee ({feeRate} sat/vB) comes out of this amount. This can\'t be undone.'**
+  String depositRefundConfirmBody(
+    String amount,
+    String address,
+    String feeRate,
+  );
+
+  /// Error for an invalid Bitcoin address
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t a valid Bitcoin address.'**
+  String get invalidBitcoinAddress;
+
+  /// Deposit status while it has fewer than 3 confirmations
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for 3 confirmations. Check progress on mempool.space.'**
+  String get depositWaitingConfirmations;
 }
 
 class _AppLocalizationsDelegate

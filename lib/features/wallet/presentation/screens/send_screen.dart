@@ -16,6 +16,7 @@ import 'package:sabi_wallet/features/send/presentation/payee_verification_widget
 import 'package:sabi_wallet/features/send/services/branta_verification_service.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/recipient.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart';
 import 'package:sabi_wallet/features/wallet/domain/recipient_parser.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -651,6 +652,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       // Use Bitcoin-specific payment flow if it's a Bitcoin address
       if (_isBitcoinAddress && _bitcoinPrepareResponse != null) {
         final prepared = _bitcoinPrepareResponse!;
+        // A stale fee quote fails at the SDK. Get a fresh one and let the
+        // user review it instead of sending with fees they did not see.
+        if (prepared.paymentMethod
+                case SendPaymentMethod_BitcoinAddress(:final feeQuote)
+            when isOnchainFeeQuoteExpired(feeQuote.expiresAt, DateTime.now())) {
+          _showSnack(AppLocalizations.of(context)!.onchainFeesUpdated);
+          await _prepareBitcoinPayment(sats);
+          return;
+        }
         final paidAddress = switch (prepared.paymentMethod) {
           SendPaymentMethod_BitcoinAddress(:final address) => address.address,
           _ => _recipient!.identifier,
@@ -1349,9 +1359,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 ],
               ),
               SizedBox(height: 12.h),
-              if (_isBitcoinAddress)
-                _buildBitcoinFeeSelector()
-              else
+              if (_isBitcoinAddress) ...[
+                const OnchainSendHint(),
+                SizedBox(height: 12.h),
+                _buildBitcoinFeeSelector(),
+              ] else
                 SabiTextField(
                   controller: _memoController,
                   hint: 'Add a note (optional)',
@@ -1524,6 +1536,37 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shown on the confirm step of an on-chain send. Most "sent but not
+/// received" reports come from paying another Sabi wallet on-chain, where the
+/// receiver has to wait for confirmations and open Sabi to claim.
+class OnchainSendHint extends StatelessWidget {
+  const OnchainSendHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SabiCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SabiToneIcon(icon: Iconsax.info_circle, tone: SabiTone.orange),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.onchainSendHintTitle, style: AppText.title),
+                SizedBox(height: 4.h),
+                Text(l10n.onchainSendHint, style: AppText.caption),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

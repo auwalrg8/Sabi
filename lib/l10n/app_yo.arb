@@ -445,5 +445,60 @@
   "crossChainQuoteExpired": "Ìdíyelé náà ti parí. A ó gba tuntun, jọ̀wọ́ ṣàyẹ̀wò rẹ̀ kí o tó jẹ́rìí.",
   "@crossChainQuoteExpired": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainSendHintTitle": "Ṣé o ń fi ránṣẹ́ sí àpamọ́wọ́ Sabi mìíràn?",
+  "@onchainSendHintTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainSendHint": "Lo àdírẹ́sì Lightning tàbí orúkọ Sabi wọn dípò: ó yára, ó sì fẹ́rẹ̀ jẹ́ ọ̀fẹ́. Ìsanwó on-chain nílò ìjẹ́rìísí bí 3 (ìṣẹ́jú 30 tàbí jù bẹ́ẹ̀ lọ), olùgbà sì gbọ́dọ̀ ṣí Sabi láti gbà á.",
+  "@onchainSendHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainStatusConfirming": "Ó ń jẹ́rìísí lórí nẹ́tíwọ́ọ̀kì Bitcoin",
+  "@onchainStatusConfirming": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "viewOnMempool": "Wo lórí mempool.space",
+  "@viewOnMempool": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainFeesUpdated": "Owó nẹ́tíwọ́ọ̀kì ti yí padà. Jọ̀wọ́ ṣàyẹ̀wò owó tuntun náà kí o sì jẹ́rìísí lẹ́ẹ̀kan sí i.",
+  "@onchainFeesUpdated": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundSent": "A ti fi ìdápadà ránṣẹ́, à ń dúró de ìjẹ́rìísí",
+  "@depositRefundSent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundNotBroadcast": "A kò tíì fi ìdápadà ránṣẹ́. Gbìyànjú ìdápadà lẹ́ẹ̀kan sí i.",
+  "@depositRefundNotBroadcast": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundConfirmTitle": "Jẹ́rìísí ìdápadà",
+  "@depositRefundConfirmTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundConfirmBody": "Dá sats {amount} padà sí {address}? A ó yọ owó nẹ́tíwọ́ọ̀kì ({feeRate} sat/vB) kúrò nínú iye yìí. A kò lè yí èyí padà.",
+  "@depositRefundConfirmBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      },
+      "feeRate": {
+        "type": "String"
+      }
+    }
+  },
+  "invalidBitcoinAddress": "Ìyẹn kì í ṣe àdírẹ́sì Bitcoin tó tọ́.",
+  "@invalidBitcoinAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositWaitingConfirmations": "À ń dúró de ìjẹ́rìísí 3. Wo ìlọsíwájú lórí mempool.space.",
+  "@depositWaitingConfirmations": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

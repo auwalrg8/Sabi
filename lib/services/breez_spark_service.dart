@@ -26,6 +26,8 @@ import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart'
 import 'lightning_address_manager.dart';
 import 'profile_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart'
+    show sabiDepositClaimFee;
 
 /// Local wrapper class for payment history display
 class PaymentRecord {
@@ -42,6 +44,22 @@ class PaymentRecord {
   /// (e.g. recorded on-chain claims), which are always settled.
   final PaymentStatus? status;
 
+  /// How the payment moved (Lightning, Spark, token, deposit, withdraw).
+  /// Null for records the app creates itself.
+  final PaymentMethod? method;
+
+  /// The SDK's per-method details (invoice, payment hash, address, txid,
+  /// token metadata, conversion info). Shown on the Payment details screen.
+  final PaymentDetails? details;
+
+  /// Set when the payment involved a BTC <-> token conversion.
+  final ConversionDetails? conversionDetails;
+
+  /// Raw SDK amount and fee: sats, or token base units for token payments
+  /// (see [details] for the token's decimals).
+  final BigInt? rawAmount;
+  final BigInt? rawFees;
+
   PaymentRecord({
     required this.id,
     required this.amountSats,
@@ -52,6 +70,11 @@ class PaymentRecord {
     this.txid,
     this.isIncoming = true,
     this.status,
+    this.method,
+    this.details,
+    this.conversionDetails,
+    this.rawAmount,
+    this.rawFees,
   });
 }
 
@@ -202,8 +225,6 @@ class BreezSparkService {
     }
   }
 
-  static final BigInt _msatThreshold = BigInt.from(999999);
-  static final BigInt _msatPerSat = BigInt.from(1000);
 
   // Prevent double initialization
   static bool _isInitializing = false;
@@ -540,6 +561,9 @@ class BreezSparkService {
     String? mnemonic,
     bool isRestore = false,
   }) async {
+    // A new or restored wallet has its own deposit address; never show the
+    // previous wallet's cached one.
+    _cachedBitcoinAddress = null;
     try {
       // CRITICAL: Check if Rust bridge was initialized successfully
       if (!rustBridgeInitialized) {
@@ -608,10 +632,11 @@ class BreezSparkService {
               preferSparkOverLightning: true,
               useDefaultExternalInputParsers: true,
               privateEnabledDefault: true,
-              // Kept null (as on 0.13.4): AutoClaimManager decides deposit
-              // claims itself. The SDK default would auto-claim at
-              // 1 sat/vB + 0.1%, racing the app's own claim logic.
-              maxDepositClaimFee: null,
+              // Let the SDK claim deposits itself (fastest recommended fee
+              // + 1 sat/vB, + 0.1%). With null the SDK never auto-claimed and
+              // deposits could sit unclaimed. AutoClaimManager only retries
+              // deposits the SDK gave up on (see onchain_rules.dart).
+              maxDepositClaimFee: sabiDepositClaimFee(),
               // Kept null (as on 0.13.4): no Breez real-time sync server.
               realTimeSyncServerUrl: null,
               // 0.15.0 split OptimizationConfig into leaf + token configs.
@@ -1330,22 +1355,38 @@ class BreezSparkService {
       txid: _extractOnchainTxId(p.details),
       isIncoming: p.paymentType == PaymentType.receive,
       status: p.status,
+      method: p.method,
+      details: p.details,
+      conversionDetails: p.conversionDetails,
+      rawAmount: p.amount,
+      rawFees: p.fees,
     );
   }
 
   // Helper to safely extract description from PaymentDetails sealed class
+  @visibleForTesting
+  static String extractDescriptionForTest(PaymentDetails? d) =>
+      _extractDescription(d);
+
   static String _extractDescription(PaymentDetails? details) {
-    if (details == null) return '';
-    // Just return empty for now - description is in Payment.details
-    return '';
+    final text = switch (details) {
+      PaymentDetails_Lightning(:final description, :final lnurlPayInfo) =>
+        description ?? lnurlPayInfo?.comment,
+      PaymentDetails_Spark(:final invoiceDetails) => invoiceDetails?.description,
+      PaymentDetails_Token(:final invoiceDetails) => invoiceDetails?.description,
+      _ => null,
+    };
+    return text?.trim() ?? '';
   }
 
   // Helper to safely extract invoice from PaymentDetails sealed class
   static String? _extractInvoice(PaymentDetails? details) {
-    if (details == null) return null;
-    // Invoice info is in the sealed class variants
-    // For now return null - actual invoice is from payment request
-    return null;
+    return switch (details) {
+      PaymentDetails_Lightning(:final invoice) => invoice,
+      PaymentDetails_Spark(:final invoiceDetails) => invoiceDetails?.invoice,
+      PaymentDetails_Token(:final invoiceDetails) => invoiceDetails?.invoice,
+      _ => null,
+    };
   }
 
   // Helper to extract the on-chain transaction id from PaymentDetails.
@@ -1407,11 +1448,14 @@ class BreezSparkService {
     return 0;
   }
 
+  /// The Spark SDK reports amounts in sats (not msats). The old guess that
+  /// anything above 999,999 was msats showed a 0.01 BTC payment as 1,000
+  /// sats.
+  @visibleForTesting
+  static int toSatsForTest(BigInt value) => _toSats(value);
+
   static int _toSats(BigInt value) {
     if (value <= BigInt.zero) return 0;
-    if (value > _msatThreshold) {
-      return (value ~/ _msatPerSat).toInt();
-    }
     return value.toInt();
   }
 

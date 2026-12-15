@@ -21,6 +21,11 @@ class ReceiptData {
   final DateTime timestamp;
   final String? transactionId;
 
+  /// Extra label/value lines (payment type, address, txid, hash...). When
+  /// set they replace the fee/note/transaction-id lines. Never put secrets
+  /// here.
+  final List<(String, String)> extraRows;
+
   ReceiptData({
     required this.type,
     required this.recipientName,
@@ -31,6 +36,7 @@ class ReceiptData {
     this.memo,
     required this.timestamp,
     this.transactionId,
+    this.extraRows = const [],
   });
 }
 
@@ -195,15 +201,24 @@ class ReceiptService {
                         _buildPdfRow('Date', formattedDate),
                         pw.SizedBox(height: 12),
                         _buildPdfRow('Time', formattedTime),
-                        if (data.feeSats != null && data.feeSats! > 0) ...[
+                        for (final (label, value) in data.extraRows) ...[
+                          pw.SizedBox(height: 12),
+                          _buildPdfRow(label, value),
+                        ],
+                        if (data.extraRows.isEmpty &&
+                            data.feeSats != null &&
+                            data.feeSats! > 0) ...[
                           pw.SizedBox(height: 12),
                           _buildPdfRow('Network Fee', '${data.feeSats} sats'),
                         ],
-                        if (data.memo != null && data.memo!.isNotEmpty) ...[
+                        if (data.extraRows.isEmpty &&
+                            data.memo != null &&
+                            data.memo!.isNotEmpty) ...[
                           pw.SizedBox(height: 12),
                           _buildPdfRow('Note', data.memo!),
                         ],
-                        if (data.transactionId != null) ...[
+                        if (data.extraRows.isEmpty &&
+                            data.transactionId != null) ...[
                           pw.SizedBox(height: 12),
                           _buildPdfRow(
                             'Transaction ID',
