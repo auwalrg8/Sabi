@@ -104,7 +104,7 @@ AAPT2="$BT/aapt2"; [ -e "$AAPT2.exe" ] && AAPT2="$AAPT2.exe"
 APKSIGNER="$BT/apksigner"; [ -e "$APKSIGNER.bat" ] && APKSIGNER="$APKSIGNER.bat"
 
 BADGING="$("$AAPT2" dump badging "$APK")"
-grep -q "name='com.sabi.app'" <<<"$BADGING" || die "APK package is not com.sabi.app"
+grep -q "name='com.sabiwallet.app'" <<<"$BADGING" || die "APK package is not com.sabiwallet.app"
 grep -q "versionCode='$NEW_BUILD'" <<<"$BADGING" || die "APK versionCode is not $NEW_BUILD"
 grep -q "versionName='$VERSION'" <<<"$BADGING" || die "APK versionName is not $VERSION"
 "$APKSIGNER" verify "$APK" || die "APK signature does not verify"
@@ -132,7 +132,7 @@ cat > "$NOTES" <<EOF
 
 **sabi-wallet-$NEW_VERSION.apk**: Android, signed release build.
 
-- Package: \`com.sabi.app\`, version $VERSION (build $NEW_BUILD)
+- Package: \`com.sabiwallet.app\`, version $VERSION (build $NEW_BUILD)
 - SHA-256: \`$SHA\`
 - Signing certificate SHA-256: \`$CERT\`
 

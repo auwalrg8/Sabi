@@ -228,7 +228,7 @@ It then:
 
 1. Sets the pubspec version to `<x.y.z>+<current build number + 1>`.
 2. Runs `flutter build apk --release` and verifies the APK with `aapt2` and
-   `apksigner`: package `com.sabi.app`, the new versionCode and versionName,
+   `apksigner`: package `com.sabiwallet.app`, the new versionCode and versionName,
    and a valid signature.
 3. Copies it to `../sabi_wallet-releases/sabi-wallet-<x.y.z>+<n>.apk`.
 4. Commits the version bump, tags `v<x.y.z>`, and pushes the branch and tag.

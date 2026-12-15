@@ -192,7 +192,7 @@ jobs:
           [ -x "$BT/aapt2" ] && [ -x "$BT/apksigner" ] || die "build-tools not found under $SDK"
 
           BADGING="$("$BT/aapt2" dump badging "$APK")"
-          grep -q "name='com.sabi.app'" <<<"$BADGING" || die "APK package is not com.sabi.app"
+          grep -q "name='com.sabiwallet.app'" <<<"$BADGING" || die "APK package is not com.sabiwallet.app"
           grep -q "versionName='$VERSION_NAME'" <<<"$BADGING" || die "APK versionName is not $VERSION_NAME"
           grep -q "versionCode='$BUILD'" <<<"$BADGING" || die "APK versionCode is not $BUILD"
           CERTS="$("$BT/apksigner" verify --print-certs "$APK")" || die "APK signature does not verify"
@@ -209,7 +209,7 @@ jobs:
           gh release upload "$TAG" "$NAME" "$NAME.sha256" --clobber
           {
             echo "### $NAME (built in CI)"
-            echo "- Package: \`com.sabi.app\`, version $VERSION_NAME (build $BUILD)"
+            echo "- Package: \`com.sabiwallet.app\`, version $VERSION_NAME (build $BUILD)"
             echo "- SHA-256: \`$(cut -d' ' -f1 "$NAME.sha256")\`"
             echo "- Signing certificate SHA-256: \`$CERT\`"
           } >> "$GITHUB_STEP_SUMMARY"

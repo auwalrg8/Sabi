@@ -11,7 +11,7 @@ import 'package:sabi_wallet/core/services/logger_service.dart';
 class SeedPhraseSecurity {
   SeedPhraseSecurity._();
 
-  static const _channel = MethodChannel('com.sabi.app/background');
+  static const _channel = MethodChannel('com.sabiwallet.app/background');
 
   /// Block screenshots, screen recording and the recent-apps preview while a
   /// recovery phrase is on screen. Android: FLAG_SECURE (MainActivity.kt).

@@ -5,7 +5,7 @@ import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.sabi.app/background');
+  const channel = MethodChannel('com.sabiwallet.app/background');
   final calls = <MethodCall>[];
 
   setUp(() {

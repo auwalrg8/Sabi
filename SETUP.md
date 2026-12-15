@@ -54,7 +54,7 @@ the files exist.
 | `lib/config/breez_api_key.local.dart` | Yes (can stay empty) | Breez API key. Empty means the key comes from `--dart-define=BREEZ_API_KEY=...` or the remote config worker |
 | `lib/config/vtu_config.local.dart` | Yes (can stay empty) | VTU.ng credentials for airtime/data |
 | `lib/firebase_options.dart` | Yes | Firebase client config (`flutterfire configure` generates the real one) |
-| `android/app/google-services.json` | Yes (Android) | Firebase Android config. `package_name` must stay `com.sabi.app` |
+| `android/app/google-services.json` | Yes (Android) | Firebase Android config. `package_name` must be `com.sabiwallet.app` |
 | `ios/Runner/GoogleService-Info.plist` | Yes (iOS) | Firebase iOS config |
 | `android/key.properties` | Release builds only | Upload-keystore details (see `android/key.properties.example`) |
 | `config/firebase-service-account.local.json` | No | Admin credentials for server-side scripts |
@@ -111,7 +111,7 @@ command.
 - **`Target of URI doesn't exist: 'breez_api_key.local.dart'`** (or a similar
   file): you skipped step 3.
 - **Gradle error about `google-services.json` / no matching client**: the
-  `package_name` in that file must be `com.sabi.app`.
+  `package_name` in that file must be `com.sabiwallet.app`.
 - **`git status` shows changes you didn't make after `flutter pub get`**, in
   generated desktop plugin registrants (`macos/Flutter`, `linux/flutter`,
   `windows/flutter`, e.g. `macos/Flutter/GeneratedPluginRegistrant.swift`):

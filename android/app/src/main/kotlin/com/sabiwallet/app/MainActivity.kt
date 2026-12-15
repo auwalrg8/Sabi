@@ -1,4 +1,4 @@
-package com.sabi.app
+package com.sabiwallet.app
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -6,7 +6,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
-    private val CHANNEL = "com.sabi.app/background"
+    private val CHANNEL = "com.sabiwallet.app/background"
     private val SENSITIVE_CLIP_LABEL = "sabi_sensitive"
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
