@@ -36,7 +36,7 @@ import 'package:sako/sako.dart';
 final msg = SakoEncoder().encodeToken(cashuBToken);
 msg.frames;        // List<String>: text(s) to pre-fill in the SMS app
 msg.segmentCount;  // SMS segments it costs ("this will be N texts")
-msg.linkFor(Uri.parse('https://sabiwallet.online/s')); // one-frame link
+msg.linkFor(Uri.parse('https://example.org/s')); // one-frame link (real domain pending)
 
 final parts = SakoEncoder().encodeToken(
   cashuBToken,

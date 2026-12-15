@@ -44,7 +44,7 @@ void main() {
 
   test('every character Sako puts into a frame is basic GSM-7', () {
     expect(Gsm7.isBasic('${base64UrlAlphabet}SAKO1.0123456789'), isTrue);
-    expect(Gsm7.isBasic('https://sabiwallet.online/s#'), isTrue);
+    expect(Gsm7.isBasic('https://example.org/s#'), isTrue);
   });
 
   final ref =

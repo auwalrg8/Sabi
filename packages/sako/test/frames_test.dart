@@ -125,8 +125,8 @@ void main() {
 
     test('link form carries the frame in the fragment', () {
       final m = SakoEncoder().encodeToken(token(8, 1));
-      final link = m.linkFor(Uri.parse('https://sabiwallet.online/s'));
-      expect(link, 'https://sabiwallet.online/s#${m.frames.single}');
+      final link = m.linkFor(Uri.parse('https://example.org/s'));
+      expect(link, 'https://example.org/s#${m.frames.single}');
       expect(Uri.parse(link).fragment, m.frames.single);
       expect(Gsm7.isBasic(link), isTrue);
       expect(
