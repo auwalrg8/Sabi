@@ -13,6 +13,10 @@ import 'package:sabi_wallet/l10n/localization.dart';
 
 const _locales = ['en', 'ha', 'yo'];
 
+/// Skeleton packs added in l10n phase 1. They hold the English source text
+/// until native speakers translate them, and are not offered in the app yet.
+const _skeletonLocales = ['ig', 'pcm'];
+
 /// Message keys (no `@` metadata) and values of lib/l10n/app_<code>.arb.
 Map<String, String> _arb(String code) {
   final raw =
@@ -75,16 +79,60 @@ void main() {
     }
   });
 
+  group('skeleton ARB files (ig, pcm)', () {
+    final en = _arb('en');
+
+    for (final code in _skeletonLocales) {
+      test('$code has every English key with the English source text', () {
+        final skel = _arb(code);
+        expect(skel.keys.toSet(), en.keys.toSet());
+        final changed = en.keys
+            .where((k) => skel[k] != en[k])
+            .toList(growable: false);
+        expect(
+          changed,
+          isEmpty,
+          reason:
+              'app_$code.arb is a skeleton: values must stay English until a '
+              'native speaker translates them. Update this test when real '
+              'translations land.',
+        );
+      });
+
+      test('$code is marked as a skeleton', () {
+        final raw =
+            jsonDecode(File('lib/l10n/app_$code.arb').readAsStringSync())
+                as Map<String, dynamic>;
+        expect(raw['@@locale'], code);
+        expect(raw['@@x-status'], contains('SKELETON'));
+      });
+    }
+  });
+
   group('generated AppLocalizations', () {
-    test('supports exactly English, Hausa and Yoruba', () {
-      expect(
-        AppLocalizations.supportedLocales.map((l) => l.languageCode).toSet(),
-        _locales.toSet(),
-      );
+    test(
+      'generated classes cover English, Hausa, Yoruba and the skeletons',
+      () {
+        expect(
+          AppLocalizations.supportedLocales.map((l) => l.languageCode).toSet(),
+          {..._locales, ..._skeletonLocales},
+        );
+      },
+    );
+
+    test('the app still offers only English, Hausa and Yoruba', () {
       expect(
         Localization.supportedLocales.map((l) => l.languageCode).toSet(),
         _locales.toSet(),
       );
+    });
+
+    test('skeleton ig and pcm are not wired into the language picker', () {
+      for (final code in _skeletonLocales) {
+        expect(Localization.getLocale(code), const Locale('en'), reason: code);
+      }
+      expect(Localization.getLocaleCode('Igbo'), 'en');
+      expect(Localization.getLocaleCode('Pidgin'), 'en');
     });
 
     test('matches the ARB files (regenerate with flutter gen-l10n)', () {
