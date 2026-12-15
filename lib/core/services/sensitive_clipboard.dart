@@ -26,7 +26,7 @@ abstract class ClipboardPort {
 class PlatformClipboardPort implements ClipboardPort {
   const PlatformClipboardPort();
 
-  static const _channel = MethodChannel('com.sabi.app/background');
+  static const _channel = MethodChannel('com.sabiwallet.app/background');
 
   bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

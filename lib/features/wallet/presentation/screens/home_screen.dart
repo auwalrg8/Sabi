@@ -481,7 +481,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         }
         // On Home, minimize the app instead of killing it
         // (Android moveTaskToBack via method channel).
-        const platform = MethodChannel('com.sabi.app/background');
+        const platform = MethodChannel('com.sabiwallet.app/background');
         try {
           await platform.invokeMethod('moveToBackground');
         } catch (e) {

@@ -226,7 +226,7 @@ card of the Ecash screen.
    `SeedPhraseSecurity.authenticate`.
 3. The 12 words are shown numbered (`SeedWordGrid`, same as the main
    wallet). FLAG_SECURE (`SeedPhraseSecurity.enableSecureScreen`, the
-   `setSecureScreen` call on `com.sabi.app/background` in `MainActivity.kt`)
+   `setSecureScreen` call on `com.sabiwallet.app/background` in `MainActivity.kt`)
    is on from the reveal until the screen closes. If the app goes to the
    background the words are dropped and need a new unlock; the flag is
    deliberately kept on until the screen closes so the recent-apps preview
@@ -334,7 +334,7 @@ What is in place:
 - `cargokit_options.yaml` (repo root): this crate has no precompiled
   binaries, so cargokit always builds it from source with rustup.
 - Recovery-words screen protection: `SeedPhraseSecurity.enableSecureScreen`
-  now also calls `setSecureScreen` on `com.sabi.app/background` on iOS
+  now also calls `setSecureScreen` on `com.sabiwallet.app/background` on iOS
   (`AppDelegate.swift`). `SecureScreenShield` covers the app with an opaque
   view while the screen is recorded/mirrored (`UIScreen.isCaptured`) and
   whenever the app is not active (so the app-switcher snapshot is blank).

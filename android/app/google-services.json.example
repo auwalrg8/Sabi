@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID",
         "android_client_info": {
-          "package_name": "com.sabi.app"
+          "package_name": "com.sabiwallet.app"
         }
       },
       "oauth_client": [],

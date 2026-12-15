@@ -44,7 +44,7 @@ import FirebaseMessaging
   }
 }
 
-// MARK: - com.sabi.app/background (mirrors MainActivity.kt)
+// MARK: - com.sabiwallet.app/background (mirrors MainActivity.kt)
 extension AppDelegate {
   /// Same channel and method names as Android's MainActivity. Only
   /// `setSecureScreen` does something on iOS; `moveToBackground` has no iOS
@@ -52,7 +52,7 @@ extension AppDelegate {
   func registerBackgroundChannel() {
     guard let registrar = self.registrar(forPlugin: "SabiBackgroundChannel") else { return }
     let channel = FlutterMethodChannel(
-      name: "com.sabi.app/background",
+      name: "com.sabiwallet.app/background",
       binaryMessenger: registrar.messenger()
     )
     channel.setMethodCallHandler { call, result in
