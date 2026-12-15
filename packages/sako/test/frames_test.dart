@@ -373,6 +373,48 @@ void main() {
     });
   });
 
+  group('findSakoFrames', () {
+    test('returns frames of several transfers, damaged parts as errors', () {
+      final a = parts(token(41, 4));
+      final b = parts(
+        token(42, 4),
+        const SakoOptions(mode: SakoMode.parts, transferId: 'Zz9-'),
+      );
+      final single = SakoEncoder().encodeToken(token(43, 1)).frames.single;
+      final damaged = a.frames[1].replaceRange(
+        20,
+        21,
+        a.frames[1][20] == 'A' ? 'B' : 'A',
+      );
+      final text = [
+        b.frames[0],
+        a.frames[0],
+        damaged,
+        single,
+        a.frames[0],
+      ].join('\n');
+      final scan = findSakoFrames(text);
+      expect(scan.frames.map((f) => f.transferId), [
+        'Zz9-',
+        'Ab3_',
+        null,
+        'Ab3_',
+      ]);
+      expect(scan.frames[1].text, a.frames[0]);
+      expect(scan.frames[2].text, single);
+      expect(scan.frames[2].total, 1);
+      expect(scan.errors.single, isA<SakoChecksumError>());
+      expect((scan.errors.single as SakoChecksumError).frameIndex, 2);
+      expect(scan.frames.first.toString(), isNot(contains(b.frames[0])));
+    });
+
+    test('nothing found: no frames, no errors', () {
+      final scan = findSakoFrames('hello, no ecash here');
+      expect(scan.frames, isEmpty);
+      expect(scan.errors, isEmpty);
+    });
+  });
+
   group('property (seeded)', () {
     test('random drops, duplicates and shuffles', () {
       final r = Random(40);

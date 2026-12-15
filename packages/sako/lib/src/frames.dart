@@ -249,6 +249,44 @@ List<FrameScan> scanFrames(String text) {
   ];
 }
 
+/// Every frame found in a piece of text, for apps that track several
+/// transfers at once (see [findSakoFrames]).
+final class SakoFrameScan {
+  /// Creates a scan result.
+  SakoFrameScan({
+    required List<SakoFrame> frames,
+    required List<SakoException> errors,
+  }) : frames = List.unmodifiable(frames),
+       errors = List.unmodifiable(errors);
+
+  /// Checksum-verified frames, in the order they appear in the text. May
+  /// hold frames of several transfers, and the same frame more than once.
+  final List<SakoFrame> frames;
+
+  /// Problems with candidates that were not accepted: [SakoChecksumError]
+  /// (damaged part) or [SakoFormatError]. Empty if the text has no `SAKO1.`
+  /// at all.
+  final List<SakoException> errors;
+}
+
+/// Finds and verifies every Sako frame in [text] (an SMS body, a pasted
+/// block or a link), with the same paste rules as [SakoAssembler.add], but
+/// without choosing a transfer. Group the frames by
+/// [SakoFrame.transferId] and [SakoFrame.total], and feed each group's
+/// [SakoFrame.text]s to its own [SakoAssembler]. Never throws for bad input.
+SakoFrameScan findSakoFrames(String text) {
+  final frames = <SakoFrame>[];
+  final errors = <SakoException>[];
+  for (final s in scanFrames(text)) {
+    if (s.frame != null) {
+      frames.add(s.frame!);
+    } else {
+      errors.add(s.error!);
+    }
+  }
+  return SakoFrameScan(frames: frames, errors: errors);
+}
+
 FrameScan _parseCandidate(String raw) {
   // Normalise the magic's letter case; everything else is case-sensitive.
   final s = frameMagic + raw.substring(frameMagic.length);

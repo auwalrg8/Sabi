@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `findSakoFrames` and `SakoFrameScan`, and `SakoFrame` is now exported:
+  find every verified frame in a piece of text without choosing a transfer,
+  so an app can track several partial transfers at once (Sabi week 3).
+
 ## 0.1.0 (unreleased, not published)
 
 First version of the pure-Dart core (Sako week 2).

@@ -25,7 +25,8 @@ export 'src/assembler.dart' show SakoAddResult, SakoAssembler, SakoProgress;
 export 'src/cashu_token.dart' show CashuTokens;
 export 'src/encoder.dart' show SakoEncoder, SakoMessage, SakoMode, SakoOptions;
 export 'src/errors.dart';
-export 'src/frames.dart' show frameMagic, maxFrames;
+export 'src/frames.dart'
+    show SakoFrame, SakoFrameScan, findSakoFrames, frameMagic, maxFrames;
 export 'src/gsm7.dart' show Gsm7, SmsEncoding, SmsInfo;
 export 'src/payload.dart'
     show
