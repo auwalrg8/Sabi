@@ -865,4 +865,7 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get sakoSentOpen => 'See sent ecash';
+
+  @override
+  String get sakoSentChecking => 'Asking the mint...';
 }

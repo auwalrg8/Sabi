@@ -1693,6 +1693,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See sent ecash'**
   String get sakoSentOpen;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the mint...'**
+  String get sakoSentChecking;
 }
 
 class _AppLocalizationsDelegate

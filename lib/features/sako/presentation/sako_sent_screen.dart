@@ -28,6 +28,8 @@ class _SakoSentScreenState extends ConsumerState<SakoSentScreen> {
     super.initState();
     Future.microtask(() async {
       final ctl = ref.read(sakoSentControllerProvider.notifier);
+      // Show the list (with "Take it back") first. The mint check runs after
+      // and only updates statuses; it never blocks the action.
       await ctl.load();
       await ctl.check();
     });
@@ -124,9 +126,17 @@ class _SakoSentScreenState extends ConsumerState<SakoSentScreen> {
             key: const Key('sako-sent-check'),
             label: l.sakoSentCheckNow,
             icon: Iconsax.refresh,
-            loading: state.busy,
-            onPressed: state.busy ? null : ctl.check,
+            loading: state.checking,
+            onPressed: (state.busy || state.checking) ? null : ctl.check,
           ),
+        if (state.checking) ...[
+          SizedBox(height: 8.h),
+          Text(
+            l.sakoSentChecking,
+            key: const Key('sako-sent-checking'),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
+          ),
+        ],
         if (result != null) ...[
           SizedBox(height: 12.h),
           Text(

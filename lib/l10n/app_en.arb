@@ -449,5 +449,7 @@
   "sakoReclaimFailed": "Could not take it back now. Check your connection and try again.",
   "@sakoReclaimFailed": {"description": "Sako (ecash by SMS) beta screen text"},
   "sakoSentOpen": "See sent ecash",
-  "@sakoSentOpen": {"description": "Sako (ecash by SMS) beta screen text"}
+  "@sakoSentOpen": {"description": "Sako (ecash by SMS) beta screen text"},
+  "sakoSentChecking": "Asking the mint...",
+  "@sakoSentChecking": {"description":"Sako (ecash by SMS) beta screen text"}
 }

@@ -8,6 +8,7 @@ class SakoSentState {
     required this.enabled,
     this.items = const [],
     this.busy = false,
+    this.checking = false,
     this.canCheck = false,
     this.lastReclaim,
   });
@@ -18,8 +19,13 @@ class SakoSentState {
   /// Sent tokens, newest first.
   final List<SakoSentView> items;
 
-  /// True while the mint is being asked or a reclaim is running.
+  /// True while a reclaim is running.
   final bool busy;
+
+  /// True while the mint is being asked about the list. It only shows
+  /// progress: it never hides or disables "Take it back", because a token
+  /// that is not known to be claimed can still be taken back.
+  final bool checking;
 
   /// True when the mint can be asked at all.
   final bool canCheck;
@@ -31,12 +37,14 @@ class SakoSentState {
   SakoSentState copyWith({
     List<SakoSentView>? items,
     bool? busy,
+    bool? checking,
     SakoReclaimResult? lastReclaim,
     bool clearReclaim = false,
   }) => SakoSentState(
     enabled: enabled,
     items: items ?? this.items,
     busy: busy ?? this.busy,
+    checking: checking ?? this.checking,
     canCheck: canCheck,
     lastReclaim: clearReclaim ? null : lastReclaim ?? this.lastReclaim,
   );
@@ -60,12 +68,12 @@ class SakoSentController extends StateNotifier<SakoSentState> {
 
   /// Asks the mint about every token still waiting, then reloads.
   Future<void> check() async {
-    if (!state.enabled || state.busy) return;
-    state = state.copyWith(busy: true, clearReclaim: true);
+    if (!state.enabled || state.checking) return;
+    state = state.copyWith(checking: true);
     try {
-      state = state.copyWith(items: await _ledger.refresh(), busy: false);
+      state = state.copyWith(items: await _ledger.refresh(), checking: false);
     } catch (_) {
-      state = state.copyWith(items: await _ledger.list(), busy: false);
+      state = state.copyWith(items: await _ledger.list(), checking: false);
     }
   }
 

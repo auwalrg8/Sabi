@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -209,6 +210,31 @@ class SakoSentLedger {
   /// True when the mint can be asked.
   bool get canCheck => _spend != null;
 
+  /// Read-modify-write steps run one at a time, so a list check that is
+  /// still waiting on the mint can never overwrite a reclaim (or a new
+  /// record) saved in the meantime.
+  Future<void>? _tail;
+
+  Future<T> _locked<T>(Future<T> Function() fn) {
+    final done = Completer<T>();
+    final before = _tail;
+    _tail = done.future.then((_) {}, onError: (_) {});
+    Future<void> run() async {
+      try {
+        done.complete(await fn());
+      } catch (e, st) {
+        done.completeError(e, st);
+      }
+    }
+
+    if (before == null) {
+      unawaited(run());
+    } else {
+      unawaited(before.then((_) => run()));
+    }
+    return done.future;
+  }
+
   /// Stable id of a token.
   static String idOf(String token) =>
       sha256.convert(utf8.encode(token.trim())).toString().substring(0, 16);
@@ -246,7 +272,7 @@ class SakoSentLedger {
 
   /// Remembers a token that was just made to be sent. Null when [token] is
   /// not a readable V4 token (nothing is stored).
-  Future<SakoSentView?> record(String token) async {
+  Future<SakoSentView?> record(String token) => _locked(() async {
     final view = parseCashuToken(token.trim());
     if (view == null || view.proofs.isEmpty) return null;
     final id = idOf(token);
@@ -265,7 +291,7 @@ class SakoSentLedger {
     all.add(rec);
     await _save(all);
     return rec.view();
-  }
+  });
 
   /// All records, newest first. No token text.
   Future<List<SakoSentView>> list() async {
@@ -281,26 +307,41 @@ class SakoSentLedger {
   Future<List<SakoSentView>> refresh() async {
     final spend = _spend;
     if (spend == null) return list();
-    final all = await _load();
-    var changed = false;
-    for (final r in all.where((r) => r.status == SakoSentStatus.sent)) {
-      final s = await spend.checkYs(r.mint, r.ys);
-      r.lastCheckedAt = _now();
-      r.lastState = s?.overall ?? SakoSpendState.unknown;
-      if (s != null && s.overall == SakoSpendState.spent) {
-        r.status = SakoSentStatus.claimed;
-        r.token = null;
-      }
-      changed = true;
+    // Ask the mint without holding the lock (it can be slow), then apply the
+    // answers to whatever the list looks like now.
+    final waiting = [
+      for (final r in await _load())
+        if (r.status == SakoSentStatus.sent) (r.id, r.mint, r.ys),
+    ];
+    final answers = <String, SakoSpendSummary?>{};
+    for (final (id, mint, ys) in waiting) {
+      answers[id] = await spend.checkYs(mint, ys);
     }
-    if (changed) await _save(all);
+    await _locked(() async {
+      final all = await _load();
+      var changed = false;
+      for (final r in all) {
+        if (r.status != SakoSentStatus.sent || !answers.containsKey(r.id)) {
+          continue; // taken back or claimed meanwhile, or not asked
+        }
+        final s = answers[r.id];
+        r.lastCheckedAt = _now();
+        r.lastState = s?.overall ?? SakoSpendState.unknown;
+        if (s != null && s.overall == SakoSpendState.spent) {
+          r.status = SakoSentStatus.claimed;
+          r.token = null;
+        }
+        changed = true;
+      }
+      if (changed) await _save(all);
+    });
     return list();
   }
 
   /// Tries to take token [id] back into the wallet: asks the mint first
   /// (best effort), then redeems it into the sender's own wallet through the
   /// existing ecash service. Whoever redeems first wins.
-  Future<SakoReclaimResult> reclaim(String id) async {
+  Future<SakoReclaimResult> reclaim(String id) => _locked(() async {
     final all = await _load();
     final rec = all.where((r) => r.id == id).firstOrNull;
     if (rec == null || rec.status != SakoSentStatus.sent || rec.token == null) {
@@ -344,12 +385,12 @@ class SakoSentLedger {
         message: ecashErrorMessage(e),
       );
     }
-  }
+  });
 
   /// Removes one record (and its token text, if still held).
-  Future<void> remove(String id) async {
+  Future<void> remove(String id) => _locked(() async {
     final all = await _load();
     all.removeWhere((r) => r.id == id);
     await _save(all);
-  }
+  });
 }

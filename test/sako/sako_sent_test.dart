@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,23 @@ class _Spend implements SakoSpendCheck {
   Future<SakoSpendSummary?> checkYs(String mintUrl, List<String> ys) async {
     calls++;
     return answer;
+  }
+}
+
+/// Answers at once, except the first ask, which waits for [open].
+class _GatedSpend extends _Spend {
+  final Completer<void> open = Completer<void>();
+  bool _first = true;
+
+  @override
+  Future<SakoSpendSummary?> checkYs(String mintUrl, List<String> ys) async {
+    if (_first) {
+      _first = false;
+      calls++;
+      await open.future;
+      return answer;
+    }
+    return super.checkYs(mintUrl, ys);
   }
 }
 
@@ -300,6 +318,151 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Too late: it was already claimed.'), findsOneWidget);
     });
+  });
+
+  group('Take it back while the list is being checked (bug 4)', () {
+    SakoSentLedger gated(_GatedSpend g) => SakoSentLedger(
+      store: store,
+      ecashService: () async => svc,
+      spendCheck: g,
+      now: () => clock,
+    );
+
+    test(
+      'the check is shown as checking, not busy, and reclaim works',
+      () async {
+        final g = _GatedSpend();
+        final l = gated(g);
+        await l.record(token);
+        final id = (await l.list()).single.id;
+        final c = SakoSentController(enabled: true, ledger: l);
+        await c.load();
+        final check = c.check();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.state.checking, isTrue);
+        expect(c.state.busy, isFalse);
+        expect(c.state.items.single.canReclaim, isTrue);
+
+        // The user taps Take it back while the mint has not answered yet.
+        final result = await c.reclaim(id);
+        expect(result!.outcome, SakoReclaimOutcome.reclaimed);
+
+        // The slow check then answers; it must not undo the reclaim.
+        g.open.complete();
+        await check;
+        expect(c.state.checking, isFalse);
+        final v = c.state.items.single;
+        expect(v.status, SakoSentStatus.reclaimed);
+        expect(svc.redeemed, 1);
+      },
+    );
+
+    test(
+      'a slow check that says spent marks it claimed, no action left',
+      () async {
+        final g =
+            _GatedSpend()
+              ..answer = SakoSpendSummary(
+                List.filled(view.proofs.length, SakoSpendState.spent),
+              );
+        final l = gated(g);
+        await l.record(token);
+        final c = SakoSentController(enabled: true, ledger: l);
+        await c.load();
+        final check = c.check();
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          c.state.items.single.canReclaim,
+          isTrue,
+          reason: 'not known yet',
+        );
+        g.open.complete();
+        await check;
+        expect(c.state.items.single.status, SakoSentStatus.claimed);
+        expect(c.state.items.single.canReclaim, isFalse);
+      },
+    );
+
+    test(
+      'tapping Take it back on a token that was claimed says too late',
+      () async {
+        await ledger.record(token);
+        final id = (await ledger.list()).single.id;
+        final c = SakoSentController(enabled: true, ledger: ledger);
+        await c.load();
+        spend.answer = SakoSpendSummary(
+          List.filled(view.proofs.length, SakoSpendState.spent),
+        );
+        final r = await c.reclaim(id);
+        expect(r!.outcome, SakoReclaimOutcome.alreadyClaimed);
+        expect(svc.redeemed, 0);
+      },
+    );
+
+    test('a record saved during a check is kept', () async {
+      final g = _GatedSpend();
+      final l = gated(g);
+      await l.record(token);
+      final check = l.refresh();
+      await Future<void>.delayed(Duration.zero);
+      await l.record(syntheticToken('testmint_shaped_1sat'));
+      g.open.complete();
+      await check;
+      expect(await l.list(), hasLength(2));
+    });
+  });
+
+  testWidgets('Take it back is tappable while the screen is checking', (
+    tester,
+  ) async {
+    final g = _GatedSpend();
+    final l = SakoSentLedger(
+      store: store,
+      ecashService: () async => svc,
+      spendCheck: g,
+      now: () => clock,
+    );
+    await l.record(token);
+    final id = (await l.list()).single.id;
+    tester.view.physicalSize = const Size(1170, 3000);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        sakoEnabledProvider.overrideWithValue(true),
+        sakoSentLedgerProvider.overrideWithValue(l),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder:
+              (_, __) => const MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: SakoSentScreen(),
+              ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('sako-sent-checking')), findsOneWidget);
+    expect(find.byKey(Key('sako-reclaim-$id')), findsOneWidget);
+    await tester.tap(find.byKey(Key('sako-reclaim-$id')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1)); // sheet slides in
+    expect(find.text('Take this ecash back?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sako-reclaim-yes')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    g.open.complete();
+    await tester.pumpAndSettle();
+    expect(svc.redeemed, 1);
+    expect(find.byKey(const Key('sako-sent-checking')), findsNothing);
   });
 
   test('the controller does nothing with the flag off', () async {
