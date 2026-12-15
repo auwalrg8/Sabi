@@ -1,7 +1,7 @@
 name: sabi_wallet
 description: Sabi Wallet - Non-custodial Bitcoin + Lightning wallet.
 publish_to: "none"
-version: 1.0.10+20
+version: 1.0.10+21
 
 environment:
   sdk: ^3.7.2
