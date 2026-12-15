@@ -38,6 +38,9 @@ class CrossChainService {
   /// How long a send call may take before its outcome is reported as unknown.
   final Duration sendTimeout;
 
+  /// The service's clock (tests set it); quote countdowns use this.
+  DateTime get now => _now();
+
   /// SDK limits for slippage and target overpay, in basis points.
   static const minSlippageBps = 10;
   static const maxSlippageBps = 500;

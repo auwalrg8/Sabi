@@ -599,4 +599,189 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get crossChainQuoteExpired =>
       'Farashin ya ƙare. Za mu samo sabo, don Allah a duba shi kafin ka tabbatar.';
+
+  @override
+  String get sendUsdtTitle => 'Aika USDT';
+
+  @override
+  String get sendUsdtAddressTitle => 'Wa zai karɓi USDT?';
+
+  @override
+  String get sendUsdtAddressHelp =>
+      'Manna ko duba adireshin wallet ɗin da zai karɓi USDT.';
+
+  @override
+  String get sendUsdtAddressHint => 'Adireshin wallet na USDT';
+
+  @override
+  String get sendUsdtPaste => 'Manna';
+
+  @override
+  String get sendUsdtScan => 'Duba';
+
+  @override
+  String get sendUsdtAddressInvalid =>
+      'Wannan bai yi kama da adireshin USDT a hanyar sadarwa da muke tallafawa ba.';
+
+  @override
+  String get sendUsdtCheckingAddress => 'Ana duba adireshin...';
+
+  @override
+  String get sendUsdtContinue => 'Ci gaba';
+
+  @override
+  String get sendUsdtChainTitle => 'Zaɓi hanyar sadarwa';
+
+  @override
+  String get sendUsdtChainWarning =>
+      'Zaɓi hanyar sadarwar da wallet ɗin mai karɓa ke amfani da ita. USDT da aka aika a hanyar da ba ta dace ba zai ɓace.';
+
+  @override
+  String get sendUsdtNoRoutes =>
+      'Babu hanyar sadarwa da aka tallafa wa wannan adireshin a yanzu. Sake gwadawa daga baya.';
+
+  @override
+  String sendUsdtLimits(String min, String max) {
+    return 'Mafi ƙaranci $min · Mafi yawa $max';
+  }
+
+  @override
+  String sendUsdtLimitsMin(String min) {
+    return 'Mafi ƙaranci $min';
+  }
+
+  @override
+  String get sendUsdtSourceTitle => 'Biya daga';
+
+  @override
+  String get sendUsdtSourceBitcoin => 'Bitcoin';
+
+  @override
+  String get sendUsdtSourceUsdb => 'USDB (daloli)';
+
+  @override
+  String sendUsdtSourceBalance(String balance) {
+    return 'Kuɗin da ke ciki: $balance';
+  }
+
+  @override
+  String get sendUsdtSourceUnavailable => 'Babu shi a wannan hanyar sadarwa';
+
+  @override
+  String get sendUsdtAmountTitle => 'Nawa na USDT?';
+
+  @override
+  String get sendUsdtAmountHint => 'Adadi cikin daloli';
+
+  @override
+  String get sendUsdtAmountInvalid => 'Shigar da adadi fiye da sifili.';
+
+  @override
+  String get sendUsdtAmountInsufficient =>
+      'Ba ka da isassun kuɗi a wannan asusun.';
+
+  @override
+  String get sendUsdtRateUnavailable =>
+      'Ba a samu farashin Bitcoin ba. Sake gwadawa ko ka biya daga USDB.';
+
+  @override
+  String get sendUsdtGetQuote => 'Samu farashi';
+
+  @override
+  String get sendUsdtGettingQuote => 'Ana samo farashinka...';
+
+  @override
+  String get sendUsdtReviewTitle => 'Duba ka aika';
+
+  @override
+  String get sendUsdtYouSend => 'Za ka aika';
+
+  @override
+  String get sendUsdtRecipientGets => 'Mai karɓa zai samu kusan';
+
+  @override
+  String get sendUsdtNetwork => 'Hanyar sadarwa';
+
+  @override
+  String get sendUsdtToAddress => 'Zuwa adireshi';
+
+  @override
+  String get sendUsdtFee => 'Kuɗin sabis';
+
+  @override
+  String get sendUsdtTransferFee => 'Kuɗin canja wuri';
+
+  @override
+  String sendUsdtExpiresIn(String time) {
+    return 'Farashin zai ƙare cikin $time';
+  }
+
+  @override
+  String get sendUsdtRefreshing => 'Ana samo sabon farashi...';
+
+  @override
+  String get sendUsdtQuoteUpdated =>
+      'An sabunta farashin. Duba sabon adadin kafin ka aika.';
+
+  @override
+  String get sendUsdtIrreversible =>
+      'Ba za a iya mayar da aika crypto ba. Duba adireshin da hanyar sadarwa. Idan ɗaya bai dace ba, kuɗin ya ɓace har abada.';
+
+  @override
+  String get sendUsdtConfirmButton => 'Aika USDT';
+
+  @override
+  String get sendUsdtSending => 'Ana aikawa...';
+
+  @override
+  String get sendUsdtPinMessage => 'Tabbatar da PIN ɗinka don aika USDT.';
+
+  @override
+  String get sendUsdtNewQuote => 'Samu sabon farashi';
+
+  @override
+  String get sendUsdtPendingTitle => 'USDT yana kan hanya';
+
+  @override
+  String get sendUsdtPendingBody =>
+      'An aika kuɗinka. Yawanci mai karɓa yana samu cikin ƴan mintuna.';
+
+  @override
+  String get sendUsdtDeliveredTitle => 'An kai USDT';
+
+  @override
+  String sendUsdtDeliveredBody(String amount, String network) {
+    return '$amount USDT ya isa $network.';
+  }
+
+  @override
+  String get sendUsdtRefundingTitle => 'Kuɗinka na dawowa';
+
+  @override
+  String get sendUsdtRefundingBody =>
+      'Ba a iya kammala odar ba. Ana mayar da ita zuwa wallet ɗinka.';
+
+  @override
+  String get sendUsdtRefundedTitle => 'An mayar da kuɗin';
+
+  @override
+  String get sendUsdtRefundedBody =>
+      'Ba a iya kammala odar ba kuma kuɗinka ya dawo wallet ɗinka.';
+
+  @override
+  String get sendUsdtFailedTitle => 'Biyan ya gaza';
+
+  @override
+  String get sendUsdtFailedBody =>
+      'Ba a kai USDT ba. Duba Ayyuka, ka tuntuɓi tallafi idan kuɗinka bai yi daidai ba.';
+
+  @override
+  String get sendUsdtUnknownTitle => 'Ba mu da tabbacin ya tafi ba';
+
+  @override
+  String get sendUsdtUnknownBody =>
+      'Duba Ayyuka kafin ka sake gwadawa. Sake aikawa na iya haifar da biya sau biyu.';
+
+  @override
+  String get sendUsdtDone => 'An gama';
 }

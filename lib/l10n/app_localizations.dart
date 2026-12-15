@@ -1233,6 +1233,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The quote expired. We\'ll get a fresh one, please check it before you confirm.'**
   String get crossChainQuoteExpired;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Send USDT'**
+  String get sendUsdtTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Who gets the USDT?'**
+  String get sendUsdtAddressTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Paste or scan the wallet address that will receive the USDT.'**
+  String get sendUsdtAddressHelp;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'USDT wallet address'**
+  String get sendUsdtAddressHint;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get sendUsdtPaste;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get sendUsdtScan;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a USDT address on a supported network.'**
+  String get sendUsdtAddressInvalid;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the address...'**
+  String get sendUsdtCheckingAddress;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get sendUsdtContinue;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the network'**
+  String get sendUsdtChainTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the network your recipient\'s wallet uses. USDT sent on the wrong network is lost.'**
+  String get sendUsdtChainWarning;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'No supported network for this address right now. Try again later.'**
+  String get sendUsdtNoRoutes;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Min {min} · Max {max}'**
+  String sendUsdtLimits(String min, String max);
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum {min}'**
+  String sendUsdtLimitsMin(String min);
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Pay from'**
+  String get sendUsdtSourceTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Bitcoin'**
+  String get sendUsdtSourceBitcoin;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'USDB (dollars)'**
+  String get sendUsdtSourceUsdb;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Balance: {balance}'**
+  String sendUsdtSourceBalance(String balance);
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Not available for this network'**
+  String get sendUsdtSourceUnavailable;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'How much USDT?'**
+  String get sendUsdtAmountTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Amount in dollars'**
+  String get sendUsdtAmountHint;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero.'**
+  String get sendUsdtAmountInvalid;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have enough in this balance.'**
+  String get sendUsdtAmountInsufficient;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get the Bitcoin price. Try again or pay from USDB.'**
+  String get sendUsdtRateUnavailable;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Get quote'**
+  String get sendUsdtGetQuote;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your quote...'**
+  String get sendUsdtGettingQuote;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Review and send'**
+  String get sendUsdtReviewTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'You send'**
+  String get sendUsdtYouSend;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient gets about'**
+  String get sendUsdtRecipientGets;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get sendUsdtNetwork;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'To address'**
+  String get sendUsdtToAddress;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Fee'**
+  String get sendUsdtFee;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer fee'**
+  String get sendUsdtTransferFee;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Quote expires in {time}'**
+  String sendUsdtExpiresIn(String time);
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Getting a fresh quote...'**
+  String get sendUsdtRefreshing;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The quote was updated. Check the new amount before you send.'**
+  String get sendUsdtQuoteUpdated;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Crypto sends can\'t be undone. Check the address and the network. If either is wrong, the money is lost for good.'**
+  String get sendUsdtIrreversible;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Send USDT'**
+  String get sendUsdtConfirmButton;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Sending...'**
+  String get sendUsdtSending;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your PIN to send USDT.'**
+  String get sendUsdtPinMessage;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new quote'**
+  String get sendUsdtNewQuote;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'USDT is on its way'**
+  String get sendUsdtPendingTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment was sent. The recipient usually gets it within a few minutes.'**
+  String get sendUsdtPendingBody;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'USDT delivered'**
+  String get sendUsdtDeliveredTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} USDT reached {network}.'**
+  String sendUsdtDeliveredBody(String amount, String network);
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Your money is coming back'**
+  String get sendUsdtRefundingTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The order couldn\'t be completed. It is being returned to your wallet.'**
+  String get sendUsdtRefundingBody;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Payment returned'**
+  String get sendUsdtRefundedTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The order couldn\'t be completed and your money is back in your wallet.'**
+  String get sendUsdtRefundedBody;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get sendUsdtFailedTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The USDT was not delivered. Check Activity, and contact support if your balance looks wrong.'**
+  String get sendUsdtFailedBody;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'We\'re not sure it went through'**
+  String get sendUsdtUnknownTitle;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Check your Activity before you try again. Sending again could pay twice.'**
+  String get sendUsdtUnknownBody;
+
+  /// Send USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sendUsdtDone;
 }
 
 class _AppLocalizationsDelegate

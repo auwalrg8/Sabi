@@ -8,11 +8,13 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/recent_transactions_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_rails_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/onchain_deposits_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/receive_screen.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/screens/send_usdt_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/send_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/activity_widgets.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/receive_options_sheet.dart';
@@ -171,6 +173,13 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
         ],
       ),
       SizedBox(height: 10.h),
+      SabiSecondaryButton(
+        key: const ValueKey('send_usdt_entry_bitcoin'),
+        label: AppLocalizations.of(context)!.sendUsdtTitle,
+        icon: Iconsax.send_2,
+        onPressed: () => _push(const SendUsdtScreen()),
+      ),
+      SizedBox(height: 10.h),
       SabiCard(
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
         onTap: () => _push(const OnchainDepositsScreen()),
@@ -227,6 +236,13 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
           icon: Iconsax.arrow_down,
           onPressed:
               () => _push(const ReceiveScreen(initialUnit: ReceiveUnit.usdb)),
+        ),
+        SizedBox(height: 10.h),
+        SabiSecondaryButton(
+          key: const ValueKey('send_usdt_entry_usdb'),
+          label: AppLocalizations.of(context)!.sendUsdtTitle,
+          icon: Iconsax.send_2,
+          onPressed: () => _push(const SendUsdtScreen()),
         ),
         SizedBox(height: 10.h),
         SabiSecondaryButton(

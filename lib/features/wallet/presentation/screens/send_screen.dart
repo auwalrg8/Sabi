@@ -27,6 +27,9 @@ import 'package:sabi_wallet/services/ln_address_service.dart';
 import 'qr_scanner_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/payment_success_screen.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/crosschain/domain/cross_chain_format.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/providers/cross_chain_providers.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/screens/send_usdt_screen.dart';
 
 class SendScreen extends ConsumerStatefulWidget {
   final String? initialAddress;
@@ -172,6 +175,41 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       return;
     }
 
+    final parsed = parseRecipient(input);
+    // An address on another chain (EVM, Solana, Tron) goes to the Send USDT
+    // flow, but only once the SDK confirms it is one.
+    if (parsed.kind == ParsedRecipientKind.unknown &&
+        looksLikeCrossChainAddress(input)) {
+      _openCrossChainIfAddress(input).then((opened) {
+        if (!opened && mounted) _continueWithRecipient(input);
+      });
+      return;
+    }
+    _continueWithRecipient(input);
+  }
+
+  /// Opens the Send USDT flow when the SDK says [input] is an address on
+  /// another chain. False (and no screen) when it is not, or when the check
+  /// cannot run.
+  Future<bool> _openCrossChainIfAddress(String input) async {
+    try {
+      final details = await ref
+          .read(crossChainServiceProvider)
+          .parseAddress(input);
+      if (details == null || !mounted) return false;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => SendUsdtScreen(initialDetails: details),
+        ),
+      );
+      return true;
+    } catch (e) {
+      LoggerService.warn('Cross-chain address check failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  void _continueWithRecipient(String input) {
     final parsed = parseRecipient(input);
     final isBtcAddress = parsed.isBitcoinAddress;
     final type = switch (parsed.kind) {

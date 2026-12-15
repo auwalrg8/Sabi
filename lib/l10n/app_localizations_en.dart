@@ -598,4 +598,189 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get crossChainQuoteExpired =>
       'The quote expired. We\'ll get a fresh one, please check it before you confirm.';
+
+  @override
+  String get sendUsdtTitle => 'Send USDT';
+
+  @override
+  String get sendUsdtAddressTitle => 'Who gets the USDT?';
+
+  @override
+  String get sendUsdtAddressHelp =>
+      'Paste or scan the wallet address that will receive the USDT.';
+
+  @override
+  String get sendUsdtAddressHint => 'USDT wallet address';
+
+  @override
+  String get sendUsdtPaste => 'Paste';
+
+  @override
+  String get sendUsdtScan => 'Scan';
+
+  @override
+  String get sendUsdtAddressInvalid =>
+      'That doesn\'t look like a USDT address on a supported network.';
+
+  @override
+  String get sendUsdtCheckingAddress => 'Checking the address...';
+
+  @override
+  String get sendUsdtContinue => 'Continue';
+
+  @override
+  String get sendUsdtChainTitle => 'Choose the network';
+
+  @override
+  String get sendUsdtChainWarning =>
+      'Pick the network your recipient\'s wallet uses. USDT sent on the wrong network is lost.';
+
+  @override
+  String get sendUsdtNoRoutes =>
+      'No supported network for this address right now. Try again later.';
+
+  @override
+  String sendUsdtLimits(String min, String max) {
+    return 'Min $min · Max $max';
+  }
+
+  @override
+  String sendUsdtLimitsMin(String min) {
+    return 'Minimum $min';
+  }
+
+  @override
+  String get sendUsdtSourceTitle => 'Pay from';
+
+  @override
+  String get sendUsdtSourceBitcoin => 'Bitcoin';
+
+  @override
+  String get sendUsdtSourceUsdb => 'USDB (dollars)';
+
+  @override
+  String sendUsdtSourceBalance(String balance) {
+    return 'Balance: $balance';
+  }
+
+  @override
+  String get sendUsdtSourceUnavailable => 'Not available for this network';
+
+  @override
+  String get sendUsdtAmountTitle => 'How much USDT?';
+
+  @override
+  String get sendUsdtAmountHint => 'Amount in dollars';
+
+  @override
+  String get sendUsdtAmountInvalid => 'Enter an amount greater than zero.';
+
+  @override
+  String get sendUsdtAmountInsufficient =>
+      'You don\'t have enough in this balance.';
+
+  @override
+  String get sendUsdtRateUnavailable =>
+      'Couldn\'t get the Bitcoin price. Try again or pay from USDB.';
+
+  @override
+  String get sendUsdtGetQuote => 'Get quote';
+
+  @override
+  String get sendUsdtGettingQuote => 'Getting your quote...';
+
+  @override
+  String get sendUsdtReviewTitle => 'Review and send';
+
+  @override
+  String get sendUsdtYouSend => 'You send';
+
+  @override
+  String get sendUsdtRecipientGets => 'Recipient gets about';
+
+  @override
+  String get sendUsdtNetwork => 'Network';
+
+  @override
+  String get sendUsdtToAddress => 'To address';
+
+  @override
+  String get sendUsdtFee => 'Fee';
+
+  @override
+  String get sendUsdtTransferFee => 'Transfer fee';
+
+  @override
+  String sendUsdtExpiresIn(String time) {
+    return 'Quote expires in $time';
+  }
+
+  @override
+  String get sendUsdtRefreshing => 'Getting a fresh quote...';
+
+  @override
+  String get sendUsdtQuoteUpdated =>
+      'The quote was updated. Check the new amount before you send.';
+
+  @override
+  String get sendUsdtIrreversible =>
+      'Crypto sends can\'t be undone. Check the address and the network. If either is wrong, the money is lost for good.';
+
+  @override
+  String get sendUsdtConfirmButton => 'Send USDT';
+
+  @override
+  String get sendUsdtSending => 'Sending...';
+
+  @override
+  String get sendUsdtPinMessage => 'Confirm your PIN to send USDT.';
+
+  @override
+  String get sendUsdtNewQuote => 'Get a new quote';
+
+  @override
+  String get sendUsdtPendingTitle => 'USDT is on its way';
+
+  @override
+  String get sendUsdtPendingBody =>
+      'Your payment was sent. The recipient usually gets it within a few minutes.';
+
+  @override
+  String get sendUsdtDeliveredTitle => 'USDT delivered';
+
+  @override
+  String sendUsdtDeliveredBody(String amount, String network) {
+    return '$amount USDT reached $network.';
+  }
+
+  @override
+  String get sendUsdtRefundingTitle => 'Your money is coming back';
+
+  @override
+  String get sendUsdtRefundingBody =>
+      'The order couldn\'t be completed. It is being returned to your wallet.';
+
+  @override
+  String get sendUsdtRefundedTitle => 'Payment returned';
+
+  @override
+  String get sendUsdtRefundedBody =>
+      'The order couldn\'t be completed and your money is back in your wallet.';
+
+  @override
+  String get sendUsdtFailedTitle => 'Payment failed';
+
+  @override
+  String get sendUsdtFailedBody =>
+      'The USDT was not delivered. Check Activity, and contact support if your balance looks wrong.';
+
+  @override
+  String get sendUsdtUnknownTitle => 'We\'re not sure it went through';
+
+  @override
+  String get sendUsdtUnknownBody =>
+      'Check your Activity before you try again. Sending again could pay twice.';
+
+  @override
+  String get sendUsdtDone => 'Done';
 }

@@ -597,4 +597,188 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get crossChainQuoteExpired =>
       'Ìdíyelé náà ti parí. A ó gba tuntun, jọ̀wọ́ ṣàyẹ̀wò rẹ̀ kí o tó jẹ́rìí.';
+
+  @override
+  String get sendUsdtTitle => 'Fi USDT ránṣẹ́';
+
+  @override
+  String get sendUsdtAddressTitle => 'Ta ni yóò gba USDT?';
+
+  @override
+  String get sendUsdtAddressHelp =>
+      'Lẹ̀ tàbí ṣàyẹ̀wò àdírẹ́sì wọ́ọ̀lẹ́ẹ̀tì tí yóò gba USDT.';
+
+  @override
+  String get sendUsdtAddressHint => 'Àdírẹ́sì wọ́ọ̀lẹ́ẹ̀tì USDT';
+
+  @override
+  String get sendUsdtPaste => 'Lẹ̀';
+
+  @override
+  String get sendUsdtScan => 'Ṣàyẹ̀wò';
+
+  @override
+  String get sendUsdtAddressInvalid =>
+      'Èyí kò jọ àdírẹ́sì USDT lórí nẹ́tíwọ́ọ̀kì tí a ń ṣe àtìlẹ́yìn fún.';
+
+  @override
+  String get sendUsdtCheckingAddress => 'A ń ṣàyẹ̀wò àdírẹ́sì náà...';
+
+  @override
+  String get sendUsdtContinue => 'Tẹ̀síwájú';
+
+  @override
+  String get sendUsdtChainTitle => 'Yan nẹ́tíwọ́ọ̀kì';
+
+  @override
+  String get sendUsdtChainWarning =>
+      'Yan nẹ́tíwọ́ọ̀kì tí wọ́ọ̀lẹ́ẹ̀tì olùgbà ń lò. USDT tí a fi ránṣẹ́ lórí nẹ́tíwọ́ọ̀kì tí kò tọ́ yóò sọnù.';
+
+  @override
+  String get sendUsdtNoRoutes =>
+      'Kò sí nẹ́tíwọ́ọ̀kì tí a ṣe àtìlẹ́yìn fún àdírẹ́sì yìí báyìí. Tún gbìyànjú lẹ́yìn náà.';
+
+  @override
+  String sendUsdtLimits(String min, String max) {
+    return 'Kéré jù $min · Pọ̀ jù $max';
+  }
+
+  @override
+  String sendUsdtLimitsMin(String min) {
+    return 'Kéré jù $min';
+  }
+
+  @override
+  String get sendUsdtSourceTitle => 'San owó láti';
+
+  @override
+  String get sendUsdtSourceBitcoin => 'Bitcoin';
+
+  @override
+  String get sendUsdtSourceUsdb => 'USDB (dọ́là)';
+
+  @override
+  String sendUsdtSourceBalance(String balance) {
+    return 'Ìyókù: $balance';
+  }
+
+  @override
+  String get sendUsdtSourceUnavailable => 'Kò sí fún nẹ́tíwọ́ọ̀kì yìí';
+
+  @override
+  String get sendUsdtAmountTitle => 'Mélòó ni USDT?';
+
+  @override
+  String get sendUsdtAmountHint => 'Iye ní dọ́là';
+
+  @override
+  String get sendUsdtAmountInvalid => 'Tẹ iye tó ju òdo lọ.';
+
+  @override
+  String get sendUsdtAmountInsufficient => 'O kò ní owó tó tó nínú ìyókù yìí.';
+
+  @override
+  String get sendUsdtRateUnavailable =>
+      'A kò rí iye owó Bitcoin. Tún gbìyànjú tàbí san owó láti USDB.';
+
+  @override
+  String get sendUsdtGetQuote => 'Gba ìdíyelé';
+
+  @override
+  String get sendUsdtGettingQuote => 'A ń gba ìdíyelé rẹ...';
+
+  @override
+  String get sendUsdtReviewTitle => 'Ṣàyẹ̀wò kí o fi ránṣẹ́';
+
+  @override
+  String get sendUsdtYouSend => 'O ń fi ránṣẹ́';
+
+  @override
+  String get sendUsdtRecipientGets => 'Olùgbà yóò gba nǹkan bí';
+
+  @override
+  String get sendUsdtNetwork => 'Nẹ́tíwọ́ọ̀kì';
+
+  @override
+  String get sendUsdtToAddress => 'Sí àdírẹ́sì';
+
+  @override
+  String get sendUsdtFee => 'Owó iṣẹ́';
+
+  @override
+  String get sendUsdtTransferFee => 'Owó ìgbékalẹ̀';
+
+  @override
+  String sendUsdtExpiresIn(String time) {
+    return 'Ìdíyelé yóò parí ní $time';
+  }
+
+  @override
+  String get sendUsdtRefreshing => 'A ń gba ìdíyelé tuntun...';
+
+  @override
+  String get sendUsdtQuoteUpdated =>
+      'A ti ṣe ìdíyelé tuntun. Ṣàyẹ̀wò iye tuntun kí o tó fi ránṣẹ́.';
+
+  @override
+  String get sendUsdtIrreversible =>
+      'A kò lè dá ìfiránṣẹ́ crypto padà. Ṣàyẹ̀wò àdírẹ́sì àti nẹ́tíwọ́ọ̀kì. Tí ọ̀kan bá jẹ́ àṣìṣe, owó náà ti sọnù pátápátá.';
+
+  @override
+  String get sendUsdtConfirmButton => 'Fi USDT ránṣẹ́';
+
+  @override
+  String get sendUsdtSending => 'A ń fi ránṣẹ́...';
+
+  @override
+  String get sendUsdtPinMessage => 'Jẹ́rìí PIN rẹ láti fi USDT ránṣẹ́.';
+
+  @override
+  String get sendUsdtNewQuote => 'Gba ìdíyelé tuntun';
+
+  @override
+  String get sendUsdtPendingTitle => 'USDT ń bọ̀ lọ́nà';
+
+  @override
+  String get sendUsdtPendingBody =>
+      'A ti fi owó rẹ ránṣẹ́. Olùgbà máa ń gbà á láàrín ìṣẹ́jú díẹ̀.';
+
+  @override
+  String get sendUsdtDeliveredTitle => 'USDT ti dé';
+
+  @override
+  String sendUsdtDeliveredBody(String amount, String network) {
+    return '$amount USDT ti dé $network.';
+  }
+
+  @override
+  String get sendUsdtRefundingTitle => 'Owó rẹ ń padà wá';
+
+  @override
+  String get sendUsdtRefundingBody =>
+      'A kò lè parí iṣẹ́ náà. A ń dá a padà sí wọ́ọ̀lẹ́ẹ̀tì rẹ.';
+
+  @override
+  String get sendUsdtRefundedTitle => 'A ti dá owó náà padà';
+
+  @override
+  String get sendUsdtRefundedBody =>
+      'A kò lè parí iṣẹ́ náà, owó rẹ sì ti padà sí wọ́ọ̀lẹ́ẹ̀tì rẹ.';
+
+  @override
+  String get sendUsdtFailedTitle => 'Ìsanwó kùnà';
+
+  @override
+  String get sendUsdtFailedBody =>
+      'A kò gbé USDT dé. Ṣàyẹ̀wò Iṣẹ́ ṣíṣe, kí o kàn sí ìrànlọ́wọ́ tí ìyókù rẹ bá dà bí àṣìṣe.';
+
+  @override
+  String get sendUsdtUnknownTitle => 'A kò dá wa lójú pé ó lọ';
+
+  @override
+  String get sendUsdtUnknownBody =>
+      'Ṣàyẹ̀wò Iṣẹ́ ṣíṣe rẹ kí o tó tún gbìyànjú. Fífi ránṣẹ́ lẹ́ẹ̀kan sí i lè mú kí o sanwó lẹ́ẹ̀mejì.';
+
+  @override
+  String get sendUsdtDone => 'Ó parí';
 }
