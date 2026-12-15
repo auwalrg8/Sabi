@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/data/fake_cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
@@ -77,6 +80,12 @@ class Phone {
     container = ProviderContainer(
       overrides: [
         sakoEnabledProvider.overrideWithValue(enabled),
+        sakoPendingClaimStoreProvider.overrideWithValue(
+          InMemorySakoPendingClaimStore(),
+        ),
+        sakoMintKeysStoreProvider.overrideWithValue(
+          InMemorySakoMintKeysStore(),
+        ),
         sakoTransferStoreProvider.overrideWithValue(this.store),
         smsComposerProvider.overrideWithValue(composer),
         sakoShareSheetProvider.overrideWithValue(share),
@@ -330,8 +339,13 @@ void main() {
         expect(r.candidate!.mintUrl, 'https://evil.example');
         expect(r.message, contains('Unknown mint'));
         await bob.receive.claim();
-        expect(bob.receiveState.status, SakoClaimStatus.failed);
+        // Not claimed; kept (encrypted) until the user adds the mint.
+        expect(bob.receiveState.status, SakoClaimStatus.savedForLater);
         expect(bob.receiveState.message, contains('not in your list'));
+        expect(
+          bob.receiveState.pendingClaims.single.status,
+          SakoPendingStatus.needsMint,
+        );
         expect(await bob.h.service.balance(), 0);
       },
     );

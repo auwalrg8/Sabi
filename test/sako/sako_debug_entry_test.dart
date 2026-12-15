@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
@@ -27,6 +29,12 @@ Future<EcashHarness> pumpEcash(
           InMemoryEcashIntroStore(value: true),
         ),
         sakoEnabledProvider.overrideWithValue(sako),
+        sakoPendingClaimStoreProvider.overrideWithValue(
+          InMemorySakoPendingClaimStore(),
+        ),
+        sakoMintKeysStoreProvider.overrideWithValue(
+          InMemorySakoMintKeysStore(),
+        ),
         sakoTransferStoreProvider.overrideWithValue(
           InMemorySakoTransferStore(),
         ),
