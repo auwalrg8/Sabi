@@ -1513,6 +1513,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receive by SMS'**
   String get sakoEntryReceive;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This text has no signature proof, so it could not be checked offline.'**
+  String get sakoDleqNoProof;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked offline yet. Sabi has not saved this mint\'s keys. Go online once with this mint.'**
+  String get sakoDleqNoKeys;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked: this mint is not in your list.'**
+  String get sakoDleqUnknownMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'You already claimed this ecash on this phone. Claiming it again will not work.'**
+  String get sakoReplayClaimed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has seen this ecash before. It may be a repeated or forwarded text. Only the mint can say if it is still unspent.'**
+  String get sakoReplaySeen;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Check with the mint'**
+  String get sakoCheckWithMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the mint...'**
+  String get sakoSpendChecking;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint says it is not spent yet. Whoever claims it first gets it.'**
+  String get sakoSpendUnspent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint says it is already spent. Claiming will not work.'**
+  String get sakoSpendSpent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The mint says it is being spent right now. Try again in a moment.'**
+  String get sakoSpendPending;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Could not ask the mint. Nothing is yours until the mint accepts it.'**
+  String get sakoSpendUnknown;
 }
 
 class _AppLocalizationsDelegate

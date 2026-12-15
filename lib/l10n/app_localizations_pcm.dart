@@ -755,4 +755,46 @@ class AppLocalizationsPcm extends AppLocalizations {
 
   @override
   String get sakoEntryReceive => 'Receive by SMS';
+
+  @override
+  String get sakoDleqNoProof =>
+      'This text has no signature proof, so it could not be checked offline.';
+
+  @override
+  String get sakoDleqNoKeys =>
+      'Not checked offline yet. Sabi has not saved this mint\'s keys. Go online once with this mint.';
+
+  @override
+  String get sakoDleqUnknownMint =>
+      'Not checked: this mint is not in your list.';
+
+  @override
+  String get sakoReplayClaimed =>
+      'You already claimed this ecash on this phone. Claiming it again will not work.';
+
+  @override
+  String get sakoReplaySeen =>
+      'This phone has seen this ecash before. It may be a repeated or forwarded text. Only the mint can say if it is still unspent.';
+
+  @override
+  String get sakoCheckWithMint => 'Check with the mint';
+
+  @override
+  String get sakoSpendChecking => 'Asking the mint...';
+
+  @override
+  String get sakoSpendUnspent =>
+      'The mint says it is not spent yet. Whoever claims it first gets it.';
+
+  @override
+  String get sakoSpendSpent =>
+      'The mint says it is already spent. Claiming will not work.';
+
+  @override
+  String get sakoSpendPending =>
+      'The mint says it is being spent right now. Try again in a moment.';
+
+  @override
+  String get sakoSpendUnknown =>
+      'Could not ask the mint. Nothing is yours until the mint accepts it.';
 }

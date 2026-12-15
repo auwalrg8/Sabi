@@ -476,5 +476,27 @@
   "sakoEntryReceive": "Receive by SMS",
   "@sakoEntryReceive": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
-  }
+  },
+  "sakoDleqNoProof": "This text has no signature proof, so it could not be checked offline.",
+  "@sakoDleqNoProof": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoDleqNoKeys": "Not checked offline yet. Sabi has not saved this mint's keys. Go online once with this mint.",
+  "@sakoDleqNoKeys": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoDleqUnknownMint": "Not checked: this mint is not in your list.",
+  "@sakoDleqUnknownMint": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoReplayClaimed": "You already claimed this ecash on this phone. Claiming it again will not work.",
+  "@sakoReplayClaimed": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoReplaySeen": "This phone has seen this ecash before. It may be a repeated or forwarded text. Only the mint can say if it is still unspent.",
+  "@sakoReplaySeen": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoCheckWithMint": "Check with the mint",
+  "@sakoCheckWithMint": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSpendChecking": "Asking the mint...",
+  "@sakoSpendChecking": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSpendUnspent": "The mint says it is not spent yet. Whoever claims it first gets it.",
+  "@sakoSpendUnspent": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSpendSpent": "The mint says it is already spent. Claiming will not work.",
+  "@sakoSpendSpent": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSpendPending": "The mint says it is being spent right now. Try again in a moment.",
+  "@sakoSpendPending": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSpendUnknown": "Could not ask the mint. Nothing is yours until the mint accepts it.",
+  "@sakoSpendUnknown": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."}
 }

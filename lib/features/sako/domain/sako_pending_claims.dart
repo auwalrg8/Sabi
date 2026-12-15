@@ -5,6 +5,7 @@ import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
 
 /// Why a saved token has not been claimed yet.
 enum SakoPendingStatus {
@@ -174,15 +175,18 @@ class SakoPendingClaimer {
     required SakoPendingClaimStore store,
     required Future<EcashService> Function() ecashService,
     SakoDleqVerifier? dleq,
+    SakoSeenTokens? seen,
     DateTime Function()? now,
   }) : _store = store,
        _service = ecashService,
        _dleq = dleq,
+       _seen = seen,
        _now = now ?? DateTime.now;
 
   final SakoPendingClaimStore _store;
   final Future<EcashService> Function() _service;
   final SakoDleqVerifier? _dleq;
+  final SakoSeenTokens? _seen;
   final DateTime Function() _now;
 
   bool _running = false;
@@ -343,6 +347,7 @@ class SakoPendingClaimer {
         }
       }
       final got = await svc.redeemToken(c.token);
+      await _seen?.markClaimed(c.token);
       return _Result.claimed(got);
     } on CashuException catch (e) {
       switch (e.code) {

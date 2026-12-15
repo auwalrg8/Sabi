@@ -12,10 +12,13 @@ import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_mint_keys.dart';
 import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
 import 'package:sabi_wallet/features/sako/data/sako_platform_inbound.dart';
+import 'package:sabi_wallet/features/sako/data/sako_seen_store.dart';
+import 'package:sabi_wallet/features/sako/data/sako_spend_check.dart';
 import 'package:sabi_wallet/features/sako/data/sako_transfer_store.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
 
 /// The Sako flag ([FeatureFlags.sakoBeta]). Tests override it.
 final sakoEnabledProvider = Provider<bool>((ref) => FeatureFlags.sakoBeta);
@@ -42,11 +45,26 @@ final sakoMintKeysRefresherProvider = Provider<SakoMintKeysRefresher>(
   (ref) => SakoMintKeysRefresher(ref.watch(sakoMintKeysStoreProvider)),
 );
 
+/// Fingerprints (hashes, never secrets) of ecash seen or claimed here.
+final sakoSeenStoreProvider = Provider<SakoSeenStore>(
+  (ref) => const SharedPrefsSakoSeenStore(),
+);
+
+final sakoSeenTokensProvider = Provider<SakoSeenTokens>(
+  (ref) => SakoSeenTokens(ref.watch(sakoSeenStoreProvider)),
+);
+
+/// NUT-07 spent-state check over HTTPS (optional, user initiated).
+final sakoSpendCheckProvider = Provider<SakoSpendCheck>(
+  (ref) => HttpSakoSpendCheck(),
+);
+
 final sakoPendingClaimerProvider = Provider<SakoPendingClaimer>(
   (ref) => SakoPendingClaimer(
     store: ref.watch(sakoPendingClaimStoreProvider),
     ecashService: () => ref.read(ecashServiceProvider.future),
     dleq: ref.watch(sakoDleqVerifierProvider),
+    seen: ref.watch(sakoSeenTokensProvider),
   ),
 );
 
@@ -95,6 +113,8 @@ final sakoReceiveControllerProvider =
         ecashService: () => ref.read(ecashServiceProvider.future),
         pendingClaims: ref.watch(sakoPendingClaimerProvider),
         dleq: ref.watch(sakoDleqVerifierProvider),
+        seen: ref.watch(sakoSeenTokensProvider),
+        spendCheck: ref.watch(sakoSpendCheckProvider),
       ),
     );
 

@@ -6,6 +6,8 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/sako/application/sako_receive_controller.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
+import 'package:sako/sako.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_widgets.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
@@ -34,6 +36,23 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
     SakoPendingStatus.needsMint => l.sakoStatusNeedsMint,
     SakoPendingStatus.blocked => l.sakoStatusBlocked,
     SakoPendingStatus.rejected => l.sakoStatusRejected,
+  };
+
+  String _dleqText(AppLocalizations l, SakoDleqResult? r) => switch (r?.state) {
+    SakoDleqState.valid => l.sakoCheckedOffline,
+    SakoDleqState.invalid => l.sakoCheckFailed,
+    SakoDleqState.noDleqInToken => l.sakoDleqNoProof,
+    SakoDleqState.mintKeysNotCached => l.sakoDleqNoKeys,
+    SakoDleqState.unknownMint => l.sakoDleqUnknownMint,
+    null => l.sakoNotChecked,
+  };
+
+  String _spendText(AppLocalizations l, SakoClaimCandidate c) => switch (c
+      .spend) {
+    SakoSpendState.unspent => l.sakoSpendUnspent,
+    SakoSpendState.spent => l.sakoSpendSpent,
+    SakoSpendState.pending => l.sakoSpendPending,
+    _ => l.sakoSpendUnknown,
   };
 
   @override
@@ -156,18 +175,45 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
                   ),
                 SizedBox(height: 6.h),
                 Text(
-                  (c.dleq?.isValid ?? false)
-                      ? l.sakoCheckedOffline
-                      : l.sakoNotChecked,
+                  _dleqText(l, c.dleq),
                   key: const Key('sako-offline-result'),
                   style: TextStyle(
                     color:
                         (c.dleq?.isValid ?? false)
                             ? AppColors.statusSuccess
+                            : (c.dleq?.blocksClaim ?? false)
+                            ? AppColors.statusDanger
                             : AppColors.textSecondary,
                     fontSize: 12.sp,
                   ),
                 ),
+                if (c.replay != SakoReplayState.fresh) ...[
+                  SizedBox(height: 6.h),
+                  Text(
+                    c.replay == SakoReplayState.claimedBefore
+                        ? l.sakoReplayClaimed
+                        : l.sakoReplaySeen,
+                    key: const Key('sako-replay'),
+                    style: TextStyle(
+                      color: AppColors.statusDanger,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
+                if (c.checkingSpend || c.spend != null) ...[
+                  SizedBox(height: 6.h),
+                  Text(
+                    c.checkingSpend ? l.sakoSpendChecking : _spendText(l, c),
+                    key: const Key('sako-spend-result'),
+                    style: TextStyle(
+                      color:
+                          c.spend == SakoSpendState.spent
+                              ? AppColors.statusDanger
+                              : AppColors.textSecondary,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
                 if (!c.mintAllowed) ...[
                   SizedBox(height: 6.h),
                   Text(
@@ -180,6 +226,15 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
                   ),
                 ],
                 SizedBox(height: 16.h),
+                if (c.mintAllowed && ctl.canCheckWithMint) ...[
+                  SabiSecondaryButton(
+                    key: const Key('sako-check-mint'),
+                    label: l.sakoCheckWithMint,
+                    onPressed:
+                        (busy || c.checkingSpend) ? null : ctl.checkWithMint,
+                  ),
+                  SizedBox(height: 8.h),
+                ],
                 SabiPrimaryButton(
                   key: const Key('sako-claim'),
                   label: l.sakoClaim,
