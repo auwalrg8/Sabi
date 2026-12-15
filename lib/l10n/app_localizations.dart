@@ -1217,13 +1217,13 @@ abstract class AppLocalizations {
   /// Sako (ecash by SMS) beta screen text
   ///
   /// In en, this message translates to:
-  /// **'One text'**
+  /// **'Long text'**
   String get sakoModeSingle;
 
   /// Sako (ecash by SMS) beta screen text
   ///
   /// In en, this message translates to:
-  /// **'Several'**
+  /// **'Short parts'**
   String get sakoModeParts;
 
   /// Sako (ecash by SMS) beta screen text
@@ -1699,6 +1699,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Asking the mint...'**
   String get sakoSentChecking;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'One long text. It shows as one message, but it is longer than one SMS, so your carrier sends and bills it as several SMS. You see the exact number before you send anything.'**
+  String get sakoModeSingleHint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Short parts of up to 153 characters, sent one after the other. Each part is one SMS and you open your SMS app once per part. You see the exact number before you send anything.'**
+  String get sakoModePartsHint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This is one text message that fits in 1 SMS.} other{This is one long text message. Your carrier will send it as {count} SMS and may bill each one.}}'**
+  String sakoSegmentsOne(int count);
 }
 
 class _AppLocalizationsDelegate

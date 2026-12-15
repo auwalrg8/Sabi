@@ -581,10 +581,10 @@ class AppLocalizationsYo extends AppLocalizations {
   String get sakoPhoneHint => '+234...';
 
   @override
-  String get sakoModeSingle => 'One text';
+  String get sakoModeSingle => 'Long text';
 
   @override
-  String get sakoModeParts => 'Several';
+  String get sakoModeParts => 'Short parts';
 
   @override
   String get sakoOfflineCheckTitle => 'Let the receiver check it offline';
@@ -868,4 +868,24 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get sakoSentChecking => 'Asking the mint...';
+
+  @override
+  String get sakoModeSingleHint =>
+      'One long text. It shows as one message, but it is longer than one SMS, so your carrier sends and bills it as several SMS. You see the exact number before you send anything.';
+
+  @override
+  String get sakoModePartsHint =>
+      'Short parts of up to 153 characters, sent one after the other. Each part is one SMS and you open your SMS app once per part. You see the exact number before you send anything.';
+
+  @override
+  String sakoSegmentsOne(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'This is one long text message. Your carrier will send it as $count SMS and may bill each one.',
+      one: 'This is one text message that fits in 1 SMS.',
+    );
+    return '$_temp0';
+  }
 }

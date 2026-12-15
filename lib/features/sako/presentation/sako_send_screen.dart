@@ -190,6 +190,12 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
       index: _mode,
       onChanged: (i) => setState(() => _mode = i),
     ),
+    SizedBox(height: 8.h),
+    Text(
+      _mode == 0 ? l.sakoModeSingleHint : l.sakoModePartsHint,
+      key: const Key('sako-mode-hint'),
+      style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
+    ),
     SizedBox(height: 12.h),
     SabiCard(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
@@ -258,7 +264,11 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
             if (state.amountSats != null) SakoSats(state.amountSats!),
             SizedBox(height: 6.h),
             Text(
-              l.sakoSegments(state.segmentCount),
+              // One long text is still billed per SMS segment: say so with the
+              // real count. Parts say how many texts there are.
+              state.mode == SakoMode.single
+                  ? l.sakoSegmentsOne(state.segmentCount)
+                  : l.sakoSegments(state.segmentCount),
               key: const Key('sako-segments'),
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
             ),

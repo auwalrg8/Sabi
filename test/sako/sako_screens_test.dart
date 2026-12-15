@@ -11,6 +11,7 @@ import 'package:sako/sako.dart';
 
 import '../cashu/ecash_test_fakes.dart';
 import 'sako_controllers_test.dart' show Phone;
+import 'sako_test_support.dart';
 
 Future<void> pump(WidgetTester tester, Phone phone, Widget screen) async {
   tester.view.physicalSize = const Size(1170, 4200);
@@ -108,6 +109,61 @@ void main() {
       await tester.tap(find.byKey(const Key('sako-done')));
       await tester.pumpAndSettle();
       expect(phone.sendState.flow, isNull);
+    });
+
+    testWidgets('the mode hint says a long text is billed as several SMS', (
+      tester,
+    ) async {
+      final phone = Phone(EcashHarness());
+      await pump(tester, phone, const SakoSendScreen());
+      expect(find.text('Long text'), findsOneWidget);
+      expect(find.text('One text'), findsNothing);
+      expect(
+        find.textContaining('longer than one SMS'),
+        findsOneWidget,
+        reason: 'the default mode must not promise a single SMS',
+      );
+      await tester.tap(find.text('Short parts'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('153 characters'), findsOneWidget);
+      expect(find.textContaining('longer than one SMS'), findsNothing);
+    });
+
+    testWidgets('long text: the real SMS count is shown before sending', (
+      tester,
+    ) async {
+      final phone = Phone(EcashHarness());
+      phone.send.prepare(syntheticToken('testmint_shaped_1000sat'));
+      await pump(tester, phone, const SakoSendScreen());
+      final st = phone.sendState;
+      expect(st.flow!.total, 1, reason: 'one message');
+      expect(st.segmentCount, greaterThan(1), reason: 'a token needs more');
+      expect(
+        find.text(
+          'This is one long text message. Your carrier will send it as '
+          '${st.segmentCount} SMS and may bill each one.',
+        ),
+        findsOneWidget,
+      );
+      expect(phone.composer.opened, isEmpty, reason: 'nothing sent yet');
+    });
+
+    testWidgets('short parts: the count is the number of parts', (
+      tester,
+    ) async {
+      final phone = Phone(EcashHarness());
+      phone.send.prepare(
+        syntheticToken('testmint_shaped_1000sat'),
+        mode: SakoMode.parts,
+      );
+      await pump(tester, phone, const SakoSendScreen());
+      final st = phone.sendState;
+      expect(st.flow!.total, greaterThan(1));
+      expect(st.segmentCount, st.flow!.total, reason: 'one SMS per part');
+      expect(
+        find.text('This will be ${st.segmentCount} text messages.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('"No" keeps the same text ready to try again', (tester) async {
