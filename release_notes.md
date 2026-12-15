@@ -1,4 +1,4 @@
-## Release v1.0.3 — 2026-01-24
+## Release v1.0.3 (2026-01-24)
 
 - **Version:** 1.0.3+4
 - **Highlights:** Bug fixes, dependency updates, and polish across onboarding and payments.

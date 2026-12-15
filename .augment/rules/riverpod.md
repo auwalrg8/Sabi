@@ -60,7 +60,7 @@
 5. State is always destroyed when a provider is recomputed, regardless of auto dispose settings.
 6. Use `ref.onDispose` to register cleanup logic that runs when provider state is destroyed; do not trigger side effects or modify providers inside `onDispose`.
 7. Use `ref.onCancel` to react when the last listener is removed, and `ref.onResume` when a new listener is added after cancellation.
-8. Call `ref.onDispose` multiple times if needed—once per disposable object—to ensure all resources are cleaned up.
+8. Call `ref.onDispose` multiple times if needed (once per disposable object) to ensure all resources are cleaned up.
 9. Use `ref.invalidate` to manually force the destruction of a provider's state; if the provider is still listened to, a new state will be created.
 10. Use `ref.invalidateSelf` inside a provider to force its own destruction and immediate recreation.
 11. When invalidating parameterized providers, you can invalidate a specific parameter or all parameter combinations.
@@ -81,7 +81,7 @@
 ### First Provider & Network Requests
 1. Always wrap your app with `ProviderScope` at the root (directly in `runApp`) to enable Riverpod for the entire application.
 2. Place business logic such as network requests inside providers; use `Provider`, `FutureProvider`, or `StreamProvider` depending on the return type.
-3. Providers are lazy—network requests or logic inside a provider are only executed when the provider is first read.
+3. Providers are lazy: network requests or logic inside a provider are only executed when the provider is first read.
 4. Define provider variables as `final` and at the top level (global scope).
 5. Use code generators like Freezed or json_serializable for models and JSON parsing to reduce boilerplate.
 6. Use `Consumer` or `ConsumerWidget` in your UI to access providers via a `ref` object.
@@ -100,7 +100,7 @@
 3. Always enable `autoDispose` for providers that receive parameters to avoid memory leaks.
 4. When consuming a provider that takes arguments, call it as a function with the desired parameters (e.g., `ref.watch(myProvider(param))`).
 5. You can listen to the same provider with different arguments simultaneously; each argument combination is cached separately.
-6. The equality (`==`) of provider parameters determines caching—ensure parameters have consistent and correct equality semantics.
+6. The equality (`==`) of provider parameters determines caching, so ensure parameters have consistent and correct equality semantics.
 7. Avoid passing objects that do not override `==` (such as plain `List` or `Map`) as provider parameters; use `const` collections, custom classes with proper equality, or Dart 3 records.
 8. Use the `provider_parameters` lint rule from `riverpod_lint` to catch mistakes with parameter equality.
 9. For multiple parameters, prefer code generation or Dart 3 records, as records naturally override `==` and are convenient for grouping arguments.

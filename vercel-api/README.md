@@ -56,7 +56,7 @@ The event must have:
 
 - `kind` 27235 and a valid `id` and `sig`;
 - `created_at` within 60 seconds of server time;
-- tag `["u", "<full request URL>"]` — compared after lowercasing scheme and
+- tag `["u", "<full request URL>"]`: compared after lowercasing scheme and
   host and dropping a trailing slash; the query string must match. The URL
   `PUBLIC_BASE_URL + path + query` is also accepted;
 - tag `["method", "POST"]` (case-insensitive);

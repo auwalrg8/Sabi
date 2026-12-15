@@ -105,7 +105,7 @@ Airtime, data, electricity and cable TV
    from the local config) in sats through the Breez SDK.
 5. If that payment fails after delivery, it is queued in `PaymentRetryService`
    (`lib/services/payment_retry_service.dart`) and retried in the background.
-   The order shows "Delivery successful — settlement pending".
+   The order shows "Delivery successful, settlement pending".
 
 The user relies on VTU.ng and the agent to deliver the purchase. That part of
 the flow is a service relationship, not something enforced by Bitcoin keys.
