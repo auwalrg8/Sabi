@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
-  // Toggle during development
-  static const bool isDev = true;
+  // Only debug and profile builds talk to the local backend; release builds
+  // always use the live API.
+  static const bool isDev = !kReleaseMode;
 
   // Rust backend (Nodeless Spark) - Base URL selection
   static final String baseUrl =

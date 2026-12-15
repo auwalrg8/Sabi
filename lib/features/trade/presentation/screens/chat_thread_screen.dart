@@ -200,7 +200,9 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
         return;
       }
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => ListingDetailScreen(listing: listing)),
+        MaterialPageRoute(
+          builder: (_) => ListingDetailScreen(listing: listing),
+        ),
       );
     } catch (e) {
       LoggerService.warn('Open listing from chat failed: $e');
@@ -208,6 +210,49 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
     } finally {
       if (mounted) setState(() => _openingListing = false);
     }
+  }
+
+  /// Blocks this peer on this phone: their chat is hidden and muted, and
+  /// their listings are no longer shown.
+  Future<void> _blockPeer() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: AppColors.surfaceCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            title: Text('Block this person', style: AppText.h2),
+            content: Text(
+              'You will no longer see their chat or listings, and you will '
+              'not get notifications from them.',
+              style: AppText.body,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(
+                  'Block',
+                  style: TextStyle(
+                    color: AppColors.statusDanger,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(marketplaceBrowseProvider.notifier).blockSeller(widget.peer);
+    ref.invalidate(blockedSellersProvider);
+    if (!mounted) return;
+    _snack('Blocked');
+    Navigator.of(context).pop();
   }
 
   @override
@@ -234,7 +279,19 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
           children: [
             SabiTopBar(
               title: peerName(ref, widget.peer),
-              trailing: PeerAvatar(pubkey: widget.peer, size: 36.w),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PeerAvatar(pubkey: widget.peer, size: 36.w),
+                  SizedBox(width: 8.w),
+                  SabiHeaderButton(
+                    key: const ValueKey('chat_block_button'),
+                    icon: Iconsax.user_remove,
+                    tooltip: 'Block',
+                    onTap: _blockPeer,
+                  ),
+                ],
+              ),
             ),
             if (syncing) const LinearProgressIndicator(minHeight: 2),
             if (listing != null)
@@ -252,7 +309,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
                 child: const SabiNotice(
                   icon: Iconsax.wifi_square,
                   tone: SabiTone.yellow,
-                  message: 'Could not reach the relays. New messages may be '
+                  message:
+                      'Could not reach the relays. New messages may be '
                       'missing.',
                 ),
               ),
@@ -283,7 +341,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
                     key: ValueKey('bubble_${m.id}'),
                     message: m,
                     onRetry:
-                        () => ref.read(chatControllerProvider.notifier).retry(m),
+                        () =>
+                            ref.read(chatControllerProvider.notifier).retry(m),
                   );
                 },
               ),
@@ -327,7 +386,9 @@ class _ListingRefCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  listing.title?.isNotEmpty == true ? listing.title! : 'Listing',
+                  listing.title?.isNotEmpty == true
+                      ? listing.title!
+                      : 'Listing',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.title,
@@ -343,7 +404,11 @@ class _ListingRefCard extends StatelessWidget {
               child: const CircularProgressIndicator(strokeWidth: 2),
             )
           else if (canOpen)
-            Icon(Iconsax.arrow_right_3, size: 16.sp, color: AppColors.textMuted),
+            Icon(
+              Iconsax.arrow_right_3,
+              size: 16.sp,
+              color: AppColors.textMuted,
+            ),
         ],
       ),
     );

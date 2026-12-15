@@ -1143,6 +1143,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Good evening'**
   String get goodEvening;
+
+  /// Settings row: erase the wallet and all app data from the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Reset wallet and delete my data'**
+  String get resetWalletTitle;
+
+  /// No description provided for @resetWalletSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase this wallet from this phone'**
+  String get resetWalletSubtitle;
+
+  /// No description provided for @resetWalletConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset wallet?'**
+  String get resetWalletConfirmTitle;
+
+  /// Warning shown before the wallet is erased
+  ///
+  /// In en, this message translates to:
+  /// **'This erases your wallet, recovery phrase, PIN, contacts, messages and settings from this phone. If you have not backed up your recovery phrase, you will lose access to your money for good. Back it up first. Sabi cannot recover it for you.'**
+  String get resetWalletConfirmBody;
+
+  /// Asks the user to type the word RESET (keep the word RESET)
+  ///
+  /// In en, this message translates to:
+  /// **'Type RESET to confirm'**
+  String get resetWalletTypePrompt;
+
+  /// No description provided for @resetWalletConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase everything'**
+  String get resetWalletConfirmAction;
+
+  /// No description provided for @resetWalletDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet reset'**
+  String get resetWalletDoneTitle;
+
+  /// No description provided for @resetWalletDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data was deleted from this phone. Sabi will now close. Open it again to start fresh.'**
+  String get resetWalletDoneBody;
+
+  /// No description provided for @resetWalletFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reset the wallet. Please try again.'**
+  String get resetWalletFailed;
 }
 
 class _AppLocalizationsDelegate

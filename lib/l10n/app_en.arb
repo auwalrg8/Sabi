@@ -267,5 +267,23 @@
   "goodEvening": "Good evening",
   "@goodEvening": {
     "description": "Greeting after 17:00"
-  }
+  },
+  "resetWalletTitle": "Reset wallet and delete my data",
+  "@resetWalletTitle": {
+    "description": "Settings row: erase the wallet and all app data from the phone"
+  },
+  "resetWalletSubtitle": "Erase this wallet from this phone",
+  "resetWalletConfirmTitle": "Reset wallet?",
+  "resetWalletConfirmBody": "This erases your wallet, recovery phrase, PIN, contacts, messages and settings from this phone. If you have not backed up your recovery phrase, you will lose access to your money for good. Back it up first. Sabi cannot recover it for you.",
+  "@resetWalletConfirmBody": {
+    "description": "Warning shown before the wallet is erased"
+  },
+  "resetWalletTypePrompt": "Type RESET to confirm",
+  "@resetWalletTypePrompt": {
+    "description": "Asks the user to type the word RESET (keep the word RESET)"
+  },
+  "resetWalletConfirmAction": "Erase everything",
+  "resetWalletDoneTitle": "Wallet reset",
+  "resetWalletDoneBody": "Your data was deleted from this phone. Sabi will now close. Open it again to start fresh.",
+  "resetWalletFailed": "Could not reset the wallet. Please try again."
 }

@@ -543,4 +543,34 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get goodEvening => 'Ẹ kúùrọ̀lẹ́';
+
+  @override
+  String get resetWalletTitle => 'Tún wallet ṣe, kí o pa dátà mi rẹ́';
+
+  @override
+  String get resetWalletSubtitle => 'Yọ wallet yìí kúrò lórí fóònù yìí';
+
+  @override
+  String get resetWalletConfirmTitle => 'Tún wallet ṣe?';
+
+  @override
+  String get resetWalletConfirmBody =>
+      'Èyí yóò pa wallet rẹ, recovery phrase, PIN, àwọn olubasọrọ, ifiranṣẹ àti ètò rẹ rẹ́ kúrò lórí fóònù yìí. Tí o kò bá tíì fi recovery phrase rẹ pamọ́, o máa pàdánù owó rẹ pátápátá. Fi pamọ́ ná. Sabi kò lè gbà á padà fún ọ.';
+
+  @override
+  String get resetWalletTypePrompt => 'Tẹ RESET láti jẹ́rìí';
+
+  @override
+  String get resetWalletConfirmAction => 'Pa gbogbo rẹ̀ rẹ́';
+
+  @override
+  String get resetWalletDoneTitle => 'A ti tún wallet ṣe';
+
+  @override
+  String get resetWalletDoneBody =>
+      'A ti pa dátà rẹ rẹ́ kúrò lórí fóònù yìí. Sabi yóò tì báyìí. Ṣí i padà láti bẹ̀rẹ̀ tuntun.';
+
+  @override
+  String get resetWalletFailed =>
+      'Kò lè tún wallet ṣe. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.';
 }

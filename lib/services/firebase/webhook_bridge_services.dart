@@ -99,7 +99,6 @@ class BreezWebhookBridgeService {
           'amountSats': payment.amountSats,
           'amountNaira': amountNaira?.toStringAsFixed(2),
           'paymentHash': payment.id,
-          'description': payment.description,
           'timestamp':
               DateTime.fromMillisecondsSinceEpoch(
                 payment.paymentTime,
@@ -120,7 +119,10 @@ class BreezWebhookBridgeService {
     }
   }
 
-  /// Send notification for successful outgoing payment
+  /// Send notification for successful outgoing payment.
+  ///
+  /// [recipientName] and [description] stay in the signature for callers but
+  /// are never sent: the push server builds the text from the amounts only.
   Future<bool> sendOutgoingPaymentNotification({
     required int amountSats,
     String? recipientName,
@@ -153,14 +155,8 @@ class BreezWebhookBridgeService {
           'amountSats': amountSats,
           'amountNaira': amountNaira?.toStringAsFixed(2),
           'paymentHash': paymentHash,
-          'description':
-              description ??
-              (recipientName != null
-                  ? 'Payment to $recipientName'
-                  : 'Outgoing payment'),
           'timestamp': DateTime.now().toIso8601String(),
           'isIncoming': false,
-          'recipientName': recipientName,
         }),
       );
 
@@ -174,7 +170,9 @@ class BreezWebhookBridgeService {
     }
   }
 
-  /// Send notification for failed payment
+  /// Send notification for failed payment.
+  ///
+  /// [errorMessage] and [recipientName] are never sent (see above).
   Future<bool> sendPaymentFailedNotification({
     required int amountSats,
     required String errorMessage,
@@ -205,8 +203,6 @@ class BreezWebhookBridgeService {
           'nostrPubkey': pubkey,
           'amountSats': amountSats,
           'amountNaira': amountNaira?.toStringAsFixed(2),
-          'errorMessage': errorMessage,
-          'recipientName': recipientName,
           'timestamp': DateTime.now().toIso8601String(),
         }),
       );
@@ -239,7 +235,6 @@ class BreezWebhookBridgeService {
         body: jsonEncode({
           'nostrPubkey': pubkey,
           'amountSats': amountSats,
-          'description': description,
           'timestamp': DateTime.now().toIso8601String(),
         }),
       );

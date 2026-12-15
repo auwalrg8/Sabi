@@ -385,5 +385,41 @@
   "goodEvening": "Barka da yamma",
   "@goodEvening": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletTitle": "Goge wallet da bayanaina",
+  "@resetWalletTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletSubtitle": "Cire wannan wallet daga wannan wayar",
+  "@resetWalletSubtitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletConfirmTitle": "A goge wallet?",
+  "@resetWalletConfirmTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletConfirmBody": "Wannan zai goge wallet ɗinka, kalmomin dawo da wallet (recovery phrase), PIN, abokan hulɗa, saƙonni da saitunanka daga wannan wayar. Idan ba ka adana recovery phrase ɗinka ba, za ka rasa damar shiga kuɗinka har abada. Ka adana shi tukuna. Sabi ba za ta iya dawo maka da shi ba.",
+  "@resetWalletConfirmBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletTypePrompt": "Rubuta RESET don tabbatarwa",
+  "@resetWalletTypePrompt": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletConfirmAction": "Goge komai",
+  "@resetWalletConfirmAction": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletDoneTitle": "An goge wallet",
+  "@resetWalletDoneTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletDoneBody": "An goge bayananka daga wannan wayar. Sabi za ta rufe yanzu. Ka sake buɗe ta don farawa sabo.",
+  "@resetWalletDoneBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletFailed": "Ba a iya goge wallet ba. Don Allah ka sake gwadawa.",
+  "@resetWalletFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

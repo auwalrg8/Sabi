@@ -1,9 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Storage permissions for Breez SDK database -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Legacy storage access, only on Android 9 and older (the Breez SDK
+         database lives in app-private storage on newer versions). -->
     <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"/>
     <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Required for connectivity_plus to check network state -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -30,17 +34,19 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <!-- Foreground service for background tasks -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <!-- Request to ignore battery optimization for reliable background sync -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- WorkManager (background message check) adds this, but the app never
+         runs expedited or foreground work, so it is removed from the merged
+         manifest. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:node="remove"/>
     <application
         android:label="Sabi Wallet"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:enableOnBackInvokedCallback="true"
         android:extractNativeLibs="true"
+        android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config">
         <!-- Firebase Cloud Messaging default channel -->
         <meta-data
