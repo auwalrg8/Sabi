@@ -13,6 +13,8 @@ import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/receipt_service.dart';
 import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/l10n/app_localizations.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/mempool_link_button.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 import 'payment_success_screen.dart' show ShareOptionTile, ReceiptLoadingOverlay;
 
@@ -156,7 +158,12 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
     final payment = widget.payment;
     final isInbound = payment.isIncoming;
     final failed = payment.status == PaymentStatus.failed;
-    final status = _status;
+    final hasTxid = isBitcoinTxid(payment.txid);
+    // A pending on-chain payment is waiting for confirmations.
+    final status =
+        payment.status == PaymentStatus.pending && hasTxid
+            ? (label: l10n.onchainStatusConfirming, color: AppColors.accentYellow)
+            : _status;
     final amountColor =
         failed
             ? AppColors.textTertiary
@@ -278,11 +285,20 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
-                  child: SabiButton(
-                    label: l10n.shareReceipt,
-                    icon: Iconsax.export_1,
-                    secondary: true,
-                    onPressed: _isSharing ? null : _showShareOptions,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hasTxid) ...[
+                        MempoolLinkButton(txid: payment.txid),
+                        SizedBox(height: 10.h),
+                      ],
+                      SabiButton(
+                        label: l10n.shareReceipt,
+                        icon: Iconsax.export_1,
+                        secondary: true,
+                        onPressed: _isSharing ? null : _showShareOptions,
+                      ),
+                    ],
                   ),
                 ),
               ],

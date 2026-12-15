@@ -26,6 +26,8 @@ import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart'
 import 'lightning_address_manager.dart';
 import 'profile_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart'
+    show sabiDepositClaimFee;
 
 /// Local wrapper class for payment history display
 class PaymentRecord {
@@ -540,6 +542,9 @@ class BreezSparkService {
     String? mnemonic,
     bool isRestore = false,
   }) async {
+    // A new or restored wallet has its own deposit address; never show the
+    // previous wallet's cached one.
+    _cachedBitcoinAddress = null;
     try {
       // CRITICAL: Check if Rust bridge was initialized successfully
       if (!rustBridgeInitialized) {
@@ -608,10 +613,11 @@ class BreezSparkService {
               preferSparkOverLightning: true,
               useDefaultExternalInputParsers: true,
               privateEnabledDefault: true,
-              // Kept null (as on 0.13.4): AutoClaimManager decides deposit
-              // claims itself. The SDK default would auto-claim at
-              // 1 sat/vB + 0.1%, racing the app's own claim logic.
-              maxDepositClaimFee: null,
+              // Let the SDK claim deposits itself (fastest recommended fee
+              // + 1 sat/vB, + 0.1%). With null the SDK never auto-claimed and
+              // deposits could sit unclaimed. AutoClaimManager only retries
+              // deposits the SDK gave up on (see onchain_rules.dart).
+              maxDepositClaimFee: sabiDepositClaimFee(),
               // Kept null (as on 0.13.4): no Breez real-time sync server.
               realTimeSyncServerUrl: null,
               // 0.15.0 split OptimizationConfig into leaf + token configs.
