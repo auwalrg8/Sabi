@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
 
 enum SakoClaimStatus {
   /// No complete token yet.
@@ -16,6 +18,10 @@ enum SakoClaimStatus {
   claiming,
   claimed,
   failed,
+
+  /// Could not be claimed now; kept encrypted on this phone and claimed
+  /// automatically when the mint is reachable (see [SakoPendingClaimer]).
+  savedForLater,
 }
 
 /// A complete token the user can claim. Holds no token text.
@@ -25,6 +31,7 @@ class SakoClaimCandidate {
     this.amountSats,
     this.mintUrl,
     this.mintAllowed = false,
+    this.dleq,
   });
 
   final SakoInboundSource source;
@@ -36,6 +43,10 @@ class SakoClaimCandidate {
   /// False: the mint is not in the user's list; Claim will be refused by
   /// the existing ecash service (docs/SAKO_SPEC.md 6.1, points 8 and 9).
   final bool mintAllowed;
+
+  /// Offline NUT-12 check, when the token carries DLEQ proofs and the mint's
+  /// keys are cached. Null when no verifier is wired.
+  final SakoDleqVerdict? dleq;
 }
 
 class SakoReceiveState {
@@ -48,6 +59,8 @@ class SakoReceiveState {
     this.claimedSats,
     this.queued = 0,
     this.message,
+    this.pendingClaims = const [],
+    this.lastAutoClaim,
   });
 
   /// The Sako flag. False: nothing is read, stored or claimed.
@@ -68,6 +81,12 @@ class SakoReceiveState {
   /// A user-facing message (never contains token data).
   final String? message;
 
+  /// Tokens saved until online (no token text).
+  final List<SakoPendingView> pendingClaims;
+
+  /// What the last automatic claim run did.
+  final SakoAutoClaimSummary? lastAutoClaim;
+
   SakoReceiveState copyWith({
     List<SakoTransferProgress>? pending,
     SakoInboundResult? lastResult,
@@ -77,6 +96,8 @@ class SakoReceiveState {
     int? claimedSats,
     int? queued,
     String? message,
+    List<SakoPendingView>? pendingClaims,
+    SakoAutoClaimSummary? lastAutoClaim,
   }) => SakoReceiveState(
     enabled: enabled,
     pending: pending ?? this.pending,
@@ -86,6 +107,8 @@ class SakoReceiveState {
     claimedSats: claimedSats ?? this.claimedSats,
     queued: queued ?? this.queued,
     message: message,
+    pendingClaims: pendingClaims ?? this.pendingClaims,
+    lastAutoClaim: lastAutoClaim ?? this.lastAutoClaim,
   );
 }
 
@@ -98,14 +121,20 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     required SakoInboundRouter router,
     required ClipboardPort clipboard,
     required Future<EcashService> Function() ecashService,
+    SakoPendingClaimer? pendingClaims,
+    SakoDleqVerifier? dleq,
   }) : _router = router,
        _clipboard = clipboard,
        _service = ecashService,
+       _pending = pendingClaims,
+       _dleq = dleq,
        super(SakoReceiveState(enabled: router.enabled));
 
   final SakoInboundRouter _router;
   final ClipboardPort _clipboard;
   final Future<EcashService> Function() _service;
+  final SakoPendingClaimer? _pending;
+  final SakoDleqVerifier? _dleq;
 
   /// The token shown as [SakoReceiveState.candidate], and complete tokens
   /// waiting behind it. Bearer secrets, memory only.
@@ -117,6 +146,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     if (!state.enabled) return;
     state = state.copyWith(
       pending: await _router.pending(),
+      pendingClaims: await _pending?.list(),
       message: state.message,
     );
   }
@@ -170,23 +200,105 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       _current = null;
       // Its parts were deleted when it completed; make sure.
       if (token.transferKey != null) await _router.discard(token.transferKey!);
+      await _pending?.remove(SakoPendingClaimer.idOf(token.value));
       state = state.copyWith(
+        pendingClaims: await _pending?.list(),
         status: SakoClaimStatus.claimed,
         claimedSats: sats,
         pending: await _router.pending(),
       );
     } catch (e) {
-      // Already spent: nothing left to retry. Anything else (offline, mint
-      // down, unknown mint, over the cap): keep it in memory so the user
-      // can retry; "pending until online" storage is week 4.
-      if (e is CashuException && e.code == CashuErrorCode.tokenAlreadySpent) {
+      // Already spent or invalid: nothing to retry. Anything else (offline,
+      // mint down, unknown mint, over the cap) is saved, encrypted, and
+      // claimed automatically later ("pending until online").
+      final code = e is CashuException ? e.code : null;
+      if (code == CashuErrorCode.tokenAlreadySpent ||
+          code == CashuErrorCode.invalidToken) {
         _current = null;
+        state = state.copyWith(
+          status: SakoClaimStatus.failed,
+          message: ecashErrorMessage(e),
+        );
+        return;
+      }
+      if (_pending != null) {
+        await _saveForLater(
+          token,
+          note: ecashErrorMessage(e),
+          mintMissing: code == CashuErrorCode.mintNotAllowed,
+        );
+        return;
       }
       state = state.copyWith(
         status: SakoClaimStatus.failed,
         message: ecashErrorMessage(e),
       );
     }
+  }
+
+  /// Saves the current token on this phone (encrypted) to be claimed when
+  /// online, instead of claiming now. No-op without a pending store.
+  Future<void> keepForLater() async {
+    final token = _current;
+    if (!state.enabled || token == null || _pending == null) return;
+    await _saveForLater(token, note: null);
+  }
+
+  Future<void> _saveForLater(
+    SakoReceivedToken token, {
+    String? note,
+    bool mintMissing = false,
+  }) async {
+    final pending = _pending!;
+    final c = state.candidate;
+    await pending.add(
+      token.value,
+      amountSats: c?.amountSats,
+      mintUrl: c?.mintUrl,
+      note: note,
+      status:
+          mintMissing ? SakoPendingStatus.needsMint : SakoPendingStatus.waiting,
+    );
+    if (token.transferKey != null) await _router.discard(token.transferKey!);
+    _current = null;
+    state = state.copyWith(
+      clearCandidate: true,
+      status: SakoClaimStatus.savedForLater,
+      pendingClaims: await pending.list(),
+      pending: await _router.pending(),
+      message:
+          mintMissing
+              ? 'Saved on this phone, but its mint is not in your list. Add '
+                  'the mint and Sabi will claim it.'
+              : 'Saved on this phone. Sabi will claim it when you are online.',
+    );
+  }
+
+  /// Tries the saved tokens now ([force]) or the ones that are due. Called
+  /// by the app timer and when the app comes back to the front.
+  Future<SakoAutoClaimSummary?> retryPendingClaims({bool force = false}) async {
+    final pending = _pending;
+    if (!state.enabled || pending == null) return null;
+    final summary = await pending.runOnce(force: force);
+    if (summary.attempted == 0) return summary;
+    state = state.copyWith(
+      lastAutoClaim: summary,
+      pendingClaims: await pending.list(),
+      claimedSats: summary.claimed > 0 ? summary.claimedSats : null,
+      message:
+          summary.claimed > 0
+              ? 'Claimed ${summary.claimedSats} sats from saved ecash.'
+              : state.message,
+    );
+    return summary;
+  }
+
+  /// Deletes a saved token (the user gives up on it).
+  Future<void> discardPendingClaim(String id) async {
+    final pending = _pending;
+    if (!state.enabled || pending == null) return;
+    await pending.remove(id);
+    state = state.copyWith(pendingClaims: await pending.list());
   }
 
   /// Moves on to the next complete token, or clears the claim area. An
@@ -216,12 +328,25 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     );
     try {
       final info = await (await _service()).inspectToken(token.value);
+      final verdict = await _dleq?.verifyToken(token.value);
+      if (verdict?.status == SakoDleqStatus.invalid) {
+        // The proofs do not verify against the mint's keys: not claimed.
+        _current = null;
+        state = state.copyWith(
+          status: SakoClaimStatus.failed,
+          message:
+              'This ecash failed the offline signature check and was not '
+              'claimed. Ask the sender to send it again.',
+        );
+        return;
+      }
       state = state.copyWith(
         candidate: SakoClaimCandidate(
           source: token.source,
           amountSats: info.amountSats,
           mintUrl: info.mintUrl,
           mintAllowed: info.mintAllowed,
+          dleq: verdict,
         ),
         status: SakoClaimStatus.ready,
         message:

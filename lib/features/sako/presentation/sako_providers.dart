@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/config/feature_flags.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
@@ -7,15 +8,45 @@ import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_provider
 import 'package:sabi_wallet/features/sako/application/sako_receive_controller.dart';
 import 'package:sabi_wallet/features/sako/application/sako_send_controller.dart';
 import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
+import 'package:sabi_wallet/features/sako/data/sako_mint_keys.dart';
+import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
 import 'package:sabi_wallet/features/sako/data/sako_platform_inbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_transfer_store.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
 
 /// The Sako flag ([FeatureFlags.sakoBeta]). Tests override it.
 final sakoEnabledProvider = Provider<bool>((ref) => FeatureFlags.sakoBeta);
 
 final sakoTransferStoreProvider = Provider<SakoTransferStore>(
   (ref) => const SharedPrefsSakoTransferStore(),
+);
+
+/// Tokens waiting to be claimed, encrypted in the platform keystore.
+final sakoPendingClaimStoreProvider = Provider<SakoPendingClaimStore>(
+  (ref) => SecureSakoPendingClaimStore(),
+);
+
+/// Cached public keys of approved mints (for the offline DLEQ check).
+final sakoMintKeysStoreProvider = Provider<SakoMintKeysStore>(
+  (ref) => const SharedPrefsSakoMintKeysStore(),
+);
+
+final sakoDleqVerifierProvider = Provider<SakoDleqVerifier>(
+  (ref) => SakoDleqVerifier(ref.watch(sakoMintKeysStoreProvider)),
+);
+
+final sakoMintKeysRefresherProvider = Provider<SakoMintKeysRefresher>(
+  (ref) => SakoMintKeysRefresher(ref.watch(sakoMintKeysStoreProvider)),
+);
+
+final sakoPendingClaimerProvider = Provider<SakoPendingClaimer>(
+  (ref) => SakoPendingClaimer(
+    store: ref.watch(sakoPendingClaimStoreProvider),
+    ecashService: () => ref.read(ecashServiceProvider.future),
+    dleq: ref.watch(sakoDleqVerifierProvider),
+  ),
 );
 
 final sakoInboundRouterProvider = Provider<SakoInboundRouter>(
@@ -53,6 +84,8 @@ final sakoReceiveControllerProvider =
         router: ref.watch(sakoInboundRouterProvider),
         clipboard: ref.watch(clipboardPortProvider),
         ecashService: () => ref.read(ecashServiceProvider.future),
+        pendingClaims: ref.watch(sakoPendingClaimerProvider),
+        dleq: ref.watch(sakoDleqVerifierProvider),
       ),
     );
 
@@ -84,4 +117,38 @@ final sakoInboundBootstrapProvider = Provider<void>((ref) {
     }),
   );
   ref.onDispose(platform.stop);
+
+  // Pending until online: refresh the cached mint keys and claim saved
+  // tokens at start, every minute, and whenever the app comes back to the
+  // front. No connectivity plugin: a claim that cannot reach the mint just
+  // backs off (30 s, 1 min, 2 min ... at most 1 h).
+  final refresher = ref.watch(sakoMintKeysRefresherProvider);
+  var lastKeyRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+  Future<void> tick({bool force = false}) async {
+    try {
+      final controller = ref.read(sakoReceiveControllerProvider.notifier);
+      if (DateTime.now().difference(lastKeyRefresh) >
+          const Duration(hours: 6)) {
+        lastKeyRefresh = DateTime.now();
+        final service = await ref.read(ecashServiceProvider.future);
+        for (final b in await service.mintBalances()) {
+          await refresher.refresh(b.mint.url);
+        }
+      }
+      await controller.retryPendingClaims(force: force);
+    } catch (_) {
+      // Offline or not ready: try again on the next tick.
+    }
+  }
+
+  unawaited(ref.read(sakoReceiveControllerProvider.notifier).refresh());
+  unawaited(tick());
+  final timer = Timer.periodic(const Duration(minutes: 1), (_) => tick());
+  final lifecycle = AppLifecycleListener(
+    onResume: () => unawaited(tick(force: true)),
+  );
+  ref.onDispose(() {
+    timer.cancel();
+    lifecycle.dispose();
+  });
 });

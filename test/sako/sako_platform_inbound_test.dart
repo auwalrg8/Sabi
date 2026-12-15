@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabi_wallet/features/sako/data/sako_pending_claim_store.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/sako/data/sako_platform_inbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_transfer_store.dart';
@@ -101,6 +103,12 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           sakoEnabledProvider.overrideWithValue(enabled),
+          sakoPendingClaimStoreProvider.overrideWithValue(
+            InMemorySakoPendingClaimStore(),
+          ),
+          sakoMintKeysStoreProvider.overrideWithValue(
+            InMemorySakoMintKeysStore(),
+          ),
           sakoTransferStoreProvider.overrideWithValue(
             store ?? InMemorySakoTransferStore(),
           ),
