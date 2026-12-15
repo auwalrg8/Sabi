@@ -573,4 +573,28 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get resetWalletFailed =>
       'Kò lè tún wallet ṣe. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.';
+
+  @override
+  String get crossChainAmountTooSmall =>
+      'Iye owó yìí kéré ju ìwọ̀n tó kéré jù lọ fún ọ̀nà USDT yìí. Gbìyànjú iye tó pọ̀ síi.';
+
+  @override
+  String get crossChainAmountTooLarge =>
+      'Iye owó yìí ju ìwọ̀n tó pọ̀ jù lọ fún ọ̀nà USDT yìí. Gbìyànjú iye tó kéré síi.';
+
+  @override
+  String get crossChainRouteUnavailable =>
+      'A kò lè lo nẹ́tíwọ́ọ̀kì yìí ní báyìí. Yan nẹ́tíwọ́ọ̀kì míì.';
+
+  @override
+  String get crossChainRouteTemporarilyUnavailable =>
+      'Nẹ́tíwọ́ọ̀kì yìí ń kún ní báyìí. Tún gbìyànjú lẹ́yìn ìṣẹ́jú díẹ̀ tàbí yan nẹ́tíwọ́ọ̀kì míì.';
+
+  @override
+  String get crossChainDisabled =>
+      'Fífi àti gbígba USDT kò sí nínú ẹ̀yà ohun èlò yìí.';
+
+  @override
+  String get crossChainQuoteExpired =>
+      'Ìdíyelé náà ti parí. A ó gba tuntun, jọ̀wọ́ ṣàyẹ̀wò rẹ̀ kí o tó jẹ́rìí.';
 }

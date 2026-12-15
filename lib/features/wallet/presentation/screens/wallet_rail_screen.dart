@@ -102,7 +102,14 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
                           children: [
                             Icon(rail.icon, color: rail.iconColor, size: 20.sp),
                             SizedBox(width: 8.w),
-                            Text(rail.subtitle, style: AppText.label),
+                            Flexible(
+                              child: Text(
+                                rail.subtitle,
+                                style: AppText.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                         SizedBox(height: 14.h),

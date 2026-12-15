@@ -574,4 +574,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get resetWalletFailed =>
       'Could not reset the wallet. Please try again.';
+
+  @override
+  String get crossChainAmountTooSmall =>
+      'That amount is below the minimum for this USDT route. Try a larger amount.';
+
+  @override
+  String get crossChainAmountTooLarge =>
+      'That amount is above the maximum for this USDT route. Try a smaller amount.';
+
+  @override
+  String get crossChainRouteUnavailable =>
+      'This network can\'t be used right now. Choose another network.';
+
+  @override
+  String get crossChainRouteTemporarilyUnavailable =>
+      'This network is busy right now. Try again in a few minutes or choose another network.';
+
+  @override
+  String get crossChainDisabled =>
+      'USDT transfers aren\'t available in this version of the app.';
+
+  @override
+  String get crossChainQuoteExpired =>
+      'The quote expired. We\'ll get a fresh one, please check it before you confirm.';
 }

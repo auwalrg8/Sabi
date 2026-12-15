@@ -421,5 +421,29 @@
   "resetWalletFailed": "Ba a iya goge wallet ba. Don Allah ka sake gwadawa.",
   "@resetWalletFailed": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainAmountTooSmall": "Adadin ya yi ƙasa da mafi ƙarancin da wannan hanyar USDT ke karɓa. Gwada adadi mafi girma.",
+  "@crossChainAmountTooSmall": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainAmountTooLarge": "Adadin ya wuce mafi girman da wannan hanyar USDT ke karɓa. Gwada adadi ƙarami.",
+  "@crossChainAmountTooLarge": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainRouteUnavailable": "Ba za a iya amfani da wannan hanyar sadarwa a yanzu ba. Zaɓi wata hanya.",
+  "@crossChainRouteUnavailable": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainRouteTemporarilyUnavailable": "Wannan hanyar sadarwa tana cunkoso a yanzu. Sake gwadawa nan da ƴan mintuna ko zaɓi wata hanya.",
+  "@crossChainRouteTemporarilyUnavailable": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDisabled": "Ba a samun aikawa da karɓar USDT a wannan sigar manhajar.",
+  "@crossChainDisabled": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainQuoteExpired": "Farashin ya ƙare. Za mu samo sabo, don Allah a duba shi kafin ka tabbatar.",
+  "@crossChainQuoteExpired": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }
