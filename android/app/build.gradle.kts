@@ -40,6 +40,12 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+        // Sako App Link host (AndroidManifest.xml, SakoInboundActivity).
+        // PLACEHOLDER: ".invalid" can never resolve or verify. The old
+        // domains are not being renewed; the new one is chosen in January
+        // 2027. Change only this value (and lib/features/sako/domain/
+        // sako_links.dart) then; see docs/SAKO_APPLINKS_PENDING.md.
+        manifestPlaceholders["sakoAppLinkHost"] = "sako-app-link-host.invalid"
         // Only build for ARM64 to avoid CMake x86_64 compilation errors
         ndk {
             abiFilters.add("arm64-v8a")

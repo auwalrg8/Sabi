@@ -7,6 +7,7 @@ import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.sabi.app/background"
+    private val SAKO_CHANNEL = "com.sabi.app/sako_inbound"
     private val SENSITIVE_CLIP_LABEL = "sabi_sensitive"
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -85,6 +86,51 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
             }
         }
+
+        // Sako (docs/SAKO_SPEC.md 8.2). Dart only uses this channel when
+        // SABI_SAKO_BETA is on; with it off Dart only calls
+        // setInboundEnabled(false). No SMS permission, no SMS reading.
+        val sako = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SAKO_CHANNEL)
+        sako.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "takePending" -> {
+                    val p = SakoInbox.take()
+                    result.success(p?.let { mapOf("source" to it.first, "text" to it.second) })
+                }
+                "setInboundEnabled" -> {
+                    // Turns the share target and link filters on or off.
+                    // Off = the manifest default (disabled).
+                    val on = call.argument<Boolean>("enabled") ?: false
+                    val component = android.content.ComponentName(this, SakoInboundActivity::class.java)
+                    val want = if (on) {
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    } else {
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                    }
+                    try {
+                        if (packageManager.getComponentEnabledSetting(component) != want) {
+                            packageManager.setComponentEnabledSetting(
+                                component,
+                                want,
+                                android.content.pm.PackageManager.DONT_KILL_APP
+                            )
+                        }
+                        result.success(on)
+                    } catch (e: Exception) {
+                        result.error("sako", e.javaClass.simpleName, null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+        SakoInbox.listener = {
+            runOnUiThread { sako.invokeMethod("inboundAvailable", null) }
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        SakoInbox.listener = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
     
     /**

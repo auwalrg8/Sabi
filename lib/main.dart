@@ -31,6 +31,7 @@ import 'package:sabi_wallet/features/onboarding/presentation/screens/splash_scre
 import 'package:sabi_wallet/features/onboarding/presentation/screens/entry_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/auto_claim_manager.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 
 /// Register FCM token with retry logic
 /// This handles cases where the token or pubkey isn't available immediately
@@ -365,6 +366,10 @@ class SabiWalletApp extends ConsumerWidget {
         LoggerService.warn('Failed to instantiate AutoClaimManager: $e');
       }
     }
+
+    // Sako (SMS ecash): link/share hand-over. Does nothing beyond keeping
+    // the Android entry point disabled unless SABI_SAKO_BETA is on.
+    ref.read(sakoInboundBootstrapProvider);
 
     // Watch the current locale
     final locale = ref.watch(languageProvider);

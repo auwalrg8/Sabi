@@ -73,6 +73,29 @@
 			<string>tel</string>
 			<string>https</string>
 			<string>nostr</string>
+			<!-- Sako: open Messages with a pre-filled text (sms: URI). -->
+			<string>sms</string>
 		</array>
+		<!-- Sako (docs/SAKO_SPEC.md 8.4): sako://claim#SAKO1... opens Sabi;
+		     AppDelegate hands the URL to Dart, which ignores it unless the
+		     SABI_SAKO_BETA flag is on. Universal Links (Associated Domains)
+		     are pending the new domain (January 2027); no entitlement is
+		     added until then. iOS never lets an app read SMS. -->
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleURLName</key>
+				<string>com.sabi.app.sako</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>sako</string>
+				</array>
+			</dict>
+		</array>
+		<!-- Links are handled by AppDelegate (Sako), never pushed onto the
+		     navigator as route names (a route name would carry the token
+		     into Flutter's navigation logs). -->
+		<key>FlutterDeepLinkingEnabled</key>
+		<false/>
 	</dict>
 </plist>
