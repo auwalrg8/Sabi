@@ -38,7 +38,7 @@ void main() {
     final v = await verifier();
     for (final c in cases) {
       final verdict = await v.verifyToken(tokenOf(c));
-      expect(verdict.status, SakoDleqStatus.valid, reason: c['name'] as String);
+      expect(verdict.state, SakoDleqState.valid, reason: c['name'] as String);
       expect(verdict.verifiedCount, verdict.proofCount);
       expect(verdict.proofCount, greaterThan(0));
     }
@@ -53,21 +53,21 @@ void main() {
   test('without cached keys it is unverifiable, not invalid', () async {
     final v = await verifier(cached: false);
     final verdict = await v.verifyToken(tokenOf(cases.first));
-    expect(verdict.status, SakoDleqStatus.unverifiable);
-    expect(verdict.reason, SakoDleqReason.noCachedKeys);
+    expect(verdict.state, SakoDleqState.mintKeysNotCached);
+    expect(verdict.blocksClaim, isFalse);
   });
 
-  test('a token without DLEQ (stripped) is unverifiable', () async {
+  test('a token without DLEQ (stripped) has no DLEQ in token', () async {
     final stripped = CashuTokens.stripDleq(tokenOf(cases[1]));
     final verdict = await (await verifier()).verifyToken(stripped);
-    expect(verdict.status, SakoDleqStatus.unverifiable);
-    expect(verdict.reason, SakoDleqReason.noDleq);
+    expect(verdict.state, SakoDleqState.noDleqInToken);
+    expect(verdict.blocksClaim, isFalse);
   });
 
-  test('garbage is unverifiable (unreadable)', () async {
+  test('garbage has nothing to check', () async {
     final verdict = await (await verifier()).verifyToken('not a token');
-    expect(verdict.status, SakoDleqStatus.unverifiable);
-    expect(verdict.reason, SakoDleqReason.unreadable);
+    expect(verdict.state, SakoDleqState.noDleqInToken);
+    expect(verdict.proofCount, 0);
   });
 
   CashuProofView tampered(
@@ -111,7 +111,8 @@ void main() {
       proofs: [tampered(p, e: flip(p.dleq!.e)), ...view.proofs.skip(1)],
     );
     final verdict = v.verifyProofs(bad, {p.keysetId: keys});
-    expect(verdict.status, SakoDleqStatus.invalid);
+    expect(verdict.state, SakoDleqState.invalid);
+    expect(verdict.blocksClaim, isTrue);
   });
 
   test('a wrong keyset (other mint keys) does not verify', () async {
@@ -124,7 +125,70 @@ void main() {
     final verdict = (await verifier()).verifyProofs(view, {
       view.proofs.first.keysetId: wrong,
     });
-    expect(verdict.status, SakoDleqStatus.invalid);
+    expect(verdict.state, SakoDleqState.invalid);
+    expect(verdict.blocksClaim, isTrue);
+  });
+
+  test('an unknown mint is reported before any key is used', () async {
+    final v = await verifier();
+    final verdict = await v.verifyToken(tokenOf(cases.first), mintKnown: false);
+    expect(verdict.state, SakoDleqState.unknownMint);
+    expect(verdict.blocksClaim, isFalse);
+  });
+
+  test('a keyset the phone never cached is mintKeysNotCached', () async {
+    final store = InMemorySakoMintKeysStore();
+    await store.saveKeys(mint, 'ffffffffffffffff', keys); // another keyset
+    final verdict = await SakoDleqVerifier(
+      store,
+    ).verifyToken(tokenOf(cases.first));
+    expect(verdict.state, SakoDleqState.mintKeysNotCached);
+  });
+
+  test('one proof stripped of its DLEQ means noDleqInToken', () async {
+    final view =
+        parseCashuToken(tokenOf(cases.firstWhere((c) => c['amount'] == 777)))!;
+    expect(view.proofs.length, greaterThan(2));
+    final p = view.proofs.first;
+    final partial = CashuTokenView(
+      mint: view.mint,
+      unit: view.unit,
+      proofs: [
+        CashuProofView(
+          keysetId: p.keysetId,
+          amount: p.amount,
+          secret: p.secret,
+          c: p.c,
+        ),
+        ...view.proofs.skip(1),
+      ],
+    );
+    final verdict = (await verifier()).verifyProofs(partial, {
+      p.keysetId: keys,
+    });
+    expect(verdict.state, SakoDleqState.noDleqInToken);
+  });
+
+  test('a tampered proof is invalid even when another has no DLEQ', () async {
+    final view =
+        parseCashuToken(tokenOf(cases.firstWhere((c) => c['amount'] == 777)))!;
+    final a = view.proofs.first;
+    final b = view.proofs[1];
+    final mixed = CashuTokenView(
+      mint: view.mint,
+      unit: view.unit,
+      proofs: [
+        tampered(a, e: flip(a.dleq!.e)),
+        CashuProofView(
+          keysetId: b.keysetId,
+          amount: b.amount,
+          secret: b.secret,
+          c: b.c,
+        ),
+      ],
+    );
+    final verdict = (await verifier()).verifyProofs(mixed, {a.keysetId: keys});
+    expect(verdict.state, SakoDleqState.invalid);
   });
 
   test('hash_to_curve matches the NUT-00 vector', () {

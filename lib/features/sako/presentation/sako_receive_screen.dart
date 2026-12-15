@@ -5,7 +5,6 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/sako/application/sako_receive_controller.dart';
-import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_widgets.dart';
@@ -157,13 +156,13 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
                   ),
                 SizedBox(height: 6.h),
                 Text(
-                  c.dleq?.status == SakoDleqStatus.valid
+                  (c.dleq?.isValid ?? false)
                       ? l.sakoCheckedOffline
                       : l.sakoNotChecked,
                   key: const Key('sako-offline-result'),
                   style: TextStyle(
                     color:
-                        c.dleq?.status == SakoDleqStatus.valid
+                        (c.dleq?.isValid ?? false)
                             ? AppColors.statusSuccess
                             : AppColors.textSecondary,
                     fontSize: 12.sp,

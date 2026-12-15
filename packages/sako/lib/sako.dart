@@ -29,6 +29,13 @@ export 'src/cashu_token.dart'
         CashuTokenView,
         CashuTokens,
         parseCashuToken;
+export 'src/dleq_result.dart'
+    show
+        SakoDleqResult,
+        SakoDleqState,
+        SakoKeysLookup,
+        SakoProofVerifier,
+        classifySakoDleq;
 export 'src/encoder.dart' show SakoEncoder, SakoMessage, SakoMode, SakoOptions;
 export 'src/errors.dart';
 export 'src/frames.dart'

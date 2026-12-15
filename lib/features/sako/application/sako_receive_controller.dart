@@ -5,6 +5,7 @@ import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_dleq.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
+import 'package:sako/sako.dart';
 
 enum SakoClaimStatus {
   /// No complete token yet.
@@ -46,7 +47,7 @@ class SakoClaimCandidate {
 
   /// Offline NUT-12 check, when the token carries DLEQ proofs and the mint's
   /// keys are cached. Null when no verifier is wired.
-  final SakoDleqVerdict? dleq;
+  final SakoDleqResult? dleq;
 }
 
 class SakoReceiveState {
@@ -328,8 +329,11 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     );
     try {
       final info = await (await _service()).inspectToken(token.value);
-      final verdict = await _dleq?.verifyToken(token.value);
-      if (verdict?.status == SakoDleqStatus.invalid) {
+      final verdict = await _dleq?.verifyToken(
+        token.value,
+        mintKnown: info.mintAllowed,
+      );
+      if (verdict?.blocksClaim ?? false) {
         // The proofs do not verify against the mint's keys: not claimed.
         _current = null;
         state = state.copyWith(

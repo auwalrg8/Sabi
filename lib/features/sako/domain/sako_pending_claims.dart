@@ -333,7 +333,7 @@ class SakoPendingClaimer {
       final dleq = _dleq;
       if (dleq != null) {
         final v = await dleq.verifyToken(c.token);
-        if (v.status == SakoDleqStatus.invalid) {
+        if (v.blocksClaim) {
           return _Result.keep(
             keep(
               SakoPendingStatus.rejected,
