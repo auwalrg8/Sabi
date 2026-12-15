@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/sako/domain/sms_uri.dart';
+import 'package:sako/sako.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -36,6 +37,20 @@ class UrlLauncherSmsComposer implements SmsComposer {
     }
   }
 }
+
+/// The default [SakoSmsGateway]: today's behaviour. Opens the phone's SMS app
+/// through [composer] with the text filled in; the person presses Send. No SMS
+/// permission, no network, no credentials.
+SakoSmsGateway sakoIntentGatewayFor(SmsComposer composer) => SakoIntentGateway(
+  open:
+      (to, body) => composer.open(
+        SmsUri.buildUri(
+          recipient: to.isEmpty ? null : to,
+          body: body,
+          flavor: composer.flavor,
+        ),
+      ),
+);
 
 /// The system share sheet (WhatsApp, Telegram, email, ... as fallbacks).
 abstract class SakoShareSheet {

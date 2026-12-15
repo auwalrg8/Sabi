@@ -22,6 +22,7 @@ import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_pending_claims.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_seen_tokens.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_sent_tokens.dart';
+import 'package:sako/sako.dart';
 
 /// The Sako flag ([FeatureFlags.sakoBeta]). Tests override it.
 final sakoEnabledProvider = Provider<bool>((ref) => FeatureFlags.sakoBeta);
@@ -117,6 +118,13 @@ final sakoShareSheetProvider = Provider<SakoShareSheet>(
 
 /// Send by SMS. App-wide (not auto-disposed) so a transfer survives the
 /// trip to the SMS app and back.
+/// How Sako texts leave the phone. The default is the phone's own SMS app
+/// (the person presses Send). Gateway adapters for an operator server exist in
+/// packages/sako but are not offered in the app.
+final sakoSmsGatewayProvider = Provider<SakoSmsGateway>(
+  (ref) => sakoIntentGatewayFor(ref.watch(smsComposerProvider)),
+);
+
 final sakoSendControllerProvider =
     StateNotifierProvider<SakoSendController, SakoSendState>(
       (ref) => SakoSendController(
@@ -127,6 +135,7 @@ final sakoSendControllerProvider =
         ecashService: () => ref.read(ecashServiceProvider.future),
         sendLimitSats: () => ref.read(sakoSendLimitProvider.future),
         sentLedger: ref.watch(sakoSentLedgerProvider),
+        gateway: ref.watch(sakoSmsGatewayProvider),
       ),
     );
 

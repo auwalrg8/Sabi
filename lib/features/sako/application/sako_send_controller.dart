@@ -93,8 +93,9 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     SakoEncoder? encoder,
     Future<int?> Function()? sendLimitSats,
     SakoSentLedger? sentLedger,
+    SakoSmsGateway? gateway,
     this.maxFrameChars = SakoOptions.defaultMaxFrameChars,
-  }) : _composer = composer,
+  }) : _gateway = gateway ?? sakoIntentGatewayFor(composer),
        _share = shareSheet,
        _clipboard = clipboard,
        _service = ecashService,
@@ -103,7 +104,9 @@ class SakoSendController extends StateNotifier<SakoSendState> {
        _sent = sentLedger,
        super(SakoSendState(enabled: enabled));
 
-  final SmsComposer _composer;
+  /// How a part leaves the phone. The default opens the SMS app (the person
+  /// presses Send). Other gateways are not wired into the screens yet.
+  final SakoSmsGateway _gateway;
   final SakoShareSheet _share;
   final SensitiveClipboard _clipboard;
   final Future<EcashService> Function() _service;
@@ -237,12 +240,10 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     if (!state.enabled || flow == null || flow.phase != SakoSendPhase.ready) {
       return;
     }
-    final uri = SmsUri.buildUri(
-      recipient: state.recipient,
-      body: flow.currentText,
-      flavor: _composer.flavor,
+    final result = await _gateway.send(
+      SakoOutgoingText(to: state.recipient ?? '', body: flow.currentText),
     );
-    if (await _composer.open(uri)) {
+    if (result.status == SakoSmsStatus.handedToSmsApp) {
       state = state.copyWith(flow: flow.opened());
     } else {
       state = state.copyWith(notice: SakoSendNotice.noSmsApp);

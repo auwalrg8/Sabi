@@ -49,4 +49,20 @@ export 'src/payload.dart'
         SakoToken,
         sakoPayloadVersion;
 export 'src/payment_request.dart' show PaymentTransport, SakoPaymentRequest;
+export 'src/sms_gateway.dart'
+    show
+        SakoIntentGateway,
+        SakoSmsAppOpener,
+        SakoSmsGateway,
+        SakoSmsGatewayKind,
+        SakoOutgoingText,
+        SakoSmsSendResult,
+        SakoSmsStatus;
+export 'src/sms_gateway_http.dart'
+    show
+        SakoGatewayRequest,
+        SakoGatewayResponse,
+        SakoGatewayTransport,
+        SakoHttpSmsGateway,
+        SakoUpstream;
 export 'src/spend_state.dart' show SakoNut07, SakoSpendState, SakoSpendSummary;
