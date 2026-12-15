@@ -391,6 +391,13 @@ Week 1 delivers real Cashu in Sabi (the foundation) plus this spec. It does **no
 - [ ] Test matrix: template only, nothing measured (`docs/SAKO_TEST_MATRIX.md`).
 - [x] With `SABI_SAKO_BETA` off the app behaves as before: no Sako UI, the Android entry point stays disabled, and no inbound text is read (tests).
 
+**W4. Week 4 status (offline safety), 15 Dec 2026, branch `sako/offline-and-screens`**
+
+- [x] **Pending until online.** A complete token that cannot be claimed (offline, mint down, mint not in the list, over the beta cap) is saved encrypted in the platform keystore (`flutter_secure_storage`, never `shared_preferences`, never logged) and shown in the receive state without its token text. A claimer retries with backoff (30 s, 1 min, 2 min, up to 1 h) at app start, every minute and when the app comes back to the front, through the existing `EcashService.redeemToken` (allow-list and cap apply). Already spent is dropped; invalid tokens are marked rejected and never retried; a token from an unlisted mint waits until the user adds the mint. No connectivity plugin was added. The user can delete any saved token. Unit-tested with stubs; **not tried on a phone or with a real flaky network**.
+- [x] **Offline DLEQ check (NUT-12).** Pure Dart (pointycastle, no bridge regeneration): `SakoDleqVerifier` checks each proof's DLEQ against mint keys cached while online (`GET /v1/keys`, refreshed every 6 hours for the user's mints). Results are valid, invalid (the token is refused and not claimed) or unverifiable (no DLEQ, no cached keys, unreadable); unverifiable is not treated as fraud. Verified against tokens and keys produced by CDK 0.18.7 from an in-process mint (`test/sako/vectors/dleq_inprocess.json`), plus tampered proofs, wrong keys, stripped tokens and the NUT-00 hash_to_curve vector. This proves the mint signed the proofs, not that they are unspent. Strip-by-default stays: a sender only includes DLEQ if the user chooses "verifiable offline" (the week 5 screen offers that switch).
+- [~] **Locking prototype.** Rust-level only (see docs/SAKO_SEALING.md section 6): lock to a public key and claim with the key, tested against an in-process CDK mint. NUT-18 request parser done. **Not in the Dart app**, and the key-management question is open for Auwal.
+- [x] **NUT-18 sms transport text**: `docs/SAKO_NUT_DRAFT.md`, documentation only, **not posted anywhere**.
+
 **B. Spec and questions (this PR)**
 
 - B1. Auwal has read `docs/SAKO_SPEC.md` and answered the questions in section 13, or says "go with defaults".
