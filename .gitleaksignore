@@ -273,3 +273,12 @@ d0b3b84801422c76fd866e63fcdaffa0555d90a9:test/fixtures/nip44.vectors.json:generi
 d0b3b84801422c76fd866e63fcdaffa0555d90a9:test/fixtures/nip44.vectors.json:generic-api-key:625
 d0b3b84801422c76fd866e63fcdaffa0555d90a9:test/fixtures/nip44.vectors.json:generic-api-key:632
 d0b3b84801422c76fd866e63fcdaffa0555d90a9:test/fixtures/nip44.vectors.json:generic-api-key:639
+# Sako local storage key names (not secrets), flagged as generic-api-key
+0927f9780e5fcc608e72d58d1dff494e47f05370:lib/features/sako/data/sako_mint_keys.dart:generic-api-key:12
+0ea6d87c2091b229181c839389605a0053ff6426:lib/features/sako/data/sako_mint_keys.dart:generic-api-key:12
+0ea6d87c2091b229181c839389605a0053ff6426:lib/features/sako/data/sako_pending_claim_store.dart:generic-api-key:28
+34eb90058328cdb4d2deeb94727b82a24fc4085a:lib/features/sako/data/sako_mint_keys.dart:generic-api-key:12
+683b0f17ec2562e16e2d3a62e733de104ee8a159:lib/features/sako/data/sako_pending_claim_store.dart:generic-api-key:28
+bd515ebf1505aa2b2245eca599a4d3ea4fec4f11:lib/features/sako/data/sako_pending_claim_store.dart:generic-api-key:28
+de87862b101448a1b0da713267382da377649e9d:lib/features/sako/data/sako_mint_keys.dart:generic-api-key:12
+de87862b101448a1b0da713267382da377649e9d:lib/features/sako/data/sako_pending_claim_store.dart:generic-api-key:28
