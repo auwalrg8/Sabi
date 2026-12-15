@@ -394,6 +394,115 @@ async fn p2pk_locked_token_needs_the_receivers_key() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// Sako offline hardening: NUT-07 spent-state and reclaiming an unclaimed token.
+// ---------------------------------------------------------------------------
+
+/// Plain POST of a JSON body to the in-process mint.
+async fn http_post(base: &str, path: &str, json: &str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let addr = base.trim_start_matches("http://");
+    let mut stream = tokio::net::TcpStream::connect(addr).await.expect("connect");
+    let req = format!(
+        "POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json}",
+        json.len()
+    );
+    stream.write_all(req.as_bytes()).await.expect("write");
+    let mut buf = Vec::new();
+    stream.read_to_end(&mut buf).await.expect("read");
+    let text = String::from_utf8(buf).expect("utf8");
+    let body = text.split("\r\n\r\n").nth(1).expect("body").to_owned();
+    let start = body.find('{').expect("json start");
+    let end = body.rfind('}').expect("json end");
+    body[start..=end].to_owned()
+}
+
+/// The Y (compressed hex) of every proof in a V4 token, as the Dart side
+/// computes it: hash_to_curve of the secret text.
+fn token_ys(token: &str) -> Vec<String> {
+    use std::str::FromStr;
+    match cdk::nuts::Token::from_str(token).expect("parse token") {
+        cdk::nuts::Token::TokenV4(t) => t
+            .token
+            .iter()
+            .flat_map(|k| k.proofs.iter())
+            .map(|p| {
+                cdk::dhke::hash_to_curve(p.secret.to_string().as_bytes())
+                    .expect("hash_to_curve")
+                    .to_string()
+            })
+            .collect(),
+        _ => panic!("expected a V4 token"),
+    }
+}
+
+async fn states_of(url: &str, ys: &[String]) -> Vec<String> {
+    let body = serde_json::json!({ "Ys": ys }).to_string();
+    let resp = http_post(url, "/v1/checkstate", &body).await;
+    let v: serde_json::Value = serde_json::from_str(&resp).expect("json");
+    ys.iter()
+        .map(|y| {
+            v["states"]
+                .as_array()
+                .expect("states")
+                .iter()
+                .find(|s| s["Y"].as_str().map(|x| x.eq_ignore_ascii_case(y)) == Some(true))
+                .and_then(|s| s["state"].as_str())
+                .unwrap_or("MISSING")
+                .to_owned()
+        })
+        .collect()
+}
+
+/// NUT-07 says UNSPENT until someone claims, then SPENT; and the sender can
+/// take an unclaimed token back by redeeming it into their own wallet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sender_sees_spent_state_and_can_reclaim_before_the_receiver() {
+    let url = start_mint().await;
+    let alice = wallet(&url, &ALICE_SEED).await;
+    let carol = wallet(&url, &CAROL_SEED).await;
+    fund(&alice, 1000).await;
+
+    // 1. Sent, not claimed yet: the mint says UNSPENT.
+    let token = alice.send_token(100).await.expect("send");
+    let ys = token_ys(&token);
+    assert!(!ys.is_empty());
+    assert_eq!(alice.balance().await.unwrap(), 900);
+    assert!(states_of(&url, &ys).await.iter().all(|s| s == "UNSPENT"));
+
+    // 2. Alice takes it back (redeems her own token): balance is whole
+    //    again, nothing is counted twice, and the proofs are now SPENT.
+    let back = alice.receive_token(&token).await.expect("reclaim");
+    assert_eq!(back, 100);
+    assert_eq!(alice.balance().await.unwrap(), 1000);
+    assert!(states_of(&url, &ys).await.iter().all(|s| s == "SPENT"));
+
+    // 3. The race is lost for Carol: her claim fails.
+    let err = carol.receive_token(&token).await.err();
+    assert_eq!(code(err), Some(CashuErrorCode::TokenAlreadySpent));
+    assert_eq!(carol.balance().await.unwrap(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_claimed_token_is_spent_and_cannot_be_reclaimed() {
+    let url = start_mint().await;
+    let alice = wallet(&url, &ALICE_SEED).await;
+    let carol = wallet(&url, &CAROL_SEED).await;
+    fund(&alice, 1000).await;
+
+    let token = alice.send_token(100).await.expect("send");
+    let ys = token_ys(&token);
+    assert_eq!(carol.receive_token(&token).await.expect("claim"), 100);
+
+    // The mint now says SPENT: that is how the sender sees "claimed".
+    assert!(states_of(&url, &ys).await.iter().all(|s| s == "SPENT"));
+
+    // Alice's reclaim loses the race and her balance stays 900.
+    let err = alice.receive_token(&token).await.err();
+    assert_eq!(code(err), Some(CashuErrorCode::TokenAlreadySpent));
+    assert_eq!(alice.balance().await.unwrap(), 900);
+}
+
 /// Writes DLEQ test vectors for the Dart verifier when SAKO_DLEQ_VECTORS_OUT
 /// names a file. The mint is in-process and unbacked, so the tokens are
 /// worth nothing; the cashuB prefix is left off so secret scans stay
