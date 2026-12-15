@@ -1,0 +1,9 @@
+[package]
+name = "sako_cdk_vectors"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+cdk = { version = "=0.18.7", default-features = false, features = ["wallet"] }
+serde_json = "1"

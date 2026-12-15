@@ -25,6 +25,21 @@ class FakeCashuWallet implements CashuWallet {
 
   static const String tokenPrefix = 'cashuFake';
 
+  /// Prefix of the Sako-shaped form of a fake token (see [toSakoShape]).
+  static const String sakoShapePrefix = 'cashuB';
+
+  /// The same fake token with a `cashuB` prefix, so it has the shape of a
+  /// V4 token and can travel through the `sako` package (which only
+  /// carries `cashuA`/`cashuB` strings; its body is base64url JSON, so Sako
+  /// carries it raw). [decodeToken] and [receiveToken] accept both forms.
+  /// Worth nothing outside a [FakeCashuLedger].
+  static String toSakoShape(String token) {
+    if (!token.startsWith(tokenPrefix)) {
+      throw ArgumentError.value('<token>', 'token', 'not a fake token');
+    }
+    return sakoShapePrefix + token.substring(tokenPrefix.length);
+  }
+
   @override
   final String mintUrl;
 
@@ -225,11 +240,16 @@ class FakeCashuWallet implements CashuWallet {
       CashuErrorCode.invalidToken,
       'Not a valid ecash token',
     );
-    if (!token.startsWith(tokenPrefix)) throw invalid;
+    final String body;
+    if (token.startsWith(tokenPrefix)) {
+      body = token.substring(tokenPrefix.length);
+    } else if (token.startsWith(sakoShapePrefix)) {
+      body = token.substring(sakoShapePrefix.length);
+    } else {
+      throw invalid;
+    }
     try {
-      final json = utf8.decode(
-        base64Url.decode(token.substring(tokenPrefix.length)),
-      );
+      final json = utf8.decode(base64Url.decode(body));
       final map = jsonDecode(json) as Map<String, dynamic>;
       return (id: map['id'] as String, amount: map['amount'] as int);
     } catch (_) {

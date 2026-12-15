@@ -89,6 +89,10 @@ dependencies:
       url: https://github.com/auwalrg8/shorguard
       path: dart
       ref: cc6bcb3ab93f3b51625274f2ad0937fa0caf256b
+  # Sako: pure-Dart SMS encoding for Cashu tokens (docs/SAKO_SPEC.md). Lives
+  # in this repo until it has its own; not used by app code yet.
+  sako:
+    path: packages/sako
 
 dev_dependencies:
   flutter_test:

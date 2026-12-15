@@ -1,0 +1,18 @@
+# Self-contained (no lints package) so the only dev dependency is `test`.
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
+linter:
+  rules:
+    - public_member_api_docs
+    - avoid_print
+    - prefer_final_locals
+    - prefer_single_quotes
+    - always_declare_return_types
+    - annotate_overrides
+    - unawaited_futures
+    - avoid_dynamic_calls
+    - directives_ordering

@@ -407,6 +407,68 @@ impl SabiCashu {
         Ok(token.to_string())
     }
 
+    /// **Prototype (Sako week 4).** Like [`SabiCashu::send_token`], but the
+    /// token is P2PK-locked (NUT-11) to the receiver's public key, so only
+    /// the holder of the matching secret key can redeem it, even if the SMS
+    /// text is copied on the way. Not exposed to Dart yet (no bridge
+    /// regeneration); see docs/SAKO_SEALING.md.
+    ///
+    /// `receiver_pubkey_hex` is a compressed secp256k1 key (66 hex chars).
+    pub async fn send_token_locked(
+        &self,
+        amount_sats: u64,
+        receiver_pubkey_hex: &str,
+    ) -> Result<String, CashuError> {
+        require_positive(amount_sats)?;
+        let pubkey = cdk::nuts::PublicKey::from_str(receiver_pubkey_hex.trim()).map_err(|_| {
+            CashuError::wallet(CashuErrorCode::InvalidToken, "invalid receiver public key")
+        })?;
+        let options = SendOptions {
+            conditions: Some(cdk::nuts::SpendingConditions::new_p2pk(pubkey, None)),
+            ..SendOptions::default()
+        };
+        let prepared = self
+            .wallet
+            .prepare_send(Amount::from(amount_sats), options)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Send))?;
+        let token = prepared
+            .confirm(None)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Send))?;
+        Ok(token.to_string())
+    }
+
+    /// **Prototype (Sako week 4).** Claims a P2PK-locked token with the
+    /// receiver's secret key (64 hex chars). The key is only used to sign;
+    /// never log it.
+    pub async fn receive_token_with_key(
+        &self,
+        token: &str,
+        secret_key_hex: &str,
+    ) -> Result<u64, CashuError> {
+        let token = token.trim();
+        if token.is_empty() {
+            return Err(CashuError::wallet(
+                CashuErrorCode::InvalidToken,
+                "token is empty",
+            ));
+        }
+        let key = cdk::nuts::SecretKey::from_str(secret_key_hex.trim()).map_err(|_| {
+            CashuError::wallet(CashuErrorCode::InvalidToken, "invalid receiver secret key")
+        })?;
+        let options = ReceiveOptions {
+            p2pk_signing_keys: vec![key],
+            ..ReceiveOptions::default()
+        };
+        let amount = self
+            .wallet
+            .receive(token, options)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Receive))?;
+        Ok(u64::from(amount))
+    }
+
     /// Claim an encoded token into this wallet (swaps the proofs with the
     /// mint). Returns the amount received in sats, after any mint fees.
     pub async fn receive_token(&self, token: &str) -> Result<u64, CashuError> {
