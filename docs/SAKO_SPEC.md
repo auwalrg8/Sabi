@@ -135,7 +135,7 @@ SAKO1.<id>.<i>.<n>.<chunk>
 
 Two sending modes (the user never has to pick; the app decides and shows the segment count):
 
-- **Mode L (link, preferred when the site is ready):** one message containing a link `https://sabiwallet.online/s#SAKO1.<id>.1.1.<chunk>`. The part after `#` is never sent to the web server. If Sabi is installed the Android App Link opens it directly; if not, the page explains how to get a Cashu wallet. Requires `assetlinks.json` on the site (the landing-page repo, currently blocked on repo access) and a test that the SMS app keeps and linkifies a long URL **(unverified)**. Some phones or carriers may warn about links in unknown texts **(unverified)**.
+- **Mode L (link, preferred when the site is ready):** one message containing a link `https://<new-domain>/s#SAKO1.<payload>.<fcs>` (**domain pending**: `sabiwallet.online` and `sabiwallet.xyz` are not being renewed; the new domain is chosen in January 2027, see `docs/SAKO_APPLINKS_PENDING.md`). The part after `#` is never sent to the web server. If Sabi is installed the Android App Link opens it directly; if not, the page explains how to get a Cashu wallet. Requires `assetlinks.json` on the site (the landing-page repo, currently blocked on repo access) and a test that the SMS app keeps and linkifies a long URL **(unverified)**. Some phones or carriers may warn about links in unknown texts **(unverified)**.
 - **Mode T (plain text):** the frame as text, one long message. This always works with paste. If a phone converts it to MMS or truncates it, fall back to **Mode P**.
 - **Mode P (parts):** `n` separate texts, each one segment. The app opens the SMS app once per part with the next part ready (the user presses Send each time) and tracks "part 2 of 4 sent". Worst for UX, best for reliability.
 
@@ -244,7 +244,7 @@ A NUT-18 request carries `t: [Transport]`. This proposes a new transport type:
 | Need | Approach | Permission | Notes |
 |---|---|---|---|
 | Send | `ACTION_SENDTO` with `sms:+234…` and the text (Flutter: `url_launcher` with an `sms:` URI, or a tiny platform channel using the `sms_body` extra) | none | The user presses Send in their own SMS app. Play's policy page lists the SMS intent as the way to "initiate a text message" without sensitive permissions. |
-| Receive: link | Android App Link (`https://sabiwallet.online/s#…`, `autoVerify`) → opens Sabi | none | Needs `/.well-known/assetlinks.json` on the site. Falls back to the browser page if Sabi is missing. **Unverified:** whether every SMS app linkifies a long URL. |
+| Receive: link | Android App Link (`https://<new-domain>/s#…`, `autoVerify`; domain pending) → opens Sabi | none | Needs `/.well-known/assetlinks.json` on the site. Falls back to the browser page if Sabi is missing. **Unverified:** whether every SMS app linkifies a long URL. |
 | Receive: share/copy | `ACTION_SEND` text/plain intent filter and a clipboard check on app resume | none | Foreground only. |
 | Receive: paste/scan | in-app | none (camera already requested for QR) | Works for any channel, not only SMS. |
 | Choose recipient | existing contacts access (`READ_CONTACTS` is already in the manifest) | already declared | Contacts permission is also sensitive; keep it optional, allow typing a number. |
@@ -284,7 +284,7 @@ final msg = enc.encodeToken(
 );
 msg.segmentCount;                  // how many SMS segments this costs
 msg.frames;                        // List<String>: ready-to-send texts (1 or n)
-msg.linkFor(Uri.parse('https://sabiwallet.online/s'));  // Mode L
+msg.linkFor(Uri.parse('https://<new-domain>/s'));  // Mode L (domain pending)
 
 // 2. Decode / reassemble (one text at a time, any order)
 final asm = SakoAssembler();
@@ -320,7 +320,7 @@ Where cdk-dart fits: Sabi's adapter calls `Token.decode(...).encode()` to get th
 
 - Existing: `lib/features/cashu/domain/cashu_wallet.dart` (abstract `CashuWallet`), `data/fake_cashu_wallet.dart`, `presentation/providers/cashu_providers.dart` (always the fake today), `presentation/screens/ecash_beta_screen.dart`, `lib/config/feature_flags.dart` (`SABI_ECASH_BETA`, off by default), tests in `test/cashu/`.
 - Week 1 adds `CdkCashuWallet` behind the same flag (see `docs/SAKO_CLAUDE_CODE_WEEK1.md`). `FakeCashuWallet` stays for UI tests.
-- Weeks 3 to 5 add `lib/features/cashu/sako/` (adapter, send and claim screens, link handler) and the Android manifest entries for the App Link and the share filter. No SMS permission is added.
+- Weeks 3 to 5 add `lib/features/sako/` (a feature folder of its own; week 3 put the URI builder, send flow, inbound router, controllers and platform bridge there; week 5 adds the styled send and claim screens) and the Android manifest entries for the App Link and the share filter. No SMS permission is added.
 
 ---
 
@@ -340,6 +340,17 @@ The plan dates run Monday to Sunday and weeks 2 and 3 fall over the holidays. Au
 | 8 | 1 to 7 Feb | Docs, example app, demo video, announcement drafts (drafts only), grant evidence pack for Btrust (applications reopen January 2027) and OpenSats (around Feb 2027). | Launch kit |
 
 **Week 2 status (15 Dec 2026, branch `sako/core-and-flows`).** `packages/sako` 0.1 exists (pure Dart, no runtime dependencies, not published). It implements sections 4.3 and 4.4 with the changes listed in its `README.md` ("Differences from the week 1 spec"): CRC-32 payload and CRC-16 frame checksums, a one-frame form `SAKO1.<payload>.<fcs>`, parts of at most 153 characters, DLEQ stripped by default, exact-string round trip or raw fallback. On tokens shaped like the real Appendix A tokens it measured 153 characters (1 SMS) for 1 proof, 593 (4 SMS) for 6 and 769 (6 SMS) for 8. The sealing decision is in `docs/SAKO_SEALING.md`: plain tokens in v1, P2PK locking with a compact encoding recommended for week 4. App code does not use the package yet.
+
+**Week 3 status (15 Dec 2026, branch `sako/core-and-flows`, done ahead of the plan dates).** What exists and was checked on this Linux box (no phone, no Mac):
+
+- `lib/features/sako/`, all behind a new compile-time flag `FeatureFlags.sakoBeta` (`--dart-define=SABI_SAKO_BETA=true`, off by default). The old `SABI_ECASH_BETA` flag no longer exists (Ecash shipped to everyone in 1661c6b0), so Sako has its own.
+- `sms:` URI builder (Android `sms:<n>?body=`, iOS `sms:<n>&body=`, strict percent-encoding), a "Send part 2 of 4" state machine, copy (sensitive clipboard, cleared after 60 s) and share fallbacks per part and for the whole block, through `url_launcher` and `share_plus`. No SMS permission and no SMS code (a test scans every manifest and the Kotlin, Swift and Dart sources).
+- One inbound router for links, Android shares and the clipboard/paste field. It tracks any number of partial transfers ("Have 2 of 4, missing 3 and 4") in `shared_preferences` with a 3-day expiry, and reports damaged, conflicting and mixed-up parts. A complete token is never written to storage. Claiming happens only on a tap, through the existing `EcashService.redeemToken`, which keeps the allow-list, cap and history.
+- Riverpod `SakoSendController` and `SakoReceiveController` for the week 5 screens, plus a plain debug screen on the Ecash screen (flag on only).
+- Android: a disabled-by-default `SakoInboundActivity` with the share filter, a `sako:` scheme filter and an https App Link filter whose host is one placeholder (`sako-app-link-host.invalid`). Flag-on builds enable it at runtime. iOS: `sako:` URL scheme only. `flutter build apk --debug` passes and the merged manifest has no SMS/MMS permission.
+- Test matrix template across SMS apps: `docs/SAKO_TEST_MATRIX.md` (every cell NOT TESTED).
+
+Not done, and needs a real phone or the domain: every row of the test matrix (prefill limits, newlines, link detection, splitting, MMS conversion, long-press copy, share to Sabi); whether the trampoline brings the existing Sabi task forward on real launchers; App Link verification (no domain; `assetlinks.json` template in `docs/SAKO_APPLINKS_PENDING.md`); iOS Universal Links and the share extension (deferred); the iOS Swift changes were not compiled (no Mac). The spec's "clipboard check on resume" prompt (5.2) is week 5 UI: the controller reads the clipboard only when asked.
 
 Known schedule risks: the cdk-dart native-assets build may not work cleanly with Flutter 3.38.3 and the existing Breez native build (week 1 spike); the 16 KB issue may force a source build; upstream maintainers may prefer a different design (the week 1 question lowers that risk); a solo maintainer over the holidays.
 
@@ -371,6 +382,15 @@ Week 1 delivers real Cashu in Sabi (the foundation) plus this spec. It does **no
 - [x] A7 **Met.** Real sizes from the test mint, with and without DLEQ, are in Appendix A.
 - [x] A8 **Met.** The step 8 staged-diff scan was run before every commit and was clean.
 
+**W3. Week 3 status (Android and iOS flows), 15 Dec 2026**
+
+- [x] `sms:` send with a pre-filled body on Android and iOS, no SMS permission, one launch per part, copy and share fallbacks. Unit-tested; **not tried in any SMS app**.
+- [x] Share filter (`ACTION_SEND text/plain`), `sako:` links and paste all go through one router with persisted, expiring partial transfers, and claim through the existing ecash service. Unit-tested with the fake wallets and synthetic tokens; **not tried on a device**.
+- [ ] App Link: filter in place with a placeholder host; **blocked on the new domain** (January 2027) and `assetlinks.json`.
+- [ ] iOS: `sako:` scheme only; Universal Links pending the domain; share extension deferred; Swift **not compiled here**.
+- [ ] Test matrix: template only, nothing measured (`docs/SAKO_TEST_MATRIX.md`).
+- [x] With `SABI_SAKO_BETA` off the app behaves as before: no Sako UI, the Android entry point stays disabled, and no inbound text is read (tests).
+
 **B. Spec and questions (this PR)**
 
 - B1. Auwal has read `docs/SAKO_SPEC.md` and answered the questions in section 13, or says "go with defaults".
@@ -388,7 +408,7 @@ Questions 1 to 3 were answered by the owner; 4 to 8 are still open.
 4. The per-user ecash cap: Auwal's number, set before any real-mint beta (week 5). (D7)
 5. Which third-party mint(s) to allow-list for the real beta: needs reading their track record and terms; none are chosen here.
 6. Are you comfortable posting the upstream question yourself (7.1), or want it as an X/Nostr draft instead?
-7. Let the site's `assetlinks.json` be added to the landing-page repo (blocked on repo access today).
+7. `assetlinks.json` (and the iOS `apple-app-site-association`) for the **new** domain chosen in January 2027; `sabiwallet.online` and `sabiwallet.xyz` are not being renewed. Templates and the change list: `docs/SAKO_APPLINKS_PENDING.md`.
 8. Legal: a Nigeria check is still needed before any real-money beta (not researched here).
 
 ---
