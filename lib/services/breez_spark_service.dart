@@ -18,6 +18,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../config/breez_config.dart';
+import '../config/breez_key_check.dart';
+import '../features/onboarding/domain/wallet_creation_error.dart';
 import '../core/constants/lightning_address.dart';
 import 'app_state_service.dart';
 import 'payment_error_messages.dart';
@@ -586,7 +588,13 @@ class BreezSparkService {
 
       // Fetch API key (local override preferred)
       final apiKey = await BreezConfig.apiKey;
-      LoggerService.debug('Breez API key loaded');
+      LoggerService.debug('Breez API key loaded (${apiKey.length} chars)');
+      final keyProblem = BreezKeyCheck.problem(apiKey);
+      if (keyProblem != null) {
+        // Fail early with the real reason instead of letting the SDK fail
+        // with an error that looks like a network problem.
+        throw WalletKeyException(keyProblem);
+      }
 
       // Connect to SDK (Bitcoin mainnet) - WRAPPED IN TRY/CATCH
       try {
