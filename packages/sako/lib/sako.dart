@@ -22,7 +22,13 @@
 library;
 
 export 'src/assembler.dart' show SakoAddResult, SakoAssembler, SakoProgress;
-export 'src/cashu_token.dart' show CashuTokens;
+export 'src/cashu_token.dart'
+    show
+        CashuDleqView,
+        CashuProofView,
+        CashuTokenView,
+        CashuTokens,
+        parseCashuToken;
 export 'src/encoder.dart' show SakoEncoder, SakoMessage, SakoMode, SakoOptions;
 export 'src/errors.dart';
 export 'src/frames.dart'
@@ -35,3 +41,4 @@ export 'src/payload.dart'
         SakoRequest,
         SakoToken,
         sakoPayloadVersion;
+export 'src/payment_request.dart' show PaymentTransport, SakoPaymentRequest;

@@ -540,3 +540,115 @@ String? rawDecodeToken(Uint8List body) {
     flags & _rUri != 0,
   );
 }
+
+/// One proof of a parsed V4 token. Holds secrets: never log or print it.
+final class CashuProofView {
+  /// Creates a proof view.
+  const CashuProofView({
+    required this.keysetId,
+    required this.amount,
+    required this.secret,
+    required this.c,
+    this.dleq,
+  });
+
+  /// Keyset id, lowercase hex.
+  final String keysetId;
+
+  /// Amount in the token's unit.
+  final int amount;
+
+  /// The proof secret exactly as in the token (text).
+  final String secret;
+
+  /// The unblinded signature C (33 byte compressed point).
+  final Uint8List c;
+
+  /// The NUT-12 DLEQ proof, if the sender included it.
+  final CashuDleqView? dleq;
+}
+
+/// A NUT-12 DLEQ proof (`e`, `s`, `r`, 32 bytes each).
+final class CashuDleqView {
+  /// Creates a DLEQ view.
+  const CashuDleqView({required this.e, required this.s, required this.r});
+
+  /// Challenge.
+  final Uint8List e;
+
+  /// Response.
+  final Uint8List s;
+
+  /// Blinding factor.
+  final Uint8List r;
+}
+
+/// A parsed V4 token: mint, unit and proofs. Holds secrets.
+final class CashuTokenView {
+  /// Creates a token view.
+  const CashuTokenView({
+    required this.mint,
+    required this.unit,
+    required this.proofs,
+  });
+
+  /// Mint URL as written in the token.
+  final String mint;
+
+  /// Unit, e.g. `sat`.
+  final String unit;
+
+  /// All proofs, in token order.
+  final List<CashuProofView> proofs;
+}
+
+/// Parses a `cashuB` token into its proofs, or returns null if it is not a
+/// well-formed V4 token. Tokens are bearer secrets; nothing is logged.
+CashuTokenView? parseCashuToken(String token) {
+  final parsed = _ParsedToken.tryParse(token);
+  if (parsed == null) return null;
+  final root = parsed.root;
+  if (root is! CborMap) return null;
+  final m = root['m'];
+  final u = root['u'];
+  final t = root['t'];
+  if (m is! CborText || t is! CborArray) return null;
+  final proofs = <CashuProofView>[];
+  for (final g in t.items) {
+    if (g is! CborMap) return null;
+    final id = g['i'];
+    final p = g['p'];
+    if (id is! CborBytes || p is! CborArray) return null;
+    for (final pm in p.items) {
+      if (pm is! CborMap) return null;
+      final a = pm['a'];
+      final s = pm['s'];
+      final c = pm['c'];
+      if (a is! CborUint || s is! CborText || c is! CborBytes) return null;
+      CashuDleqView? dleq;
+      final d = pm['d'];
+      if (d is CborMap) {
+        final e = d['e'];
+        final ds = d['s'];
+        final r = d['r'];
+        if (e is CborBytes && ds is CborBytes && r is CborBytes) {
+          dleq = CashuDleqView(e: e.bytes, s: ds.bytes, r: r.bytes);
+        }
+      }
+      proofs.add(
+        CashuProofView(
+          keysetId: _bytesToHex(id.bytes),
+          amount: a.value.toInt(),
+          secret: s.text,
+          c: c.bytes,
+          dleq: dleq,
+        ),
+      );
+    }
+  }
+  return CashuTokenView(
+    mint: m.text,
+    unit: u is CborText ? u.text : 'sat',
+    proofs: proofs,
+  );
+}
