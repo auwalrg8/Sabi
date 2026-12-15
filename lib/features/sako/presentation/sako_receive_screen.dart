@@ -92,6 +92,14 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
             style: TextStyle(color: AppColors.textPrimary, fontSize: 13.sp),
           ),
         ],
+        if (c == null && state.queued > 0 && !busy) ...[
+          SizedBox(height: 12.h),
+          SabiSecondaryButton(
+            key: const Key('sako-show-next'),
+            label: l.sakoShowNext(state.queued),
+            onPressed: ctl.dismiss,
+          ),
+        ],
         for (final p in state.pending) ...[
           SizedBox(height: 12.h),
           SabiCard(
@@ -250,6 +258,23 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
                   label: l.sakoKeepForLater,
                   onPressed: busy ? null : ctl.keepForLater,
                 ),
+                SizedBox(height: 8.h),
+                SabiSecondaryButton(
+                  key: const Key('sako-dismiss'),
+                  label: l.sakoDismiss,
+                  onPressed: busy ? null : ctl.dismiss,
+                ),
+                if (state.queued > 0) ...[
+                  SizedBox(height: 10.h),
+                  Text(
+                    l.sakoQueuedNote(state.queued),
+                    key: const Key('sako-queued-note'),
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -218,12 +218,28 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       state = state.copyWith(lastResult: result, message: _ignored(result));
       return result;
     }
-    _queue.addAll(result.completed);
+    // The same ecash pasted twice must not pile up behind itself: it is
+    // already on screen or already waiting.
+    var already = false;
+    for (final t in result.completed) {
+      final dup =
+          _current?.value == t.value || _queue.any((q) => q.value == t.value);
+      if (dup) {
+        already = true;
+      } else {
+        _queue.add(t);
+      }
+    }
     state = state.copyWith(
       lastResult: result,
       pending: await _router.pending(),
       queued: _queue.length,
-      message: result.problems.isEmpty ? null : result.problems.first.message,
+      message:
+          result.problems.isNotEmpty
+              ? result.problems.first.message
+              : already
+              ? 'That ecash is already on screen or waiting.'
+              : null,
     );
     if (_current == null) await _showNext();
     return result;
@@ -258,12 +274,17 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       // Its parts were deleted when it completed; make sure.
       if (token.transferKey != null) await _router.discard(token.transferKey!);
       await _pending?.remove(SakoPendingClaimer.idOf(token.value));
+      // The card described the token before the claim (and may still say
+      // "Could not ask the mint"). It is stale now: drop it and show only
+      // the result.
       final mint = state.candidate?.mintUrl;
       state = state.copyWith(
+        clearCandidate: true,
         pendingClaims: await _pending?.list(),
         status: SakoClaimStatus.claimed,
         claimedSats: sats,
         pending: await _router.pending(),
+        queued: _queue.length,
       );
       _cacheKeysAfterClaim(mint);
     } catch (e) {
@@ -275,7 +296,11 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
           code == CashuErrorCode.invalidToken) {
         final before = state.candidate?.replay == SakoReplayState.claimedBefore;
         _current = null;
+        // Nothing left to claim or retry: drop the card (it would only
+        // have a dead Claim button). Anything waiting behind it is offered
+        // with "Show next", so the failure message stays readable.
         state = state.copyWith(
+          clearCandidate: true,
           status: SakoClaimStatus.failed,
           message:
               before && code == CashuErrorCode.tokenAlreadySpent
@@ -402,8 +427,16 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
   /// unclaimed current token is forgotten (the SMS still has it).
   Future<void> dismiss() async {
     if (!state.enabled) return;
+    if (state.status == SakoClaimStatus.inspecting ||
+        state.status == SakoClaimStatus.claiming) {
+      return; // a call is in flight; wait for it to finish
+    }
     _current = null;
-    state = state.copyWith(clearCandidate: true, status: SakoClaimStatus.none);
+    state = state.copyWith(
+      clearCandidate: true,
+      status: SakoClaimStatus.none,
+      queued: _queue.length,
+    );
     await _showNext();
   }
 
@@ -458,6 +491,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
         // The proofs do not verify against the mint's keys: not claimed.
         _current = null;
         state = state.copyWith(
+          clearCandidate: true,
           status: SakoClaimStatus.failed,
           message:
               'This ecash failed the offline signature check and was not '
@@ -486,6 +520,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     } catch (e) {
       _current = null;
       state = state.copyWith(
+        clearCandidate: true,
         status: SakoClaimStatus.failed,
         message: ecashErrorMessage(e),
       );

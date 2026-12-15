@@ -889,4 +889,29 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get sakoDismiss => 'Dismiss';
+
+  @override
+  String sakoShowNext(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show next ($count waiting)',
+      one: 'Show next (1 waiting)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sakoQueuedNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more ecash texts are waiting behind this one.',
+      one: '1 more ecash text is waiting behind this one.',
+    );
+    return '$_temp0';
+  }
 }

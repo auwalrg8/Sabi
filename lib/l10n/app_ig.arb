@@ -546,5 +546,19 @@
   "sakoModePartsHint": "Short parts of up to 153 characters, sent one after the other. Each part is one SMS and you open your SMS app once per part. You see the exact number before you send anything.",
   "@sakoModePartsHint": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
   "sakoSegmentsOne": "{count, plural, =1{This is one text message that fits in 1 SMS.} other{This is one long text message. Your carrier will send it as {count} SMS and may bill each one.}}",
-  "@sakoSegmentsOne": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release.","placeholders":{"count":{"type":"int"}}}
+  "@sakoSegmentsOne": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release.","placeholders":{"count":{"type":"int"}}},
+  "sakoSentChecking": "Asking the mint...",
+  "@sakoSentChecking": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoModeSingleHint": "One long text. It shows as one message, but it is longer than one SMS, so your carrier sends and bills it as several SMS. You see the exact number before you send anything.",
+  "@sakoModeSingleHint": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoModePartsHint": "Short parts of up to 153 characters, sent one after the other. Each part is one SMS and you open your SMS app once per part. You see the exact number before you send anything.",
+  "@sakoModePartsHint": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSegmentsOne": "{count, plural, =1{This is one text message that fits in 1 SMS.} other{This is one long text message. Your carrier will send it as {count} SMS and may bill each one.}}",
+  "@sakoSegmentsOne": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release.","placeholders":{"count":{"type":"int"}}},
+  "sakoDismiss": "Dismiss",
+  "@sakoDismiss": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoShowNext": "{count, plural, =1{Show next (1 waiting)} other{Show next ({count} waiting)}}",
+  "@sakoShowNext": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release.","placeholders":{"count":{"type":"int"}}},
+  "sakoQueuedNote": "{count, plural, =1{1 more ecash text is waiting behind this one.} other{{count} more ecash texts are waiting behind this one.}}",
+  "@sakoQueuedNote": {"description":"TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release.","placeholders":{"count":{"type":"int"}}}
 }

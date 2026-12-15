@@ -1717,6 +1717,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{This is one text message that fits in 1 SMS.} other{This is one long text message. Your carrier will send it as {count} SMS and may bill each one.}}'**
   String sakoSegmentsOne(int count);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get sakoDismiss;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show next (1 waiting)} other{Show next ({count} waiting)}}'**
+  String sakoShowNext(int count);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more ecash text is waiting behind this one.} other{{count} more ecash texts are waiting behind this one.}}'**
+  String sakoQueuedNote(int count);
 }
 
 class _AppLocalizationsDelegate
