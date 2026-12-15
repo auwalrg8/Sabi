@@ -58,7 +58,7 @@ redirect, valid TLS, `Content-Type: application/json`.
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.sabi.app",
+      "package_name": "com.sabiwallet.app",
       "sha256_cert_fingerprints": [
         "REPLACE_WITH_SHA256_OF_THE_RELEASE_SIGNING_CERTIFICATE"
       ]
@@ -86,8 +86,8 @@ redirect, valid TLS, `Content-Type: application/json`.
 Check after hosting (Android 12+ device with the flag-on build installed):
 
 ```bash
-adb shell pm verify-app-links --re-verify com.sabi.app
-adb shell pm get-app-links com.sabi.app      # expect: <host>: verified
+adb shell pm verify-app-links --re-verify com.sabiwallet.app
+adb shell pm get-app-links com.sabiwallet.app      # expect: <host>: verified
 ```
 
 and Google's checker:

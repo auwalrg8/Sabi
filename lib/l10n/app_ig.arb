@@ -232,5 +232,249 @@
   "goodEvening": "Good evening",
   "@goodEvening": {
     "description": "Greeting after 17:00"
+  },
+  "sakoSendTitle": "Send by SMS",
+  "@sakoSendTitle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoReceiveTitle": "Receive by SMS",
+  "@sakoReceiveTitle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoBetaBanner": "Test mode. Test mints and small amounts only.",
+  "@sakoBetaBanner": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWarnTitle": "This is like cash in an envelope",
+  "@sakoWarnTitle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWarnPlain": "Anyone who reads these texts can spend the ecash before the receiver does.",
+  "@sakoWarnPlain": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWarnCarrier": "Texts are not private. Phone companies and apps with SMS access can read them.",
+  "@sakoWarnCarrier": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWarnNoUndo": "Once a text is sent you cannot take it back.",
+  "@sakoWarnNoUndo": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWarnMint": "Ecash is held by its mint. If the mint disappears, the ecash is lost.",
+  "@sakoWarnMint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoAmountLabel": "Amount",
+  "@sakoAmountLabel": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPhoneLabel": "Receiver's phone number (optional)",
+  "@sakoPhoneLabel": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPhoneHint": "+234...",
+  "@sakoPhoneHint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoModeSingle": "One text",
+  "@sakoModeSingle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoModeParts": "Several",
+  "@sakoModeParts": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoOfflineCheckTitle": "Let the receiver check it offline",
+  "@sakoOfflineCheckTitle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoOfflineCheckHint": "Adds proof that the mint signed it. Makes the text longer.",
+  "@sakoOfflineCheckHint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoLimitNote": "Beta limit: {sats} sats per send.",
+  "@sakoLimitNote": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoLimitExceeded": "That is over the beta limit of {sats} sats.",
+  "@sakoLimitExceeded": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoSegments": "{count, plural, =1{This will be 1 text message.} other{This will be {count} text messages.}}",
+  "@sakoSegments": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPrepare": "Prepare texts",
+  "@sakoPrepare": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoUnderstandTitle": "Before you send",
+  "@sakoUnderstandTitle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoUnderstandBody": "You are about to make a plain ecash token and put it in a text. Send only small amounts to a number you trust, and ask the receiver to claim it right away.",
+  "@sakoUnderstandBody": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoUnderstandConfirm": "I understand, create the texts",
+  "@sakoUnderstandConfirm": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoSendPart": "Send part {n} of {total}",
+  "@sakoSendPart": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoSendOne": "Send the text",
+  "@sakoSendOne": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoDidYouSend": "Did you press Send in your SMS app?",
+  "@sakoDidYouSend": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoYesSent": "Yes, I sent it",
+  "@sakoYesSent": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoNotSent": "No, try again",
+  "@sakoNotSent": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoCopy": "Copy",
+  "@sakoCopy": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoShare": "Share",
+  "@sakoShare": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoCopyAll": "Copy all",
+  "@sakoCopyAll": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoShareAll": "Share all",
+  "@sakoShareAll": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoAllSent": "All texts sent. Ask the receiver to claim the ecash.",
+  "@sakoAllSent": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoDone": "Done",
+  "@sakoDone": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoCancel": "Cancel",
+  "@sakoCancel": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoStopped": "Stopped. Anyone who already has a part can still claim it.",
+  "@sakoStopped": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPartSent": "Sent",
+  "@sakoPartSent": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPartOpened": "Opened",
+  "@sakoPartOpened": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPartWaiting": "Not sent",
+  "@sakoPartWaiting": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPaste": "Paste from clipboard",
+  "@sakoPaste": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoReceiveHint": "Paste the text you received, or open the link in it.",
+  "@sakoReceiveHint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoPartsProgress": "Have {have} of {total}. Missing: {missing}.",
+  "@sakoPartsProgress": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoClaim": "Claim",
+  "@sakoClaim": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoKeepForLater": "Keep for later",
+  "@sakoKeepForLater": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoClaimedSats": "Claimed {sats} sats.",
+  "@sakoClaimedSats": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWaitingTitle": "Waiting to be claimed",
+  "@sakoWaitingTitle": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoTryNow": "Try now",
+  "@sakoTryNow": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoDelete": "Delete",
+  "@sakoDelete": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoMint": "Mint",
+  "@sakoMint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoWorth": "Worth (as the token says)",
+  "@sakoWorth": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoCheckedOffline": "Signed by the mint (checked offline)",
+  "@sakoCheckedOffline": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoNotChecked": "Not checked offline",
+  "@sakoNotChecked": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoCheckFailed": "Failed the offline check. Do not claim.",
+  "@sakoCheckFailed": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoReceiveWarn": "Claim only from people you trust. Texts can be forged, and only the mint can say if ecash is still unspent.",
+  "@sakoReceiveWarn": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoUnknownMint": "This mint is not in your list. It will not be claimed until you add it.",
+  "@sakoUnknownMint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoStatusWaiting": "Waiting for a connection",
+  "@sakoStatusWaiting": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoStatusNeedsMint": "Its mint is not in your list",
+  "@sakoStatusNeedsMint": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoStatusBlocked": "Over the beta cap",
+  "@sakoStatusBlocked": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoStatusRejected": "Not valid",
+  "@sakoStatusRejected": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoNothingYet": "Nothing waiting.",
+  "@sakoNothingYet": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoEntrySend": "Send by SMS",
+  "@sakoEntrySend": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoEntryReceive": "Receive by SMS",
+  "@sakoEntryReceive": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
   }
 }

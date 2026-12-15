@@ -6,7 +6,7 @@ import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
 /// Text handed over by the platform: a tapped link or a share.
 typedef SakoPlatformText = ({String text, SakoInboundSource source});
 
-/// The native side of inbound Sako text (`com.sabi.app/sako_inbound`).
+/// The native side of inbound Sako text (`com.sabiwallet.app/sako_inbound`).
 ///
 /// - Android: `SakoInboundActivity` (share sheet, `sako:` links, the pending
 ///   App Link) puts the text into `SakoInbox`; MainActivity pings Dart with
@@ -20,7 +20,7 @@ class SakoPlatformInbound {
   SakoPlatformInbound({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(channelName);
 
-  static const channelName = 'com.sabi.app/sako_inbound';
+  static const channelName = 'com.sabiwallet.app/sako_inbound';
 
   final MethodChannel _channel;
 

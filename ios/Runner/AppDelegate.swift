@@ -86,7 +86,7 @@ extension AppDelegate {
   }
 }
 
-// MARK: - com.sabi.app/sako_inbound (mirrors MainActivity.kt / SakoInbox)
+// MARK: - com.sabiwallet.app/sako_inbound (mirrors MainActivity.kt / SakoInbox)
 extension AppDelegate {
   /// `takePending` returns the last `sako:` URL once. `setInboundEnabled` is
   /// Android-only (the URL scheme is static on iOS). No share extension yet
@@ -94,7 +94,7 @@ extension AppDelegate {
   func registerSakoInboundChannel() {
     guard let registrar = self.registrar(forPlugin: "SakoInboundChannel") else { return }
     let channel = FlutterMethodChannel(
-      name: "com.sabi.app/sako_inbound",
+      name: "com.sabiwallet.app/sako_inbound",
       binaryMessenger: registrar.messenger()
     )
     channel.setMethodCallHandler { call, result in

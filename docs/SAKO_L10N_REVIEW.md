@@ -1,6 +1,6 @@
 # Sako strings that need native-speaker review
 
-The Hausa (`app_ha.arb`) and Yoruba (`app_yo.arb`) entries for the keys below are **English placeholders, not translations**. They are flagged `TODO(l10n)` in the ARB descriptions. Do not ship them to users as Hausa or Yoruba. Source text is `lib/l10n/app_en.arb`.
+The Hausa (`app_ha.arb`), Yoruba (`app_yo.arb`), Igbo (`app_ig.arb`) and Nigerian Pidgin (`app_pcm.arb`) entries for the keys below are **English placeholders, not translations**. They are flagged `TODO(l10n)` in the ARB descriptions. Do not ship them to users as Hausa or Yoruba. Source text is `lib/l10n/app_en.arb`.
 
 | Key | English |
 |---|---|
