@@ -545,4 +545,34 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get goodEvening => 'Barka da yamma';
+
+  @override
+  String get resetWalletTitle => 'Goge wallet da bayanaina';
+
+  @override
+  String get resetWalletSubtitle => 'Cire wannan wallet daga wannan wayar';
+
+  @override
+  String get resetWalletConfirmTitle => 'A goge wallet?';
+
+  @override
+  String get resetWalletConfirmBody =>
+      'Wannan zai goge wallet ɗinka, kalmomin dawo da wallet (recovery phrase), PIN, abokan hulɗa, saƙonni da saitunanka daga wannan wayar. Idan ba ka adana recovery phrase ɗinka ba, za ka rasa damar shiga kuɗinka har abada. Ka adana shi tukuna. Sabi ba za ta iya dawo maka da shi ba.';
+
+  @override
+  String get resetWalletTypePrompt => 'Rubuta RESET don tabbatarwa';
+
+  @override
+  String get resetWalletConfirmAction => 'Goge komai';
+
+  @override
+  String get resetWalletDoneTitle => 'An goge wallet';
+
+  @override
+  String get resetWalletDoneBody =>
+      'An goge bayananka daga wannan wayar. Sabi za ta rufe yanzu. Ka sake buɗe ta don farawa sabo.';
+
+  @override
+  String get resetWalletFailed =>
+      'Ba a iya goge wallet ba. Don Allah ka sake gwadawa.';
 }

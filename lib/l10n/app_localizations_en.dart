@@ -544,4 +544,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goodEvening => 'Good evening';
+
+  @override
+  String get resetWalletTitle => 'Reset wallet and delete my data';
+
+  @override
+  String get resetWalletSubtitle => 'Erase this wallet from this phone';
+
+  @override
+  String get resetWalletConfirmTitle => 'Reset wallet?';
+
+  @override
+  String get resetWalletConfirmBody =>
+      'This erases your wallet, recovery phrase, PIN, contacts, messages and settings from this phone. If you have not backed up your recovery phrase, you will lose access to your money for good. Back it up first. Sabi cannot recover it for you.';
+
+  @override
+  String get resetWalletTypePrompt => 'Type RESET to confirm';
+
+  @override
+  String get resetWalletConfirmAction => 'Erase everything';
+
+  @override
+  String get resetWalletDoneTitle => 'Wallet reset';
+
+  @override
+  String get resetWalletDoneBody =>
+      'Your data was deleted from this phone. Sabi will now close. Open it again to start fresh.';
+
+  @override
+  String get resetWalletFailed =>
+      'Could not reset the wallet. Please try again.';
 }

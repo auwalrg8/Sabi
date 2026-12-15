@@ -385,5 +385,41 @@
   "goodEvening": "Ẹ kúùrọ̀lẹ́",
   "@goodEvening": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletTitle": "Tún wallet ṣe, kí o pa dátà mi rẹ́",
+  "@resetWalletTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletSubtitle": "Yọ wallet yìí kúrò lórí fóònù yìí",
+  "@resetWalletSubtitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletConfirmTitle": "Tún wallet ṣe?",
+  "@resetWalletConfirmTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletConfirmBody": "Èyí yóò pa wallet rẹ, recovery phrase, PIN, àwọn olubasọrọ, ifiranṣẹ àti ètò rẹ rẹ́ kúrò lórí fóònù yìí. Tí o kò bá tíì fi recovery phrase rẹ pamọ́, o máa pàdánù owó rẹ pátápátá. Fi pamọ́ ná. Sabi kò lè gbà á padà fún ọ.",
+  "@resetWalletConfirmBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletTypePrompt": "Tẹ RESET láti jẹ́rìí",
+  "@resetWalletTypePrompt": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletConfirmAction": "Pa gbogbo rẹ̀ rẹ́",
+  "@resetWalletConfirmAction": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletDoneTitle": "A ti tún wallet ṣe",
+  "@resetWalletDoneTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletDoneBody": "A ti pa dátà rẹ rẹ́ kúrò lórí fóònù yìí. Sabi yóò tì báyìí. Ṣí i padà láti bẹ̀rẹ̀ tuntun.",
+  "@resetWalletDoneBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "resetWalletFailed": "Kò lè tún wallet ṣe. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.",
+  "@resetWalletFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

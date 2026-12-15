@@ -16,6 +16,7 @@ import 'package:sabi_wallet/features/profile/presentation/screens/change_pin_scr
 import 'package:sabi_wallet/features/settings/presentation/screens/notification_settings_screen.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/chat_settings_section.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
+import 'package:sabi_wallet/services/wallet_reset_service.dart';
 import 'package:sabi_wallet/l10n/language_provider.dart';
 import 'package:sabi_wallet/features/profile/presentation/widgets/stable_balance.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -202,6 +203,109 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(languageProvider.notifier).setLanguage(picked);
   }
 
+  /// "Reset wallet and delete my data": warns, makes the user type RESET,
+  /// wipes the phone and closes the app (the next launch is onboarding).
+  Future<void> _resetWallet() async {
+    final l10n = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => StatefulBuilder(
+            builder:
+                (ctx, setLocal) => AlertDialog(
+                  key: const ValueKey('reset_wallet_dialog'),
+                  backgroundColor: AppColors.surfaceCard,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                  ),
+                  title: Text(l10n.resetWalletConfirmTitle, style: AppText.h2),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l10n.resetWalletConfirmBody, style: AppText.body),
+                        SizedBox(height: 16.h),
+                        TextField(
+                          key: const ValueKey('reset_wallet_input'),
+                          controller: controller,
+                          autocorrect: false,
+                          textCapitalization: TextCapitalization.characters,
+                          onChanged: (_) => setLocal(() {}),
+                          decoration: InputDecoration(
+                            hintText: l10n.resetWalletTypePrompt,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text(l10n.cancel),
+                    ),
+                    TextButton(
+                      key: const ValueKey('reset_wallet_confirm'),
+                      onPressed:
+                          controller.text.trim().toUpperCase() == 'RESET'
+                              ? () => Navigator.pop(ctx, true)
+                              : null,
+                      child: Text(
+                        l10n.resetWalletConfirmAction,
+                        style: TextStyle(
+                          color: AppColors.statusDanger,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    controller.dispose();
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await WalletResetService().wipe();
+    } catch (e) {
+      LoggerService.warn('Wallet reset failed: ${e.runtimeType}');
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.resetWalletFailed)));
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (ctx) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              backgroundColor: AppColors.surfaceCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+              ),
+              title: Text(l10n.resetWalletDoneTitle, style: AppText.h2),
+              content: Text(l10n.resetWalletDoneBody, style: AppText.body),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(l10n.done),
+                ),
+              ],
+            ),
+          ),
+    );
+    // Close the app: the old wallet is still in memory, and the next launch
+    // finds no wallet and starts onboarding.
+    await SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsNotifierProvider);
@@ -308,6 +412,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                       child: const ChatSettingsSection(),
+                    ),
+                    SizedBox(height: 24.h),
+                    SabiSettingsGroup(
+                      title: 'Your data',
+                      children: [
+                        SabiSettingsRow(
+                          key: const ValueKey('setting_reset_wallet'),
+                          icon: Iconsax.trash,
+                          title: l10n.resetWalletTitle,
+                          subtitle: l10n.resetWalletSubtitle,
+                          danger: true,
+                          onTap: _busy ? null : _resetWallet,
+                        ),
+                      ],
                     ),
                   ],
                 ),
