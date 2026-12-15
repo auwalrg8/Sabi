@@ -88,12 +88,14 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     required SensitiveClipboard clipboard,
     required Future<EcashService> Function() ecashService,
     SakoEncoder? encoder,
+    Future<int?> Function()? sendLimitSats,
     this.maxFrameChars = SakoOptions.defaultMaxFrameChars,
   }) : _composer = composer,
        _share = shareSheet,
        _clipboard = clipboard,
        _service = ecashService,
        _encoder = encoder ?? SakoEncoder(),
+       _limit = sendLimitSats,
        super(SakoSendState(enabled: enabled));
 
   final SmsComposer _composer;
@@ -101,6 +103,10 @@ class SakoSendController extends StateNotifier<SakoSendState> {
   final SensitiveClipboard _clipboard;
   final Future<EcashService> Function() _service;
   final SakoEncoder _encoder;
+
+  /// The largest send in sats (beta limit), or null for no limit. See
+  /// `SakoLimits` in lib/config/sako_limits.dart.
+  final Future<int?> Function()? _limit;
 
   /// Characters per part in parts mode (40..160; default 153). The week 7
   /// field test may change it.
@@ -113,6 +119,7 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     String token, {
     String? recipient,
     SakoMode mode = SakoMode.single,
+    bool includeDleq = false,
   }) {
     if (!state.enabled) return;
     final String? number;
@@ -122,7 +129,7 @@ class SakoSendController extends StateNotifier<SakoSendState> {
       state = SakoSendState(enabled: true, error: _badNumber);
       return;
     }
-    _prepared(token, number, mode, null);
+    _prepared(token, number, mode, null, includeDleq);
   }
 
   /// Creates a token for [amountSats] with the existing ecash service
@@ -133,6 +140,7 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     int amountSats, {
     String? recipient,
     SakoMode mode = SakoMode.single,
+    bool includeDleq = false,
   }) async {
     if (!state.enabled || state.busy) return;
     final String? number;
@@ -140,6 +148,18 @@ class SakoSendController extends StateNotifier<SakoSendState> {
       number = SmsUri.normalizeRecipient(recipient);
     } on SmsRecipientException {
       state = SakoSendState(enabled: true, error: _badNumber);
+      return;
+    }
+    if (amountSats <= 0) {
+      state = SakoSendState(enabled: true, error: 'Enter an amount.');
+      return;
+    }
+    final limit = await _limit?.call();
+    if (limit != null && amountSats > limit) {
+      state = SakoSendState(
+        enabled: true,
+        error: 'That is over the beta limit of $limit sats.',
+      );
       return;
     }
     state = SakoSendState(enabled: true, busy: true, mode: mode);
@@ -150,11 +170,17 @@ class SakoSendController extends StateNotifier<SakoSendState> {
       state = SakoSendState(enabled: true, error: ecashErrorMessage(e));
       return;
     }
-    _prepared(token, number, mode, amountSats);
+    _prepared(token, number, mode, amountSats, includeDleq);
   }
 
-  void _prepared(String token, String? number, SakoMode mode, int? sats) {
-    final frames = _encode(token, mode);
+  void _prepared(
+    String token,
+    String? number,
+    SakoMode mode,
+    int? sats,
+    bool includeDleq,
+  ) {
+    final frames = _encode(token, mode, includeDleq);
     final flow = SakoSendFlow.start(frames);
     state = SakoSendState(
       enabled: true,
@@ -170,16 +196,22 @@ class SakoSendController extends StateNotifier<SakoSendState> {
   /// Never loses a token: parts that don't fit fall back to one long
   /// message, and a string Sako can't carry is sent as it is (any Cashu
   /// wallet, and Sabi's paste field, read a plain token).
-  List<String> _encode(String token, SakoMode mode) {
+  List<String> _encode(String token, SakoMode mode, bool includeDleq) {
     try {
       return _encoder
           .encodeToken(
             token,
-            options: SakoOptions(mode: mode, maxFrameChars: maxFrameChars),
+            options: SakoOptions(
+              mode: mode,
+              includeDleq: includeDleq,
+              maxFrameChars: maxFrameChars,
+            ),
           )
           .frames;
     } on SakoTooLarge {
-      return _encoder.encodeToken(token).frames;
+      return _encoder
+          .encodeToken(token, options: SakoOptions(includeDleq: includeDleq))
+          .frames;
     } on SakoException {
       return [token.trim()];
     }

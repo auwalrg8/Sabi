@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/config/feature_flags.dart';
+import 'package:sabi_wallet/config/sako_limits.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/sako/application/sako_receive_controller.dart';
@@ -49,6 +50,13 @@ final sakoPendingClaimerProvider = Provider<SakoPendingClaimer>(
   ),
 );
 
+/// The largest send in sats: the placeholder in `SakoLimits` (unset today)
+/// capped by the ecash beta cap.
+final sakoSendLimitProvider = FutureProvider<int?>((ref) async {
+  final service = await ref.read(ecashServiceProvider.future);
+  return SakoLimits.effectiveMaxSendSats(await service.capSats());
+});
+
 final sakoInboundRouterProvider = Provider<SakoInboundRouter>(
   (ref) => SakoInboundRouter(
     store: ref.watch(sakoTransferStoreProvider),
@@ -74,6 +82,7 @@ final sakoSendControllerProvider =
         shareSheet: ref.watch(sakoShareSheetProvider),
         clipboard: ref.watch(sensitiveClipboardProvider),
         ecashService: () => ref.read(ecashServiceProvider.future),
+        sendLimitSats: () => ref.read(sakoSendLimitProvider.future),
       ),
     );
 

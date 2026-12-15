@@ -1147,6 +1147,372 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Good evening'**
   String get goodEvening;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Send by SMS'**
+  String get sakoSendTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Receive by SMS'**
+  String get sakoReceiveTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Test mode. Test mints and small amounts only.'**
+  String get sakoBetaBanner;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This is like cash in an envelope'**
+  String get sakoWarnTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone who reads these texts can spend the ecash before the receiver does.'**
+  String get sakoWarnPlain;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Texts are not private. Phone companies and apps with SMS access can read them.'**
+  String get sakoWarnCarrier;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Once a text is sent you cannot take it back.'**
+  String get sakoWarnNoUndo;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Ecash is held by its mint. If the mint disappears, the ecash is lost.'**
+  String get sakoWarnMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get sakoAmountLabel;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Receiver\'s phone number (optional)'**
+  String get sakoPhoneLabel;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'+234...'**
+  String get sakoPhoneHint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'One text'**
+  String get sakoModeSingle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Several'**
+  String get sakoModeParts;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Let the receiver check it offline'**
+  String get sakoOfflineCheckTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Adds proof that the mint signed it. Makes the text longer.'**
+  String get sakoOfflineCheckHint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Beta limit: {sats} sats per send.'**
+  String sakoLimitNote(int sats);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'That is over the beta limit of {sats} sats.'**
+  String sakoLimitExceeded(int sats);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This will be 1 text message.} other{This will be {count} text messages.}}'**
+  String sakoSegments(int count);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare texts'**
+  String get sakoPrepare;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Before you send'**
+  String get sakoUnderstandTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'You are about to make a plain ecash token and put it in a text. Send only small amounts to a number you trust, and ask the receiver to claim it right away.'**
+  String get sakoUnderstandBody;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'I understand, create the texts'**
+  String get sakoUnderstandConfirm;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Send part {n} of {total}'**
+  String sakoSendPart(int n, int total);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Send the text'**
+  String get sakoSendOne;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Did you press Send in your SMS app?'**
+  String get sakoDidYouSend;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, I sent it'**
+  String get sakoYesSent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'No, try again'**
+  String get sakoNotSent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get sakoCopy;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get sakoShare;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all'**
+  String get sakoCopyAll;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Share all'**
+  String get sakoShareAll;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'All texts sent. Ask the receiver to claim the ecash.'**
+  String get sakoAllSent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sakoDone;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get sakoCancel;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped. Anyone who already has a part can still claim it.'**
+  String get sakoStopped;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get sakoPartSent;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Opened'**
+  String get sakoPartOpened;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get sakoPartWaiting;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Paste from clipboard'**
+  String get sakoPaste;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the text you received, or open the link in it.'**
+  String get sakoReceiveHint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Have {have} of {total}. Missing: {missing}.'**
+  String sakoPartsProgress(int have, int total, String missing);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Claim'**
+  String get sakoClaim;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Keep for later'**
+  String get sakoKeepForLater;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Claimed {sats} sats.'**
+  String sakoClaimedSats(int sats);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to be claimed'**
+  String get sakoWaitingTitle;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Try now'**
+  String get sakoTryNow;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get sakoDelete;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get sakoMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Worth (as the token says)'**
+  String get sakoWorth;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Signed by the mint (checked offline)'**
+  String get sakoCheckedOffline;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked offline'**
+  String get sakoNotChecked;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Failed the offline check. Do not claim.'**
+  String get sakoCheckFailed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Claim only from people you trust. Texts can be forged, and only the mint can say if ecash is still unspent.'**
+  String get sakoReceiveWarn;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This mint is not in your list. It will not be claimed until you add it.'**
+  String get sakoUnknownMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a connection'**
+  String get sakoStatusWaiting;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Its mint is not in your list'**
+  String get sakoStatusNeedsMint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Over the beta cap'**
+  String get sakoStatusBlocked;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not valid'**
+  String get sakoStatusRejected;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waiting.'**
+  String get sakoNothingYet;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Send by SMS'**
+  String get sakoEntrySend;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Receive by SMS'**
+  String get sakoEntryReceive;
 }
 
 class _AppLocalizationsDelegate
