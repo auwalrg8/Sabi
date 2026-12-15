@@ -1,0 +1,33 @@
+{
+  "description": "Hand-written GSM-7 / UCS-2 segment reference. Each case is the concatenation of its parts; each part repeats `text` `count` times. Limits: GSM-7 160 septets single, 153 per concatenated part; UCS-2 70 single, 67 per part; extension characters (2 septets) and surrogate pairs (2 units) are never split across parts.",
+  "cases": [
+    {"name": "empty", "parts": [], "encoding": "gsm7", "units": 0, "segments": 0},
+    {"name": "one char", "parts": [{"text": "a", "count": 1}], "encoding": "gsm7", "units": 1, "segments": 1},
+    {"name": "160 basic", "parts": [{"text": "a", "count": 160}], "encoding": "gsm7", "units": 160, "segments": 1},
+    {"name": "161 basic", "parts": [{"text": "a", "count": 161}], "encoding": "gsm7", "units": 161, "segments": 2},
+    {"name": "306 basic", "parts": [{"text": "a", "count": 306}], "encoding": "gsm7", "units": 306, "segments": 2},
+    {"name": "307 basic", "parts": [{"text": "a", "count": 307}], "encoding": "gsm7", "units": 307, "segments": 3},
+    {"name": "459 basic", "parts": [{"text": "a", "count": 459}], "encoding": "gsm7", "units": 459, "segments": 3},
+    {"name": "460 basic", "parts": [{"text": "a", "count": 460}], "encoding": "gsm7", "units": 460, "segments": 4},
+    {"name": "153 basic", "parts": [{"text": "Z", "count": 153}], "encoding": "gsm7", "units": 153, "segments": 1},
+    {"name": "base64url alphabet x2", "parts": [{"text": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", "count": 2}], "encoding": "gsm7", "units": 128, "segments": 1},
+    {"name": "Greek and accents are basic", "parts": [{"text": "ΔΦΓΛΩΠΨΣΘΞäöñüàèéùìòÇØøÅåÆæßÉ¡¿§¤£¥", "count": 1}], "encoding": "gsm7", "units": 35, "segments": 1},
+    {"name": "80 euro = 160 septets", "parts": [{"text": "€", "count": 80}], "encoding": "gsm7", "units": 160, "segments": 1},
+    {"name": "81 euro: 76 per part", "parts": [{"text": "€", "count": 81}], "encoding": "gsm7", "units": 162, "segments": 2},
+    {"name": "153 euro", "parts": [{"text": "€", "count": 153}], "encoding": "gsm7", "units": 306, "segments": 3},
+    {"name": "escape not split", "parts": [{"text": "a", "count": 152}, {"text": "{", "count": 1}, {"text": "a", "count": 7}], "encoding": "gsm7", "units": 161, "segments": 2},
+    {"name": "escape would straddle", "parts": [{"text": "a", "count": 152}, {"text": "{", "count": 1}, {"text": "a", "count": 153}], "encoding": "gsm7", "units": 307, "segments": 3},
+    {"name": "all extension chars", "parts": [{"text": "^{}\\[~]|€\f", "count": 1}], "encoding": "gsm7", "units": 20, "segments": 1},
+    {"name": "70 UCS-2", "parts": [{"text": "ê", "count": 70}], "encoding": "ucs2", "units": 70, "segments": 1},
+    {"name": "71 UCS-2", "parts": [{"text": "ê", "count": 71}], "encoding": "ucs2", "units": 71, "segments": 2},
+    {"name": "134 UCS-2", "parts": [{"text": "ê", "count": 134}], "encoding": "ucs2", "units": 134, "segments": 2},
+    {"name": "135 UCS-2", "parts": [{"text": "ê", "count": 135}], "encoding": "ucs2", "units": 135, "segments": 3},
+    {"name": "one smart quote forces UCS-2", "parts": [{"text": "a", "count": 100}, {"text": "’", "count": 1}], "encoding": "ucs2", "units": 101, "segments": 2},
+    {"name": "Hausa hooked letter forces UCS-2", "parts": [{"text": "saƙo", "count": 1}], "encoding": "ucs2", "units": 4, "segments": 1},
+    {"name": "35 emoji = 70 units", "parts": [{"text": "😀", "count": 35}], "encoding": "ucs2", "units": 70, "segments": 1},
+    {"name": "36 emoji", "parts": [{"text": "😀", "count": 36}], "encoding": "ucs2", "units": 72, "segments": 2},
+    {"name": "67 emoji: 33 per part", "parts": [{"text": "😀", "count": 67}], "encoding": "ucs2", "units": 134, "segments": 3},
+    {"name": "backtick is not GSM-7", "parts": [{"text": "`", "count": 1}], "encoding": "ucs2", "units": 1, "segments": 1},
+    {"name": "dollar is basic, cent is not", "parts": [{"text": "$¢", "count": 1}], "encoding": "ucs2", "units": 2, "segments": 1}
+  ]
+}

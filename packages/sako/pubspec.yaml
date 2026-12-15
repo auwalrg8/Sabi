@@ -1,0 +1,17 @@
+name: sako
+description: >-
+  Sako: a compact, SMS-friendly encoding of Cashu ecash tokens (cashuB) with
+  GSM-7 helpers, numbered text frames, checksums and reassembly. Pure Dart.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/auwalrg8/Sabi
+
+environment:
+  sdk: ^3.7.2
+
+# No runtime dependencies on purpose: CBOR, CRC and GSM-7 are small enough to
+# implement here and keep the package auditable.
+dependencies: {}
+
+dev_dependencies:
+  test: ^1.24.6
