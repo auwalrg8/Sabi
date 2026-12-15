@@ -156,6 +156,10 @@ class BreezSparkService {
   @visibleForTesting
   static void debugSetSdk(BreezSdk? sdk) => _sdk = sdk;
 
+  /// The connected SDK, or null before connect. For services that talk to the
+  /// SDK directly (see CrossChainService).
+  static BreezSdk? get sdkOrNull => _sdk;
+
   static final StreamController<PaymentRecord> _paymentStream =
       StreamController.broadcast();
   static final Map<String, PendingPaymentRecord> _pendingPayments = {};
@@ -621,6 +625,10 @@ class BreezSparkService {
               sparkConfig: defaults.sparkConfig,
               // true = normal mobile mode (false is the server-mode profile).
               backgroundTasksEnabled: true,
+              // USDT/USDC to and from other chains (Orchestra). Without this
+              // every cross-chain call fails with SdkError.crossChainDisabled.
+              // It needs background tasks (above) to follow orders.
+              crossChainConfig: const CrossChainConfig(),
               lnurlDomain: lightningAddressDomain,
               // Stable Balance configuration (USDB for USD stability against BTC volatility)
               stableBalanceConfig: StableBalanceConfig(

@@ -285,5 +285,29 @@
   "resetWalletConfirmAction": "Erase everything",
   "resetWalletDoneTitle": "Wallet reset",
   "resetWalletDoneBody": "Your data was deleted from this phone. Sabi will now close. Open it again to start fresh.",
-  "resetWalletFailed": "Could not reset the wallet. Please try again."
+  "resetWalletFailed": "Could not reset the wallet. Please try again.",
+  "crossChainAmountTooSmall": "That amount is below the minimum for this USDT route. Try a larger amount.",
+  "@crossChainAmountTooSmall": {
+    "description": "Error: amount below the minimum of a USDT cross-chain route"
+  },
+  "crossChainAmountTooLarge": "That amount is above the maximum for this USDT route. Try a smaller amount.",
+  "@crossChainAmountTooLarge": {
+    "description": "Error: amount above the maximum of a USDT cross-chain route"
+  },
+  "crossChainRouteUnavailable": "This network can't be used right now. Choose another network.",
+  "@crossChainRouteUnavailable": {
+    "description": "Error: the chosen network or asset can't be used"
+  },
+  "crossChainRouteTemporarilyUnavailable": "This network is busy right now. Try again in a few minutes or choose another network.",
+  "@crossChainRouteTemporarilyUnavailable": {
+    "description": "Error: the chosen network is temporarily unavailable"
+  },
+  "crossChainDisabled": "USDT transfers aren't available in this version of the app.",
+  "@crossChainDisabled": {
+    "description": "Error: USDT transfers are switched off in this build"
+  },
+  "crossChainQuoteExpired": "The quote expired. We'll get a fresh one, please check it before you confirm.",
+  "@crossChainQuoteExpired": {
+    "description": "Error: the USDT quote lapsed before it was confirmed"
+  }
 }

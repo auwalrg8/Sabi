@@ -575,4 +575,28 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get resetWalletFailed =>
       'Ba a iya goge wallet ba. Don Allah ka sake gwadawa.';
+
+  @override
+  String get crossChainAmountTooSmall =>
+      'Adadin ya yi ƙasa da mafi ƙarancin da wannan hanyar USDT ke karɓa. Gwada adadi mafi girma.';
+
+  @override
+  String get crossChainAmountTooLarge =>
+      'Adadin ya wuce mafi girman da wannan hanyar USDT ke karɓa. Gwada adadi ƙarami.';
+
+  @override
+  String get crossChainRouteUnavailable =>
+      'Ba za a iya amfani da wannan hanyar sadarwa a yanzu ba. Zaɓi wata hanya.';
+
+  @override
+  String get crossChainRouteTemporarilyUnavailable =>
+      'Wannan hanyar sadarwa tana cunkoso a yanzu. Sake gwadawa nan da ƴan mintuna ko zaɓi wata hanya.';
+
+  @override
+  String get crossChainDisabled =>
+      'Ba a samun aikawa da karɓar USDT a wannan sigar manhajar.';
+
+  @override
+  String get crossChainQuoteExpired =>
+      'Farashin ya ƙare. Za mu samo sabo, don Allah a duba shi kafin ka tabbatar.';
 }

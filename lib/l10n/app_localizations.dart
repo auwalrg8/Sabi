@@ -1197,6 +1197,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reset the wallet. Please try again.'**
   String get resetWalletFailed;
+
+  /// Error: amount below the minimum of a USDT cross-chain route
+  ///
+  /// In en, this message translates to:
+  /// **'That amount is below the minimum for this USDT route. Try a larger amount.'**
+  String get crossChainAmountTooSmall;
+
+  /// Error: amount above the maximum of a USDT cross-chain route
+  ///
+  /// In en, this message translates to:
+  /// **'That amount is above the maximum for this USDT route. Try a smaller amount.'**
+  String get crossChainAmountTooLarge;
+
+  /// Error: the chosen network or asset can't be used
+  ///
+  /// In en, this message translates to:
+  /// **'This network can\'t be used right now. Choose another network.'**
+  String get crossChainRouteUnavailable;
+
+  /// Error: the chosen network is temporarily unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'This network is busy right now. Try again in a few minutes or choose another network.'**
+  String get crossChainRouteTemporarilyUnavailable;
+
+  /// Error: USDT transfers are switched off in this build
+  ///
+  /// In en, this message translates to:
+  /// **'USDT transfers aren\'t available in this version of the app.'**
+  String get crossChainDisabled;
+
+  /// Error: the USDT quote lapsed before it was confirmed
+  ///
+  /// In en, this message translates to:
+  /// **'The quote expired. We\'ll get a fresh one, please check it before you confirm.'**
+  String get crossChainQuoteExpired;
 }
 
 class _AppLocalizationsDelegate
