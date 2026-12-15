@@ -104,3 +104,55 @@ class SakoMintKeysRefresher {
     }
   }
 }
+
+/// Keeps the cached keys of every mint in the user's list fresh, including
+/// mints added while the app is running (no restart needed).
+///
+/// [sync] is cheap to call often: a mint is only fetched when it has not been
+/// fetched yet, or the last fetch is older than [maxAge], or the last fetch
+/// stored nothing (unreachable) and [retryAfter] has passed.
+class SakoMintKeySync {
+  SakoMintKeySync(
+    this._refresher, {
+    DateTime Function()? now,
+    this.maxAge = const Duration(hours: 6),
+    this.retryAfter = const Duration(minutes: 1),
+  }) : _now = now ?? DateTime.now;
+
+  final SakoMintKeysRefresher _refresher;
+  final DateTime Function() _now;
+  final Duration maxAge;
+  final Duration retryAfter;
+
+  final Map<String, DateTime> _lastTry = {};
+  final Map<String, bool> _lastOk = {};
+
+  /// Fetches the keys of the mints in [mintUrls] that are due. Returns how
+  /// many mints were fetched (not how many succeeded).
+  Future<int> sync(Iterable<String> mintUrls) async {
+    var fetched = 0;
+    for (final url in mintUrls) {
+      final k = sakoMintKey(url);
+      final last = _lastTry[k];
+      final ok = _lastOk[k] ?? false;
+      final due =
+          last == null || _now().difference(last) >= (ok ? maxAge : retryAfter);
+      if (!due) continue;
+      _lastTry[k] = _now();
+      fetched++;
+      _lastOk[k] = await _refresher.refresh(url) > 0;
+    }
+    return fetched;
+  }
+
+  /// Fetches the keys of one mint now, ignoring the schedule (used when a
+  /// token from that mint could not be checked for lack of keys). Returns
+  /// how many keysets were stored.
+  Future<int> refreshNow(String mintUrl) async {
+    final k = sakoMintKey(mintUrl);
+    _lastTry[k] = _now();
+    final n = await _refresher.refresh(mintUrl);
+    _lastOk[k] = n > 0;
+    return n;
+  }
+}

@@ -49,6 +49,22 @@ final sakoMintKeysRefresherProvider = Provider<SakoMintKeysRefresher>(
   (ref) => SakoMintKeysRefresher(ref.watch(sakoMintKeysStoreProvider)),
 );
 
+/// Refreshes mint keys on a schedule and for mints added during the session.
+final sakoMintKeySyncProvider = Provider<SakoMintKeySync>(
+  (ref) => SakoMintKeySync(ref.watch(sakoMintKeysRefresherProvider)),
+);
+
+/// Caches the keys of every mint in the user's list that is due (new mints
+/// at once, the rest every few hours). Safe to call often.
+final sakoMintKeysSyncRunnerProvider = Provider<Future<void> Function()>((ref) {
+  return () async {
+    final service = await ref.read(ecashServiceProvider.future);
+    await ref
+        .read(sakoMintKeySyncProvider)
+        .sync(service.mintList.mints.map((m) => m.url));
+  };
+});
+
 /// Fingerprints (hashes, never secrets) of ecash seen or claimed here.
 final sakoSeenStoreProvider = Provider<SakoSeenStore>(
   (ref) => const SharedPrefsSakoSeenStore(),
@@ -150,6 +166,7 @@ final sakoReceiveControllerProvider =
         dleq: ref.watch(sakoDleqVerifierProvider),
         seen: ref.watch(sakoSeenTokensProvider),
         spendCheck: ref.watch(sakoSpendCheckProvider),
+        ensureMintKeys: ref.watch(sakoMintKeySyncProvider).refreshNow,
       ),
     );
 
@@ -186,19 +203,13 @@ final sakoInboundBootstrapProvider = Provider<void>((ref) {
   // tokens at start, every minute, and whenever the app comes back to the
   // front. No connectivity plugin: a claim that cannot reach the mint just
   // backs off (30 s, 1 min, 2 min ... at most 1 h).
-  final refresher = ref.watch(sakoMintKeysRefresherProvider);
-  var lastKeyRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+  final syncKeys = ref.read(sakoMintKeysSyncRunnerProvider);
   Future<void> tick({bool force = false}) async {
     try {
       final controller = ref.read(sakoReceiveControllerProvider.notifier);
-      if (DateTime.now().difference(lastKeyRefresh) >
-          const Duration(hours: 6)) {
-        lastKeyRefresh = DateTime.now();
-        final service = await ref.read(ecashServiceProvider.future);
-        for (final b in await service.mintBalances()) {
-          await refresher.refresh(b.mint.url);
-        }
-      }
+      // Mints added during the session are picked up on the next tick (and
+      // when the Receive screen opens), not only at app start.
+      await syncKeys();
       await controller.retryPendingClaims(force: force);
     } catch (_) {
       // Offline or not ready: try again on the next tick.

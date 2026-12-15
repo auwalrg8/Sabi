@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
@@ -163,6 +165,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     SakoDleqVerifier? dleq,
     SakoSeenTokens? seen,
     SakoSpendCheck? spendCheck,
+    Future<int> Function(String mintUrl)? ensureMintKeys,
   }) : _router = router,
        _clipboard = clipboard,
        _service = ecashService,
@@ -170,6 +173,7 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
        _dleq = dleq,
        _seen = seen,
        _spendCheck = spendCheck,
+       _ensureKeys = ensureMintKeys,
        super(SakoReceiveState(enabled: router.enabled));
 
   final SakoInboundRouter _router;
@@ -179,6 +183,11 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
   final SakoDleqVerifier? _dleq;
   final SakoSeenTokens? _seen;
   final SakoSpendCheck? _spendCheck;
+
+  /// Fetches and caches a mint's public keys (NUT-01). Called only for mints
+  /// the user approved, when a token cannot be checked offline for lack of
+  /// keys, and after a claim from a mint. Null: never fetches.
+  final Future<int> Function(String mintUrl)? _ensureKeys;
 
   /// True when "Check with the mint" can be offered.
   bool get canCheckWithMint => _spendCheck != null;
@@ -249,12 +258,14 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       // Its parts were deleted when it completed; make sure.
       if (token.transferKey != null) await _router.discard(token.transferKey!);
       await _pending?.remove(SakoPendingClaimer.idOf(token.value));
+      final mint = state.candidate?.mintUrl;
       state = state.copyWith(
         pendingClaims: await _pending?.list(),
         status: SakoClaimStatus.claimed,
         claimedSats: sats,
         pending: await _router.pending(),
       );
+      _cacheKeysAfterClaim(mint);
     } catch (e) {
       // Already spent or invalid: nothing to retry. Anything else (offline,
       // mint down, unknown mint, over the cap) is saved, encrypted, and
@@ -396,6 +407,14 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     await _showNext();
   }
 
+  /// After a claim, caches the mint's keys so the next token from it can be
+  /// checked offline. Never blocks or fails the claim.
+  void _cacheKeysAfterClaim(String? mintUrl) {
+    final ensure = _ensureKeys;
+    if (ensure == null || mintUrl == null) return;
+    unawaited(ensure(mintUrl).then((_) {}, onError: (_) {}));
+  }
+
   /// Deletes a partial transfer.
   Future<void> discardPending(String transferKey) async {
     if (!state.enabled) return;
@@ -414,10 +433,27 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
     );
     try {
       final info = await (await _service()).inspectToken(token.value);
-      final verdict = await _dleq?.verifyToken(
+      var verdict = await _dleq?.verifyToken(
         token.value,
         mintKnown: info.mintAllowed,
       );
+      // Keys not cached yet (a mint added this session, or a new keyset):
+      // fetch them now, once, and check again. Offline: stays "not checked".
+      final ensure = _ensureKeys;
+      if (verdict?.state == SakoDleqState.mintKeysNotCached &&
+          info.mintAllowed &&
+          ensure != null) {
+        try {
+          if (await ensure(info.mintUrl) > 0) {
+            verdict = await _dleq?.verifyToken(
+              token.value,
+              mintKnown: info.mintAllowed,
+            );
+          }
+        } catch (_) {
+          // Keep the "not checked offline" verdict.
+        }
+      }
       if (verdict?.blocksClaim ?? false) {
         // The proofs do not verify against the mint's keys: not claimed.
         _current = null;

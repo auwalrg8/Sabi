@@ -26,9 +26,12 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(sakoReceiveControllerProvider.notifier).refresh(),
-    );
+    Future.microtask(() {
+      ref.read(sakoReceiveControllerProvider.notifier).refresh();
+      // A mint added since the last tick gets its keys now, so the offline
+      // check works without restarting the app.
+      ref.read(sakoMintKeysSyncRunnerProvider)().catchError((_) {});
+    });
   }
 
   String _statusText(AppLocalizations l, SakoPendingStatus s) => switch (s) {
