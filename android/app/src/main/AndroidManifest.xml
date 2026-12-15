@@ -84,6 +84,46 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Sako: claim ecash from a text message (docs/SAKO_SPEC.md 8.2).
+             Disabled here; turned on at runtime only in SABI_SAKO_BETA
+             builds (SakoInboundActivity.kt). A trampoline: it hands the text
+             to MainActivity and finishes. Needs NO permission: Sako never
+             reads, receives or sends SMS itself.
+             The App Link host is the sakoAppLinkHost manifest placeholder set in
+             android/app/build.gradle.kts; it is NOT a real domain and the
+             link is NOT verified (docs/SAKO_APPLINKS_PENDING.md). -->
+        <activity
+            android:name=".SakoInboundActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <!-- Share sheet: text shared from an SMS app (or any app). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <!-- Custom scheme: sako://claim#SAKO1... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sako"/>
+            </intent-filter>
+            <!-- App Link: https://<host>/s#SAKO1... (host pending). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="${sakoAppLinkHost}"
+                    android:path="/s"/>
+            </intent-filter>
+        </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -115,6 +155,12 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="nostr"/>
+        </intent>
+        <!-- Sako: open the SMS app with a pre-filled text (sms: URI,
+             url_launcher). No SMS permission. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="sms"/>
         </intent>
         <package android:name="com.whatsapp"/>
         <package android:name="com.whatsapp.w4b"/>

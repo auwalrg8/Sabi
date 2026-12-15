@@ -33,7 +33,22 @@ import FirebaseMessaging
     
     GeneratedPluginRegistrant.register(with: self)
     registerBackgroundChannel()
+    registerSakoInboundChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // Sako: sako://claim#SAKO1... (Info.plist CFBundleURLTypes). Handed to
+  // Dart, which ignores it unless SABI_SAKO_BETA is on. Never logged.
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if url.scheme?.lowercased() == "sako" {
+      SakoInbox.shared.put(source: "link", text: url.absoluteString)
+      return true
+    }
+    return super.application(app, open: url, options: options)
   }
   
   // Handle FCM token refresh
@@ -68,6 +83,51 @@ extension AppDelegate {
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+}
+
+// MARK: - com.sabiwallet.app/sako_inbound (mirrors MainActivity.kt / SakoInbox)
+extension AppDelegate {
+  /// `takePending` returns the last `sako:` URL once. `setInboundEnabled` is
+  /// Android-only (the URL scheme is static on iOS). No share extension yet
+  /// (deferred) and no Universal Links until the domain exists.
+  func registerSakoInboundChannel() {
+    guard let registrar = self.registrar(forPlugin: "SakoInboundChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: "com.sabiwallet.app/sako_inbound",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "takePending":
+        result(SakoInbox.shared.take())
+      case "setInboundEnabled":
+        result(false)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    SakoInbox.shared.channel = channel
+  }
+}
+
+/// Holds at most one inbound Sako text in memory until Dart takes it.
+final class SakoInbox {
+  static let shared = SakoInbox()
+  static let maxChars = 64 * 1024
+
+  private var pending: [String: String]?
+  var channel: FlutterMethodChannel?
+
+  func put(source: String, text: String) {
+    pending = ["source": source, "text": String(text.prefix(SakoInbox.maxChars))]
+    channel?.invokeMethod("inboundAvailable", arguments: nil)
+  }
+
+  func take() -> [String: String]? {
+    let p = pending
+    pending = nil
+    return p
   }
 }
 

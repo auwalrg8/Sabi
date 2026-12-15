@@ -15,6 +15,11 @@ import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_provider
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_flow_screens.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_mint_screens.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_recovery_screens.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_debug_screen.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_receive_screen.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_send_screen.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 
 /// Label required on every ecash screen.
 const ecashBetaLabel =
@@ -485,6 +490,48 @@ class _EcashHomeState extends State<EcashHome> {
                 ),
               ],
             ],
+          ),
+          // Sako (ecash by SMS): only in SABI_SAKO_BETA builds.
+          Consumer(
+            builder: (context, ref, _) {
+              if (!ref.watch(sakoEnabledProvider)) {
+                return const SizedBox.shrink();
+              }
+              final l = AppLocalizations.of(context)!;
+              return Padding(
+                padding: EdgeInsets.only(top: 16.h),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SabiSecondaryButton(
+                            key: const Key('ecash-sako-send'),
+                            label: l.sakoEntrySend,
+                            icon: Iconsax.message,
+                            onPressed: () => _open(const SakoSendScreen()),
+                          ),
+                        ),
+                        SizedBox(width: 10.w),
+                        Expanded(
+                          child: SabiSecondaryButton(
+                            key: const Key('ecash-sako-receive'),
+                            label: l.sakoEntryReceive,
+                            icon: Iconsax.document_download,
+                            onPressed: () => _open(const SakoReceiveScreen()),
+                          ),
+                        ),
+                      ],
+                    ),
+                    TextButton(
+                      key: const Key('ecash-sako-debug'),
+                      onPressed: () => _open(const SakoDebugScreen()),
+                      child: const Text('Sako SMS (debug)'),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           SizedBox(height: 24.h),
           const SabiSectionHeader(title: 'Activity'),

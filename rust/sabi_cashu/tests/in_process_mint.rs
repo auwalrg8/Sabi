@@ -318,3 +318,108 @@ async fn wallet_at(db_path: &str, mint_url: &str, seed: &[u8]) -> SabiCashu {
         .await
         .expect("open wallet")
 }
+
+
+// ---------------------------------------------------------------------------
+// Sako week 4: P2PK lock prototype and DLEQ test vectors.
+// ---------------------------------------------------------------------------
+
+/// Plain GET of the path from the in-process mint (no TLS, Connection: close).
+async fn http_get(base: &str, path: &str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let addr = base.trim_start_matches("http://");
+    let mut stream = tokio::net::TcpStream::connect(addr).await.expect("connect");
+    let req = format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n");
+    stream.write_all(req.as_bytes()).await.expect("write");
+    let mut buf = Vec::new();
+    stream.read_to_end(&mut buf).await.expect("read");
+    let text = String::from_utf8(buf).expect("utf8");
+    let body = text.split("\r\n\r\n").nth(1).expect("body").to_owned();
+    // The mint may answer chunked: keep only the JSON object.
+    let start = body.find('{').expect("json start");
+    let end = body.rfind('}').expect("json end");
+    body[start..=end].to_owned()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn p2pk_locked_token_needs_the_receivers_key() {
+    let url = start_mint().await;
+    let alice = wallet(&url, &ALICE_SEED).await;
+    let bob = wallet(&url, &BOB_SEED).await;
+    let carol = wallet(&url, &CAROL_SEED).await;
+    fund(&alice, 1000).await;
+
+    // Carol is the intended receiver; her key pair exists only in this test.
+    let secret = cdk::nuts::SecretKey::generate();
+    let pubkey = secret.public_key().to_string();
+
+    let plain = alice.send_token(100).await.expect("plain send");
+    let locked = alice
+        .send_token_locked(100, &pubkey)
+        .await
+        .expect("locked send");
+    assert!(locked.starts_with("cashuB"));
+
+    // Measured sizes (lengths only): the token text is never printed.
+    println!(
+        "SAKO_P2PK_SIZES amount=100 plain_chars={} locked_chars={}",
+        plain.len(),
+        locked.len()
+    );
+
+    // Bob does not hold the key: the mint refuses the swap.
+    let err = bob.receive_token(&locked).await.err();
+    assert!(err.is_some(), "a locked token must not redeem without its key");
+    assert_eq!(bob.balance().await.unwrap(), 0);
+
+    // Bob with the WRONG key fails too.
+    let wrong = cdk::nuts::SecretKey::generate().to_secret_hex();
+    assert!(bob.receive_token_with_key(&locked, &wrong).await.is_err());
+    assert_eq!(bob.balance().await.unwrap(), 0);
+
+    // Carol with the right key claims it.
+    let got = carol
+        .receive_token_with_key(&locked, &secret.to_secret_hex())
+        .await
+        .expect("holder redeems");
+    assert_eq!(got, 100);
+    assert_eq!(carol.balance().await.unwrap(), 100);
+
+    // Same token twice: spent.
+    assert!(
+        carol
+            .receive_token_with_key(&locked, &secret.to_secret_hex())
+            .await
+            .is_err()
+    );
+}
+
+/// Writes DLEQ test vectors for the Dart verifier when SAKO_DLEQ_VECTORS_OUT
+/// names a file. The mint is in-process and unbacked, so the tokens are
+/// worth nothing; the cashuB prefix is left off so secret scans stay
+/// meaningful.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn write_dleq_vectors_when_asked() {
+    let Ok(out) = std::env::var("SAKO_DLEQ_VECTORS_OUT") else {
+        return;
+    };
+    let url = start_mint().await;
+    let alice = wallet(&url, &ALICE_SEED).await;
+    fund(&alice, 5000).await;
+
+    let keys = http_get(&url, "/v1/keys").await;
+    let mut cases = Vec::new();
+    for amount in [1u64, 100, 777] {
+        let token = alice.send_token(amount).await.expect("send");
+        let body = token.strip_prefix("cashuB").expect("V4").to_owned();
+        cases.push(format!(
+            r#"{{"name":"in-process mint, {amount} sat","amount":{amount},"token_without_prefix":"{body}"}}"#
+        ));
+    }
+    let note = "Synthetic: tokens from an in-process CDK 0.18.7 mint with a fake Lightning backend. Worthless. Prefix cashuB removed.";
+    let json = format!(
+        r#"{{"_note":"{note}","mint":"{url}","keys_response":{keys},"cases":[{cases}]}}"#,
+        cases = cases.join(",")
+    ) + "\n";
+    std::fs::write(out, json).expect("write vectors");
+}

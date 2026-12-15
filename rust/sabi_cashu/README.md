@@ -250,16 +250,33 @@ What is covered:
     remaining balance, and the restored ecash is spendable; the receiving
     wallet restores too;
   - a token from another mint → `invalidToken`.
+- **Live test-mint check** (`tests/live_test_mint.rs`, 1 test, Sako week 1
+  A3/A7): passes without doing anything unless `SABI_TEST_MINT_URL` is set,
+  and refuses any URL other than `https://testnut.cashudevkit.org`. Uses
+  `from_mnemonic` with a test-only allow-list of just that mint, two fresh
+  generated mnemonics and two SQLite files in a temp dir. Covers balance 0 →
+  mint quote → poll until paid → mint; send 1/10/100/1000/5000 sats and
+  receive each in the second wallet; receiving the same token twice →
+  `tokenAlreadySpent`; melt of a 5-sat fake invoice (the mint's fake
+  backend pays it). Prints only amounts, proof counts, `cashuB` lengths
+  (with and without DLEQ, the latter re-encoded offline through `cdk`) and
+  error codes:
+
+  ```sh
+  SABI_TEST_MINT_URL=https://testnut.cashudevkit.org \
+    cargo test --features unlisted-mints --test live_test_mint -- --nocapture
+  ```
 
 What is **not** covered:
 
-- A real Lightning backend or a real/public mint. The fake backend pays
-  everything instantly and charges no actual Lightning fee. In particular
-  there is **no live test against `https://testnut.cashudevkit.org`** in this
-  crate (the env-gated live test of spec A3 is not implemented here).
+- A real Lightning backend or a real (non-test) mint. The fake backend pays
+  everything instantly and charges no actual Lightning fee. The public test
+  mint is covered only by the env-gated live test above, which CI does not
+  run.
 - Melt payments that stay **pending** or **fail** at the mint (`paid: false`
   path), and CDK's crash recovery of in-flight sagas.
-- Mints with input fees (NUT-02 `input_fee_ppk`); the test mint charges none.
+- Mints with input fees (NUT-02 `input_fee_ppk`) in CI: the in-process mint
+  charges none. (The public test mint charges 100 ppk; the live test sees it.)
 - Quote expiry.
 - Persistence across process restarts with an on-disk database (tests use
   `:memory:`; the file path is just passed through to `cdk-sqlite`).

@@ -544,4 +544,215 @@ class AppLocalizationsPcm extends AppLocalizations {
 
   @override
   String get goodEvening => 'Good evening';
+
+  @override
+  String get sakoSendTitle => 'Send by SMS';
+
+  @override
+  String get sakoReceiveTitle => 'Receive by SMS';
+
+  @override
+  String get sakoBetaBanner => 'Test mode. Test mints and small amounts only.';
+
+  @override
+  String get sakoWarnTitle => 'This is like cash in an envelope';
+
+  @override
+  String get sakoWarnPlain =>
+      'Anyone who reads these texts can spend the ecash before the receiver does.';
+
+  @override
+  String get sakoWarnCarrier =>
+      'Texts are not private. Phone companies and apps with SMS access can read them.';
+
+  @override
+  String get sakoWarnNoUndo => 'Once a text is sent you cannot take it back.';
+
+  @override
+  String get sakoWarnMint =>
+      'Ecash is held by its mint. If the mint disappears, the ecash is lost.';
+
+  @override
+  String get sakoAmountLabel => 'Amount';
+
+  @override
+  String get sakoPhoneLabel => 'Receiver\'s phone number (optional)';
+
+  @override
+  String get sakoPhoneHint => '+234...';
+
+  @override
+  String get sakoModeSingle => 'One text';
+
+  @override
+  String get sakoModeParts => 'Several';
+
+  @override
+  String get sakoOfflineCheckTitle => 'Let the receiver check it offline';
+
+  @override
+  String get sakoOfflineCheckHint =>
+      'Adds proof that the mint signed it. Makes the text longer.';
+
+  @override
+  String sakoLimitNote(int sats) {
+    return 'Beta limit: $sats sats per send.';
+  }
+
+  @override
+  String sakoLimitExceeded(int sats) {
+    return 'That is over the beta limit of $sats sats.';
+  }
+
+  @override
+  String sakoSegments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This will be $count text messages.',
+      one: 'This will be 1 text message.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sakoPrepare => 'Prepare texts';
+
+  @override
+  String get sakoUnderstandTitle => 'Before you send';
+
+  @override
+  String get sakoUnderstandBody =>
+      'You are about to make a plain ecash token and put it in a text. Send only small amounts to a number you trust, and ask the receiver to claim it right away.';
+
+  @override
+  String get sakoUnderstandConfirm => 'I understand, create the texts';
+
+  @override
+  String sakoSendPart(int n, int total) {
+    return 'Send part $n of $total';
+  }
+
+  @override
+  String get sakoSendOne => 'Send the text';
+
+  @override
+  String get sakoDidYouSend => 'Did you press Send in your SMS app?';
+
+  @override
+  String get sakoYesSent => 'Yes, I sent it';
+
+  @override
+  String get sakoNotSent => 'No, try again';
+
+  @override
+  String get sakoCopy => 'Copy';
+
+  @override
+  String get sakoShare => 'Share';
+
+  @override
+  String get sakoCopyAll => 'Copy all';
+
+  @override
+  String get sakoShareAll => 'Share all';
+
+  @override
+  String get sakoAllSent =>
+      'All texts sent. Ask the receiver to claim the ecash.';
+
+  @override
+  String get sakoDone => 'Done';
+
+  @override
+  String get sakoCancel => 'Cancel';
+
+  @override
+  String get sakoStopped =>
+      'Stopped. Anyone who already has a part can still claim it.';
+
+  @override
+  String get sakoPartSent => 'Sent';
+
+  @override
+  String get sakoPartOpened => 'Opened';
+
+  @override
+  String get sakoPartWaiting => 'Not sent';
+
+  @override
+  String get sakoPaste => 'Paste from clipboard';
+
+  @override
+  String get sakoReceiveHint =>
+      'Paste the text you received, or open the link in it.';
+
+  @override
+  String sakoPartsProgress(int have, int total, String missing) {
+    return 'Have $have of $total. Missing: $missing.';
+  }
+
+  @override
+  String get sakoClaim => 'Claim';
+
+  @override
+  String get sakoKeepForLater => 'Keep for later';
+
+  @override
+  String sakoClaimedSats(int sats) {
+    return 'Claimed $sats sats.';
+  }
+
+  @override
+  String get sakoWaitingTitle => 'Waiting to be claimed';
+
+  @override
+  String get sakoTryNow => 'Try now';
+
+  @override
+  String get sakoDelete => 'Delete';
+
+  @override
+  String get sakoMint => 'Mint';
+
+  @override
+  String get sakoWorth => 'Worth (as the token says)';
+
+  @override
+  String get sakoCheckedOffline => 'Signed by the mint (checked offline)';
+
+  @override
+  String get sakoNotChecked => 'Not checked offline';
+
+  @override
+  String get sakoCheckFailed => 'Failed the offline check. Do not claim.';
+
+  @override
+  String get sakoReceiveWarn =>
+      'Claim only from people you trust. Texts can be forged, and only the mint can say if ecash is still unspent.';
+
+  @override
+  String get sakoUnknownMint =>
+      'This mint is not in your list. It will not be claimed until you add it.';
+
+  @override
+  String get sakoStatusWaiting => 'Waiting for a connection';
+
+  @override
+  String get sakoStatusNeedsMint => 'Its mint is not in your list';
+
+  @override
+  String get sakoStatusBlocked => 'Over the beta cap';
+
+  @override
+  String get sakoStatusRejected => 'Not valid';
+
+  @override
+  String get sakoNothingYet => 'Nothing waiting.';
+
+  @override
+  String get sakoEntrySend => 'Send by SMS';
+
+  @override
+  String get sakoEntryReceive => 'Receive by SMS';
 }

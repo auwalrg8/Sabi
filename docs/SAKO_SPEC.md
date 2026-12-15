@@ -50,18 +50,18 @@ Sako is **not**:
 
 ---
 
-## 3. Decisions in this spec (all open until Auwal approves)
+## 3. Decisions in this spec (D1, D2 and D8 decided on 15 Dec 2026; the rest open until Auwal approves)
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **No SMS permissions, ever, in the Play build.** Send by pre-filled `sms:` intent; receive by tapping a link, "Share to Sabi", or paste. | Play restricts `READ_SMS`/`RECEIVE_SMS`/`SEND_SMS` and names intents as the alternative. Sabi plans a Play listing. |
-| D2 | **Plain bearer token is the v1 baseline; encryption is an add-on that needs the receiver's public key.** A phone number is not a key. | The 8-week plan says "encrypted to the receiver", but a sender who only has a phone number has nothing to encrypt to. See 6.2 for how a NUT-18 payment request solves it. |
+| D1 | **DECIDED 15 Dec 2026 (section 13 q2).** **No SMS permissions, ever, in the Play build.** Send by pre-filled `sms:` intent; receive by tapping a link, "Share to Sabi", or paste. | Play restricts `READ_SMS`/`RECEIVE_SMS`/`SEND_SMS` and names intents as the alternative. Sabi plans a Play listing. |
+| D2 | **DECIDED 15 Dec 2026 (section 13 q3): v1 sends plain tokens with strong warnings and small limits; locked tokens in week 4.** **Plain bearer token is the v1 baseline; encryption is an add-on that needs the receiver's public key.** A phone number is not a key. | The 8-week plan says "encrypted to the receiver", but a sender who only has a phone number has nothing to encrypt to. See 6.2 for how a NUT-18 payment request solves it. |
 | D3 | **Compact binary encoding ("Sako payload") plus a raw fallback** that just carries the standard `cashuB` string. The compact form must convert back to a byte-for-byte-valid token, or the encoder falls back to raw. | A standard `cashuB` token with one proof is already over one SMS (222 characters, measured on a synthetic token). Compaction saves roughly a third (section 4.3). |
 | D4 | **Pure-Dart package `sako`** with no Flutter and no cdk-dart dependency. Sabi adapts it to cdk-dart. | Other wallets, servers and CLIs can use it; no native build needed to test. |
 | D5 | **Start on pre-v3 keysets (what mints serve today) and carry v3 spend-info opaquely.** Never rewrite fields the codec does not understand. | The NUTs are moving; raw fallback keeps unknown tokens intact. |
 | D6 | **Whitelisted mints for received tokens.** An unknown mint's token is shown as "worth unknown" and cannot be auto-claimed. | Otherwise "you received 50,000 sats" from a worthless mint is a scam. |
 | D7 | **Caps are not set in this spec.** The per-user ecash cap is still Auwal's decision and must not be hard-coded as a guess. Week 1 uses only the test mint. | `docs/CASHU_PLAN.md` and the Notion brief. |
-| D8 | Name: **Sako** (package, repo `auwalrg8/sako`). Auwal to confirm the Hausa meaning and spelling (`saƙo`, "message") as a native speaker before it goes public. | Not confirmed by anyone yet. |
+| D8 | **DECIDED 15 Dec 2026 (section 13 q1):** Name: **Sako** (package, repo `auwalrg8/sako`), Hausa `saƙo`, "message". Final. | Confirmed by Auwal. |
 
 ---
 
@@ -79,7 +79,7 @@ Sako is **not**:
 
 Cashu amounts are made of power-of-two proofs, so a token carries at least one proof per set bit in the amount (1000 = 512+256+128+64+32+8, so at least 6 proofs; the worst case below 100,000 is 16 proofs). Each proof carries a 32-byte random secret and a 33-byte signature. That is incompressible, so size grows roughly linearly with proof count.
 
-Measured on **synthetic** tokens (random bytes in the real NUT-00 V4 structure, mint URL `https://mint.example.com`, one keyset, no memo, no DLEQ), computed with a script on 8 Dec 2026. These must be re-measured on real tokens from the test mint in week 1 (acceptance criterion A7):
+Measured on **synthetic** tokens (random bytes in the real NUT-00 V4 structure, mint URL `https://mint.example.com`, one keyset, no memo, no DLEQ), computed with a script on 8 Dec 2026. These must be re-measured on real tokens from the test mint in week 1 (acceptance criterion A7); **the real measurements are in Appendix A** (15 Dec 2026):
 
 | Proofs | Standard `cashuB` chars | SMS segments | Sako compact chars (incl. header) | SMS segments | With DLEQ proofs (offline check), chars | SMS segments |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -135,7 +135,7 @@ SAKO1.<id>.<i>.<n>.<chunk>
 
 Two sending modes (the user never has to pick; the app decides and shows the segment count):
 
-- **Mode L (link, preferred when the site is ready):** one message containing a link `https://sabiwallet.online/s#SAKO1.<id>.1.1.<chunk>`. The part after `#` is never sent to the web server. If Sabi is installed the Android App Link opens it directly; if not, the page explains how to get a Cashu wallet. Requires `assetlinks.json` on the site (the landing-page repo, currently blocked on repo access) and a test that the SMS app keeps and linkifies a long URL **(unverified)**. Some phones or carriers may warn about links in unknown texts **(unverified)**.
+- **Mode L (link, preferred when the site is ready):** one message containing a link `https://<new-domain>/s#SAKO1.<payload>.<fcs>` (**domain pending**: `sabiwallet.online` and `sabiwallet.xyz` are not being renewed; the new domain is chosen in January 2027, see `docs/SAKO_APPLINKS_PENDING.md`). The part after `#` is never sent to the web server. If Sabi is installed the Android App Link opens it directly; if not, the page explains how to get a Cashu wallet. Requires `assetlinks.json` on the site (the landing-page repo, currently blocked on repo access) and a test that the SMS app keeps and linkifies a long URL **(unverified)**. Some phones or carriers may warn about links in unknown texts **(unverified)**.
 - **Mode T (plain text):** the frame as text, one long message. This always works with paste. If a phone converts it to MMS or truncates it, fall back to **Mode P**.
 - **Mode P (parts):** `n` separate texts, each one segment. The app opens the SMS app once per part with the next part ready (the user presses Send each time) and tracks "part 2 of 4 sent". Worst for UX, best for reliability.
 
@@ -244,7 +244,7 @@ A NUT-18 request carries `t: [Transport]`. This proposes a new transport type:
 | Need | Approach | Permission | Notes |
 |---|---|---|---|
 | Send | `ACTION_SENDTO` with `sms:+234…` and the text (Flutter: `url_launcher` with an `sms:` URI, or a tiny platform channel using the `sms_body` extra) | none | The user presses Send in their own SMS app. Play's policy page lists the SMS intent as the way to "initiate a text message" without sensitive permissions. |
-| Receive: link | Android App Link (`https://sabiwallet.online/s#…`, `autoVerify`) → opens Sabi | none | Needs `/.well-known/assetlinks.json` on the site. Falls back to the browser page if Sabi is missing. **Unverified:** whether every SMS app linkifies a long URL. |
+| Receive: link | Android App Link (`https://<new-domain>/s#…`, `autoVerify`; domain pending) → opens Sabi | none | Needs `/.well-known/assetlinks.json` on the site. Falls back to the browser page if Sabi is missing. **Unverified:** whether every SMS app linkifies a long URL. |
 | Receive: share/copy | `ACTION_SEND` text/plain intent filter and a clipboard check on app resume | none | Foreground only. |
 | Receive: paste/scan | in-app | none (camera already requested for QR) | Works for any channel, not only SMS. |
 | Choose recipient | existing contacts access (`READ_CONTACTS` is already in the manifest) | already declared | Contacts permission is also sensitive; keep it optional, allow typing a number. |
@@ -284,7 +284,7 @@ final msg = enc.encodeToken(
 );
 msg.segmentCount;                  // how many SMS segments this costs
 msg.frames;                        // List<String>: ready-to-send texts (1 or n)
-msg.linkFor(Uri.parse('https://sabiwallet.online/s'));  // Mode L
+msg.linkFor(Uri.parse('https://<new-domain>/s'));  // Mode L (domain pending)
 
 // 2. Decode / reassemble (one text at a time, any order)
 final asm = SakoAssembler();
@@ -320,7 +320,7 @@ Where cdk-dart fits: Sabi's adapter calls `Token.decode(...).encode()` to get th
 
 - Existing: `lib/features/cashu/domain/cashu_wallet.dart` (abstract `CashuWallet`), `data/fake_cashu_wallet.dart`, `presentation/providers/cashu_providers.dart` (always the fake today), `presentation/screens/ecash_beta_screen.dart`, `lib/config/feature_flags.dart` (`SABI_ECASH_BETA`, off by default), tests in `test/cashu/`.
 - Week 1 adds `CdkCashuWallet` behind the same flag (see `docs/SAKO_CLAUDE_CODE_WEEK1.md`). `FakeCashuWallet` stays for UI tests.
-- Weeks 3 to 5 add `lib/features/cashu/sako/` (adapter, send and claim screens, link handler) and the Android manifest entries for the App Link and the share filter. No SMS permission is added.
+- Weeks 3 to 5 add `lib/features/sako/` (a feature folder of its own; week 3 put the URI builder, send flow, inbound router, controllers and platform bridge there; week 5 adds the styled send and claim screens) and the Android manifest entries for the App Link and the share filter. No SMS permission is added.
 
 ---
 
@@ -338,6 +338,19 @@ The plan dates run Monday to Sunday and weeks 2 and 3 fall over the holidays. Au
 | 6 | 18 to 24 Jan | Go public **only with Auwal's OK**: NUT pull request on `cashubtc/nuts`, and if maintainers agree a cdk PR for the transport type; publish `sako` 0.1 on pub.dev. | PRs, pub.dev release |
 | 7 | 25 to 31 Jan | Field test with volunteers (BitDevs Kaduna) on low-data phones: delivery, segment limits, MMS conversion, App Link behaviour. Publish only measured results. | Test report |
 | 8 | 1 to 7 Feb | Docs, example app, demo video, announcement drafts (drafts only), grant evidence pack for Btrust (applications reopen January 2027) and OpenSats (around Feb 2027). | Launch kit |
+
+**Week 2 status (15 Dec 2026, branch `sako/core-and-flows`).** `packages/sako` 0.1 exists (pure Dart, no runtime dependencies, not published). It implements sections 4.3 and 4.4 with the changes listed in its `README.md` ("Differences from the week 1 spec"): CRC-32 payload and CRC-16 frame checksums, a one-frame form `SAKO1.<payload>.<fcs>`, parts of at most 153 characters, DLEQ stripped by default, exact-string round trip or raw fallback. On tokens shaped like the real Appendix A tokens it measured 153 characters (1 SMS) for 1 proof, 593 (4 SMS) for 6 and 769 (6 SMS) for 8. The sealing decision is in `docs/SAKO_SEALING.md`: plain tokens in v1, P2PK locking with a compact encoding recommended for week 4. App code does not use the package yet.
+
+**Week 3 status (15 Dec 2026, branch `sako/core-and-flows`, done ahead of the plan dates).** What exists and was checked on this Linux box (no phone, no Mac):
+
+- `lib/features/sako/`, all behind a new compile-time flag `FeatureFlags.sakoBeta` (`--dart-define=SABI_SAKO_BETA=true`, off by default). The old `SABI_ECASH_BETA` flag no longer exists (Ecash shipped to everyone in 1661c6b0), so Sako has its own.
+- `sms:` URI builder (Android `sms:<n>?body=`, iOS `sms:<n>&body=`, strict percent-encoding), a "Send part 2 of 4" state machine, copy (sensitive clipboard, cleared after 60 s) and share fallbacks per part and for the whole block, through `url_launcher` and `share_plus`. No SMS permission and no SMS code (a test scans every manifest and the Kotlin, Swift and Dart sources).
+- One inbound router for links, Android shares and the clipboard/paste field. It tracks any number of partial transfers ("Have 2 of 4, missing 3 and 4") in `shared_preferences` with a 3-day expiry, and reports damaged, conflicting and mixed-up parts. A complete token is never written to storage. Claiming happens only on a tap, through the existing `EcashService.redeemToken`, which keeps the allow-list, cap and history.
+- Riverpod `SakoSendController` and `SakoReceiveController` for the week 5 screens, plus a plain debug screen on the Ecash screen (flag on only).
+- Android: a disabled-by-default `SakoInboundActivity` with the share filter, a `sako:` scheme filter and an https App Link filter whose host is one placeholder (`sako-app-link-host.invalid`). Flag-on builds enable it at runtime. iOS: `sako:` URL scheme only. `flutter build apk --debug` passes and the merged manifest has no SMS/MMS permission.
+- Test matrix template across SMS apps: `docs/SAKO_TEST_MATRIX.md` (every cell NOT TESTED).
+
+Not done, and needs a real phone or the domain: every row of the test matrix (prefill limits, newlines, link detection, splitting, MMS conversion, long-press copy, share to Sabi); whether the trampoline brings the existing Sabi task forward on real launchers; App Link verification (no domain; `assetlinks.json` template in `docs/SAKO_APPLINKS_PENDING.md`); iOS Universal Links and the share extension (deferred); the iOS Swift changes were not compiled (no Mac). The spec's "clipboard check on resume" prompt (5.2) is week 5 UI: the controller reads the clipboard only when asked.
 
 Known schedule risks: the cdk-dart native-assets build may not work cleanly with Flutter 3.38.3 and the existing Breez native build (week 1 spike); the 16 KB issue may force a source build; upstream maintainers may prefer a different design (the week 1 question lowers that risk); a solo maintainer over the holidays.
 
@@ -358,6 +371,42 @@ Week 1 delivers real Cashu in Sabi (the foundation) plus this spec. It does **no
 - A7. **Real token sizes** (replacing the synthetic table in section 4.2): a test or script prints, for amounts 1, 10, 100, 1000 and 5000 sats from the test mint, the proof count and the length of the `cashuB` string, with and without DLEQ proofs if cdk-dart returns them. Paste the results into this spec's Appendix A in the same PR.
 - A8. No keys, seeds, tokens, mnemonics, `.env` or config files are committed; a staged-diff scan is clean (step 8 of the prompt).
 
+**Status on 15 Dec 2026 (branch `sako/week-1`).** The A criteria were written before the Ecash branch existed. That branch already ships a real CDK wallet (Rust crate `rust/sabi_cashu` on CDK 0.18.7, bridged with flutter_rust_bridge), so the owner decided to keep it and not add cdk-dart. Details and numbers: `docs/CASHU_PLAN.md`, "Phase 2 results, week 1".
+
+- [ ] A1 **Changed.** No cdk-dart dependency and no Dart SDK raise (cdk-dart was evaluated and is not needed). `flutter pub get`, `flutter analyze --no-fatal-infos` (0 errors, 0 warnings, 4 infos) and `flutter test` (725 passed, 5 skipped, 0 failed) pass on Flutter 3.41.9 / Dart 3.11.5. CI's Flutter pin was not changed or re-checked here.
+- [x] A2 **Satisfied by existing code, with a change.** `CdkCashuWallet implements CashuWallet` exists and `FakeCashuWallet` remains for tests. The `SABI_ECASH_BETA` flag no longer exists: the Ecash commit made ecash visible to everyone with a "Show Ecash" setting to hide it, so "off by default" no longer holds.
+- [x] A3 **Met** by `rust/sabi_cashu/tests/live_test_mint.rs` (skipped unless `SABI_TEST_MINT_URL` is set; refuses any mint but the test mint): mint quote, paid, mint; send; receive in a second wallet; the same token received twice fails (`tokenAlreadySpent`); melt of a 5-sat test invoice paid. The test uses its own allow-list of only the test mint. **Changed:** the app's allow-list is no longer "only the test mint"; it holds three built-in real mints (Minibits the default) plus user-added mints (see `docs/CASHU.md`).
+- [x] A4 **Satisfied by existing code.** Separate generated 12-word mnemonic in secure storage (`sabi_ecash_beta_mnemonic_v1`), never the Breez mnemonic, never logged; no derivation from the main seed.
+- [x] A5 **Met, adapted.** The library is `libsabi_cashu_ffi.so`, not `libcdk_ffi_dart.so`. Debug APK size with and without, library size, build time and `readelf -lW` alignment are in `docs/CASHU_PLAN.md`. Signed release size: TODO for Auwal.
+- [x] A6 **Changed.** `docs/CASHU_PLAN.md` keeps the flutter_rust_bridge plan (it is what shipped) and records why cdk-dart was not adopted, the CDK version (0.18.7) and the open items. The NUT commit targeted is not recorded (CDK 0.18.7 is the pin).
+- [x] A7 **Met.** Real sizes from the test mint, with and without DLEQ, are in Appendix A.
+- [x] A8 **Met.** The step 8 staged-diff scan was run before every commit and was clean.
+
+**W3. Week 3 status (Android and iOS flows), 15 Dec 2026**
+
+- [x] `sms:` send with a pre-filled body on Android and iOS, no SMS permission, one launch per part, copy and share fallbacks. Unit-tested; **not tried in any SMS app**.
+- [x] Share filter (`ACTION_SEND text/plain`), `sako:` links and paste all go through one router with persisted, expiring partial transfers, and claim through the existing ecash service. Unit-tested with the fake wallets and synthetic tokens; **not tried on a device**.
+- [ ] App Link: filter in place with a placeholder host; **blocked on the new domain** (January 2027) and `assetlinks.json`.
+- [ ] iOS: `sako:` scheme only; Universal Links pending the domain; share extension deferred; Swift **not compiled here**.
+- [ ] Test matrix: template only, nothing measured (`docs/SAKO_TEST_MATRIX.md`).
+- [x] With `SABI_SAKO_BETA` off the app behaves as before: no Sako UI, the Android entry point stays disabled, and no inbound text is read (tests).
+
+**W4. Week 4 status (offline safety), 15 Dec 2026, branch `sako/offline-and-screens`**
+
+- [x] **Pending until online.** A complete token that cannot be claimed (offline, mint down, mint not in the list, over the beta cap) is saved encrypted in the platform keystore (`flutter_secure_storage`, never `shared_preferences`, never logged) and shown in the receive state without its token text. A claimer retries with backoff (30 s, 1 min, 2 min, up to 1 h) at app start, every minute and when the app comes back to the front, through the existing `EcashService.redeemToken` (allow-list and cap apply). Already spent is dropped; invalid tokens are marked rejected and never retried; a token from an unlisted mint waits until the user adds the mint. No connectivity plugin was added. The user can delete any saved token. Unit-tested with stubs; **not tried on a phone or with a real flaky network**.
+- [x] **Offline DLEQ check (NUT-12).** Pure Dart (pointycastle, no bridge regeneration): `SakoDleqVerifier` checks each proof's DLEQ against mint keys cached while online (`GET /v1/keys`, refreshed every 6 hours for the user's mints). Results are valid, invalid (the token is refused and not claimed) or unverifiable (no DLEQ, no cached keys, unreadable); unverifiable is not treated as fraud. Verified against tokens and keys produced by CDK 0.18.7 from an in-process mint (`test/sako/vectors/dleq_inprocess.json`), plus tampered proofs, wrong keys, stripped tokens and the NUT-00 hash_to_curve vector. This proves the mint signed the proofs, not that they are unspent. Strip-by-default stays: a sender only includes DLEQ if the user chooses "verifiable offline" (the week 5 screen offers that switch).
+- [~] **Locking prototype.** Rust-level only (see docs/SAKO_SEALING.md section 6): lock to a public key and claim with the key, tested against an in-process CDK mint. NUT-18 request parser done. **Not in the Dart app**, and the key-management question is open for Auwal.
+- [x] **NUT-18 sms transport text**: `docs/SAKO_NUT_DRAFT.md`, documentation only, **not posted anywhere**.
+
+**W5. Week 5 status (screens), 15 Dec 2026, branch `sako/offline-and-screens`**
+
+- [x] **Send by SMS** and **Receive by SMS** screens in the ecash area (`lib/features/sako/presentation/sako_send_screen.dart`, `sako_receive_screen.dart`), in the redesign style (dark canvas, white primary buttons, orange only for sats, `showSabiBottomSheet`, `SabiPrimaryButton`). Entry buttons on the ecash beta screen, only when `SABI_SAKO_BETA` is on.
+- [x] **Strong plain-token warning** on every send: the text is bearer money, anyone who reads it can spend it, and it is sent to a test mint only. Paste and share paths on receive show the amount and mint before anything is claimed.
+- [x] **Strings:** 61 `sako*` keys in English. Hausa and Yoruba entries are **English placeholders** flagged `TODO(l10n)` in the ARB descriptions, not translations. Review list: `docs/SAKO_L10N_REVIEW.md`.
+- [x] **Send cap placeholder:** `lib/config/sako_limits.dart`, `SakoLimits.maxSendSats = null`. Unset, so only the existing ecash beta cap applies. **Auwal sets the number** (question 4).
+- [x] Tests: widget tests for both screens and for the limit; test mints only.
+- [ ] Not done: anything on a real phone, real SMS apps, real mints, iOS compile.
+
 **B. Spec and questions (this PR)**
 
 - B1. Auwal has read `docs/SAKO_SPEC.md` and answered the questions in section 13, or says "go with defaults".
@@ -367,26 +416,38 @@ Week 1 delivers real Cashu in Sabi (the foundation) plus this spec. It does **no
 
 ## 13. Open questions for Auwal
 
-1. Confirm the Hausa meaning and spelling of "Sako" (`saƙo`, "message") and that the name is final. (D8)
-2. OK with an **intents-only** design for v1 (no SMS permissions), accepting that receiving needs a tap, share or paste and never automatic detection? (D1)
-3. Should v1 ship **plaintext tokens with strong warnings and small caps**, with sealing/locking as week 4 work? (D2)
+Questions 1 to 3 were answered by the owner; 4 to 8 are still open.
+
+1. **DECIDED (15 Dec 2026):** the name is **Sako** (Hausa `saƙo`, "message"), final. (D8)
+2. **DECIDED (15 Dec 2026):** v1 uses **intents only, with no SMS permissions**. Receiving is by tapping a link, sharing to the app or pasting; there is no automatic detection. (D1)
+3. **DECIDED (15 Dec 2026):** v1 sends **plain tokens with strong warnings and small limits**; locked tokens are planned for week 4. (D2)
 4. The per-user ecash cap: Auwal's number, set before any real-mint beta (week 5). (D7)
 5. Which third-party mint(s) to allow-list for the real beta: needs reading their track record and terms; none are chosen here.
 6. Are you comfortable posting the upstream question yourself (7.1), or want it as an X/Nostr draft instead?
-7. Let the site's `assetlinks.json` be added to the landing-page repo (blocked on repo access today).
+7. `assetlinks.json` (and the iOS `apple-app-site-association`) for the **new** domain chosen in January 2027; `sabiwallet.online` and `sabiwallet.xyz` are not being renewed. Templates and the change list: `docs/SAKO_APPLINKS_PENDING.md`.
 8. Legal: a Nigeria check is still needed before any real-money beta (not researched here).
 
 ---
 
-## Appendix A: measured token sizes (to be filled in week 1)
+## Appendix A: measured token sizes (measured 15 Dec 2026)
+
+**(measured)** with `rust/sabi_cashu/tests/live_test_mint.rs` against the test mint `https://testnut.cashudevkit.org` (cdk-mintd 0.18.0; wallet: `sabi_cashu` on CDK 0.18.7, `send_token` with CDK's default `SendOptions`). The test printed only proof counts and string lengths. The mint's active `sat` keyset has denominations 1 to 2^31 and charges `input_fee_ppk` 100.
 
 | Amount (sats) | Proofs | `cashuB` chars | With DLEQ chars | Notes |
 |---:|---:|---:|---:|---|
-| 1 | | | | |
-| 10 | | | | |
-| 100 | | | | |
-| 1000 | | | | |
-| 5000 | | | | |
+| 1 | 1 | 238 | 382 | The second wallet could **not** receive it: the mint's input fee (rounded up to 1 sat) eats the whole token. |
+| 10 | 2 | 386 | 674 | Received 9 sats (1 sat input fee). |
+| 100 | 3 | 538 | 970 | Received 99 sats. |
+| 1000 | 6 | 994 | 1858 | Received 999 sats. |
+| 5000 | 8 | 1298 | 2450 | Received 4999 sats. 8 proofs, not the minimum 5 (4096+512+256+128+8): CDK sent proofs the wallet already held. |
+
+How to read the columns:
+
+- **With DLEQ** is the token exactly as `send_token` returns it today. CDK 0.18.7 keeps the mint's DLEQ proofs on every proof and puts them in the token; it has no send option to leave them out, and `sabi_cashu` exposes none.
+- **`cashuB` chars** (without DLEQ) is the same token re-encoded offline through `cdk` (`TokenV4`, every proof's `dleq` set to `None`), measured in the test. That token was not itself sent or received.
+- Every proof's DLEQ added exactly 144 characters (108 bytes) in every row.
+
+Compared with the synthetic table in section 4.2: without DLEQ the real tokens are only slightly bigger (238 vs 222 chars for 1 proof, 1298 vs 1244 for 8 proofs), mostly because the test mint's URL is longer than `https://mint.example.com`. With DLEQ the synthetic column underestimated: real DLEQ tokens are about 1.6 to 1.9 times the size without (2450 vs 1793 chars for 8 proofs), and because CDK includes DLEQ by default, a Sako sender has to strip it on purpose to get the section 4.2 "no DLEQ by default" sizes. Proof counts can also exceed the set bits of the amount (5000 sats gave 8 proofs), and with a fee-charging mint a 1-sat token is not receivable at all unless the sender adds the fee.
 
 ## Appendix B: sources
 
