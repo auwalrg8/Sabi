@@ -1,0 +1,82 @@
+term,category,arb_key_count,arb_keys,hardcoded_count,example_english,hausa,yoruba,igbo,pidgin,review_status,notes
+Bitcoin,Bitcoin,10,welcomeDescription bitcoin bitcoinAddress onchainBitcoin bitcoinDeposits staticBitcoinAddress onchainDepositsInfo enterBitcoinAddress bitcoinPayment recoverableFundsBody,35,Keep your Bitcoin safe. Nobody can block your money or freeze your account.,,,,,not started,
+BTC,Bitcoin,0,,2,${_satsToBTC(widget.balanceSats)} BTC,,,,,not started,"Ticker, usually kept as is"
+sats,Bitcoin,4,sats recoverableFundsBody stableBalanceFailedRetry stableBalanceFailedNoRetry,49,sats,,,,,not started,Short for satoshis; often kept as is
+wallet,Bitcoin,9,appTitle backupWallet switchWallet createNewWallet restoreWallet exitWallet exitWalletConfirm recoverableFundsBody navWallet,71,Sabi Wallet,,,,,not started,
+balance,Wallet,6,totalBalance insufficientBalance fundsAutoClaimedToBalance walletSyncErrorTitle walletBalanceMayBeStale recoverableFundsBody,31,Total Balance,,,,,not started,
+send,Wallet,3,send shareImageSubtitle sharePdfSubtitle,23,Send,,,,,not started,
+receive,Wallet,1,receive,24,Receive,,,,,not started,
+payment,Wallet,9,receivedPayment sentPayment paymentSuccess paymentFailed paymentPending paymentSentHeadline paymentReceived paymentSent bitcoinPayment,48,Received Payment,,,,,not started,
+transaction,Wallet,4,transactionLimit transactionTime refundBroadcast transactionSpeed,19,Transaction Limit,,,,,not started,
+amount,Wallet,5,enterAmount amount customAmount depositAmount recoverableFundsBody,24,Enter Amount,,,,,not started,
+address,Bitcoin,7,enterRecipient bitcoinAddress invalidAddress staticBitcoinAddress reusableAddress enterBitcoinAddress recoverableFundsBody,56,Enter recipient address or invoice,,,,,not started,
+Bitcoin address,Bitcoin,4,bitcoinAddress staticBitcoinAddress enterBitcoinAddress recoverableFundsBody,14,Bitcoin Address,,,,,not started,
+on-chain,Bitcoin,3,onchainBitcoin allDepositsClaimedDesc onchainDepositsInfo,16,On-chain Bitcoin,,,,,not started,
+deposit,Bitcoin,4,claimDeposit refundDeposit depositAmount depositClaimedSuccess,6,Claim Deposit,,,,,not started,
+claim,Bitcoin,4,claimDeposit claimFee feeExceeded claimFailed,20,Claim Deposit,,,,,not started,
+unclaimed,Bitcoin,1,unclaimedDeposits,1,Unclaimed Deposits,,,,,not started,
+confirmations,Bitcoin,1,depositsRequireConfirmations,2,Deposits are usually credited after 3 confirmations (~30 min),,,,,not started,
+pending,Wallet,4,pending paymentPending pendingDeposits noPendingDeposits,12,Pending,,,,,not started,
+fee,Bitcoin,3,networkFee claimFee feeExceeded,24,Network Fee,,,,,not started,
+network fee,Bitcoin,1,networkFee,8,Network Fee,,,,,not started,
+recovery phrase,Security,1,recoveryPhrase,23,Recovery Phrase,,,,,not started,Also called seed phrase in the app
+seed phrase,Security,3,seedPhrase writeDownSeedPhrase verifySeedPhrase,3,Seed Phrase,,,,,not started,
+backup,Security,1,backupWallet,7,Backup Wallet,,,,,not started,
+back up,Security,0,,7,Back up recovery words,,,,,not started,
+restore,Security,2,restore restoreWallet,14,Restore,,,,,not started,
+recover,Security,2,recoverableFundsTitle recoverFundsAction,7,Funds to recover,,,,,not started,
+PIN,Security,0,,35,Enter your PIN to unlock your wallet,,,,,not started,
+biometric,Security,1,biometric,3,Biometric,,,,,not started,
+fingerprint,Security,0,,2,You'll unlock with your PIN or fingerprint first.,,,,,not started,
+private key,Security,0,,22,Nostr Private Key (nsec),,,,,not started,
+public key,Security,0,,16,Nostr Public Key (npub),,,,,not started,
+Lightning,Lightning,2,lightning lightningNetwork,55,Lightning,,,,,not started,
+Lightning Network,Lightning,1,lightningNetwork,0,Lightning Network,,,,,not started,
+invoice,Lightning,6,invoice enterRecipient createInvoice generateInvoice shareInvoice invalidInvoice,29,Invoice,,,,,not started,
+Lightning invoice,Lightning,0,,8,That is not a valid Lightning invoice with an amount.,,,,,not started,
+Lightning address,Lightning,0,,16,Copy Lightning address,,,,,not started,
+QR code,Wallet,0,,3,Could not draw QR code,,,,,not started,
+scan,Wallet,2,scanQR scan,10,Scan QR,,,,,not started,
+paste,Wallet,1,paste,21,Paste,,,,,not started,
+memo,Wallet,1,memo,0,Memo,,,,,not started,
+note,Wallet,0,,5,"Note (optional, public in the zap)",,,,,not started,
+ecash,Cashu,0,,59,Sabi ecash withdrawal,,,,,not started,
+Cashu,Cashu,0,,4,Cashu mints,,,,,not started,"Protocol name, usually kept as is"
+mint,Cashu,0,,61,Paying the mint,,,,,not started,Cashu mint: the service that holds the bitcoin behind ecash
+token,Cashu,0,,16,That is not a valid ecash token for this wallet.,,,,,not started,"Cashu token or meter token, check context"
+DLEQ,Cashu,0,,1,DLEQ proofs,,,,,not started,Technical term
+custodial,Cashu,0,,1,Ecash is in beta and custodial to the mint: the mint holds the sats. Keep amounts small.,,,,,not started,
+Stable Balance,Stable,0,,6,Ecash and Stable Balance,,,,,not started,Sabi feature name
+USDB,Stable,0,,14,USDB,,,,,not started,"Ticker, kept as is"
+dollar,Money,0,,2,"Bitcoin you receive will be converted to USDB, a dollar stablecoin, so its value doesn't move with the Bitcoin price. Your balance will show in USDB.",,,,,not started,
+Naira,Money,0,,2,Naira (NGN),,,,,not started,
+NGN,Money,0,,2,Naira (NGN),,,,,not started,"Currency code, kept as is"
+Nostr,Nostr,0,,36,Nostr,,,,,not started,"Protocol name, usually kept as is"
+npub,Nostr,0,,4,Nostr Public Key (npub),,,,,not started,"Nostr public key prefix, kept as is"
+nsec,Nostr,0,,3,Nostr Private Key (nsec),,,,,not started,"Nostr private key prefix, kept as is"
+zap,Nostr,0,,3,Pay / Zap seller,,,,,not started,
+relay,Nostr,0,,1,People may not be able to message you unless you publish a DM relay list with another Nostr app. A list already published is not deleted.,,,,,not started,
+profile,Nostr,2,profile editProfile,17,Profile,,,,,not started,
+marketplace,Trade,0,,5,"Sabi is a Bitcoin wallet for everyday payments: Lightning, on-chain, stable dollars, bills and a Nostr marketplace. Your keys stay on your phone.\n\nVersion ${AppInfo.version} (${AppInfo.build})",,,,,not started,
+Trade,Trade,1,navTrade,1,Trade,,,,,not started,Bottom tab name
+listing,Trade,0,,35,Listing removed by seller,,,,,not started,
+seller,Trade,0,,19,Listing removed by seller,,,,,not started,
+P2P,Trade,0,,2,P2P Trading,,,,,not started,
+verified,Verification,0,,8,Verified payee,,,,,not started,
+payee,Verification,0,,6,Verified payee,,,,,not started,Branta payee verification
+Branta,Verification,0,,10,"Checks payees with Branta, a third-party service",,,,,not started,"Company name, kept as is"
+quantum,Security,0,,5,Quantum exposure check,,,,,not started,Quantum exposure check
+exposure,Security,0,,11,Quantum exposure check,,,,,not started,
+xpub,Security,0,,7,"Private keys are never accepted. Use an address, xpub or public descriptor instead.",,,,,not started,"Technical term, kept as is"
+descriptor,Security,0,,5,"Private keys are never accepted. Use an address, xpub or public descriptor instead.",,,,,not started,
+Taproot,Bitcoin,0,,2,Taproot (P2TR),,,,,not started,Technical term
+airtime,Bills,1,airtime,10,Airtime,,,,,not started,
+data,Bills,0,,22,"Uninstall and reinstall Sabi, or clear its app data.",,,,,not started,"Mobile data bundles; also generic word, check context"
+bills,Bills,1,payBills,5,Pay Bills,,,,,not started,
+electricity,Bills,0,,11,"Airtime, data, electricity and cable TV.",,,,,not started,
+meter,Bills,0,,8,Meter numbers are 11 to 13 digits,,,,,not started,
+refund,Bills,2,refundDeposit refundBroadcast,12,Refund Deposit,,,,,not started,
+notification,Wallet,0,,2,Notification,,,,,not started,
+settings,Wallet,1,settings,6,Settings,,,,,not started,
+history,Wallet,0,,12,"Finding your balance and payment history. This can take a minute, so keep the app open.",,,,,not started,
+activity,Wallet,1,navActivity,7,Activity,,,,,not started,

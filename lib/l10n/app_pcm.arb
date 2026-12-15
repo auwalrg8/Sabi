@@ -1,0 +1,236 @@
+{
+  "@@locale": "pcm",
+  "@@x-status": "SKELETON: Nigerian Pidgin is not translated yet. Every value below is the English source text, copied so the app never shows blank strings. Do not treat any value as a Nigerian Pidgin translation. Native-speaker drafts and review come in a later phase.",
+  "appTitle": "Sabi Wallet",
+  "@appTitle": {
+    "description": "The title of the application"
+  },
+  "welcome": "Welcome",
+  "welcomeDescription": "Keep your Bitcoin safe. Nobody can block your money or freeze your account.",
+  "letsStart": "Get Started",
+  "restore": "Restore",
+  "totalBalance": "Total Balance",
+  "sats": "sats",
+  "send": "Send",
+  "receive": "Receive",
+  "transactions": "Transactions",
+  "airtime": "Airtime",
+  "payBills": "Pay Bills",
+  "recentTransactions": "Recent Transactions",
+  "seeAll": "See All",
+  "failedToLoadTransactions": "Failed to load transactions",
+  "receivedPayment": "Received Payment",
+  "sentPayment": "Sent Payment",
+  "chooseRecipient": "Choose Recipient",
+  "enterAmount": "Enter Amount",
+  "lightning": "Lightning",
+  "bitcoin": "Bitcoin",
+  "account": "Account",
+  "preferences": "Preferences",
+  "cash": "Cash",
+  "zaps": "Zaps",
+  "profile": "Profile",
+  "settings": "Settings",
+  "language": "Language",
+  "currency": "Currency",
+  "biometric": "Biometric",
+  "notifications": "Notifications",
+  "networkFee": "Network Fee",
+  "transactionLimit": "Transaction Limit",
+  "english": "English",
+  "hausa": "Hausa",
+  "yoruba": "Yoruba",
+  "amount": "Amount",
+  "fees": "Fees",
+  "time": "Time",
+  "status": "Status",
+  "type": "Type",
+  "description": "Description",
+  "invoice": "Invoice",
+  "completed": "Completed",
+  "pending": "Pending",
+  "failed": "Failed",
+  "sent": "Sent",
+  "received": "Received",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "at": "at",
+  "continueButton": "Continue",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "done": "Done",
+  "retry": "Retry",
+  "exit": "Exit",
+  "share": "Share",
+  "copyToClipboard": "Copy to clipboard",
+  "copiedToClipboard": "{item} copied to clipboard",
+  "@copiedToClipboard": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "enterRecipient": "Enter recipient address or invoice",
+  "scanQR": "Scan QR",
+  "paste": "Paste",
+  "paymentSuccess": "Payment Successful",
+  "paymentFailed": "Payment Failed",
+  "paymentPending": "Payment Pending",
+  "paymentSentHeadline": "Payment sent! We keep tracking the status in the background.",
+  "shareOptionsTitle": "How do you want to share?",
+  "shareImage": "Share as Image",
+  "sharePdf": "Share as PDF",
+  "shareImageSubtitle": "Send a quick snapshot of the receipt",
+  "sharePdfSubtitle": "Generate and send a PDF summary",
+  "recipient": "Recipient",
+  "identifier": "Identifier",
+  "transactionTime": "Transaction time",
+  "memo": "Memo",
+  "backToHome": "Back to home",
+  "shareReceipt": "Share receipt",
+  "createInvoice": "Create Invoice",
+  "generateInvoice": "Generate Invoice",
+  "shareInvoice": "Share Invoice",
+  "backupWallet": "Backup Wallet",
+  "recoveryPhrase": "Recovery Phrase",
+  "seedPhrase": "Seed Phrase",
+  "writeDownSeedPhrase": "Write down your seed phrase",
+  "verifySeedPhrase": "Verify seed phrase",
+  "editProfile": "Edit Profile",
+  "displayName": "Display Name",
+  "phoneNumber": "Phone Number",
+  "email": "Email",
+  "security": "Security",
+  "privacy": "Privacy",
+  "about": "About",
+  "help": "Help",
+  "logout": "Logout",
+  "switchWallet": "Switch Wallet",
+  "createNewWallet": "Create New Wallet",
+  "restoreWallet": "Restore Wallet",
+  "error": "Error",
+  "success": "Success",
+  "warning": "Warning",
+  "info": "Info",
+  "loading": "Loading...",
+  "pleaseWait": "Please wait",
+  "processing": "Processing",
+  "lightningNetwork": "Lightning Network",
+  "bitcoinAddress": "Bitcoin Address",
+  "contacts": "Contacts",
+  "recentContacts": "Recent Contacts",
+  "addContact": "Add Contact",
+  "quickAmounts": "Quick Amounts",
+  "customAmount": "Custom Amount",
+  "livePrice": "Live Price",
+  "buyRate": "Buy rate",
+  "sellRate": "Sell rate",
+  "tapToSwitch": "Tap to switch currency",
+  "liveMarketRate": "Live market rate",
+  "exitWallet": "Exit Sabi Wallet",
+  "exitWalletConfirm": "Do you really want to quit Sabi Wallet?",
+  "noTransactions": "No transactions yet",
+  "noNotifications": "No notifications",
+  "paymentReceived": "Payment Received",
+  "paymentSent": "Payment Sent",
+  "insufficientBalance": "Insufficient balance",
+  "invalidAddress": "Invalid address",
+  "invalidInvoice": "Invalid invoice",
+  "economy": "Economy",
+  "normal": "Normal",
+  "priority": "Priority",
+  "onchainBitcoin": "On-chain Bitcoin",
+  "bitcoinDeposits": "Bitcoin Deposits",
+  "pendingDeposits": "Pending Deposits",
+  "unclaimedDeposits": "Unclaimed Deposits",
+  "noPendingDeposits": "No Pending Deposits",
+  "allDepositsClaimedDesc": "All your on-chain deposits have been claimed",
+  "claimDeposit": "Claim Deposit",
+  "refundDeposit": "Refund Deposit",
+  "depositAmount": "Deposit Amount",
+  "claimFee": "Claim Fee",
+  "feeExceeded": "Fee too high - manual claim needed",
+  "utxoNotFound": "UTXO not found",
+  "claimFailed": "Claim failed",
+  "depositClaimedSuccess": "Deposit claimed successfully!",
+  "refundBroadcast": "Refund transaction broadcast!",
+  "transactionSpeed": "Transaction Speed",
+  "economySpeed": "Economy (~1 hour)",
+  "standardSpeed": "Standard (~30 min)",
+  "fastSpeed": "Fast (~10 min)",
+  "staticBitcoinAddress": "Static Bitcoin Address",
+  "onchainDepositsInfo": "On-chain Bitcoin Deposits",
+  "reusableAddress": "This is a reusable static address",
+  "depositsRequireConfirmations": "Deposits are usually credited after 3 confirmations (~30 min)",
+  "fundsAutoClaimedToBalance": "Funds are auto-claimed to your balance",
+  "networkFeesApply": "Network fees apply for claiming deposits",
+  "enterBitcoinAddress": "Enter Bitcoin address",
+  "bitcoinPayment": "Bitcoin Payment",
+  "walletOfflineTitle": "Can't reach the network",
+  "walletSyncErrorTitle": "Balance not updated",
+  "walletBalanceMayBeStale": "Your balance may be out of date. It will update when the connection is back.",
+  "walletLastUpdated": "Last updated {time}",
+  "@walletLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recoverableFundsTitle": "Funds to recover",
+  "recoverableFundsBody": "{amount} sats left your wallet balance and can be moved to your own Bitcoin address.",
+  "@recoverableFundsBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recoverFundsAction": "Recover",
+  "stableBalanceFailedRetry": "Couldn't convert to USD. Your money stays in sats for now. We'll try again in about {minutes} min.",
+  "@stableBalanceFailedRetry": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "stableBalanceFailedNoRetry": "Couldn't convert to USD. Your money stays in sats for now.",
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Bottom tab: home"
+  },
+  "navTrade": "Trade",
+  "@navTrade": {
+    "description": "Bottom tab: trade / marketplace"
+  },
+  "navWallet": "Wallet",
+  "@navWallet": {
+    "description": "Bottom tab: wallet (balances and transaction history)"
+  },
+  "navActivity": "Activity",
+  "@navActivity": {
+    "description": "Bottom tab: transaction history"
+  },
+  "utilities": "Utilities",
+  "@utilities": {
+    "description": "Bills and top-ups (airtime, data, power, TV)"
+  },
+  "scan": "Scan",
+  "@scan": {
+    "description": "Scan a QR code"
+  },
+  "goodMorning": "Good morning",
+  "@goodMorning": {
+    "description": "Greeting before 12:00"
+  },
+  "goodAfternoon": "Good afternoon",
+  "@goodAfternoon": {
+    "description": "Greeting 12:00-17:00"
+  },
+  "goodEvening": "Good evening",
+  "@goodEvening": {
+    "description": "Greeting after 17:00"
+  }
+}
