@@ -339,6 +339,8 @@ The plan dates run Monday to Sunday and weeks 2 and 3 fall over the holidays. Au
 | 7 | 25 to 31 Jan | Field test with volunteers (BitDevs Kaduna) on low-data phones: delivery, segment limits, MMS conversion, App Link behaviour. Publish only measured results. | Test report |
 | 8 | 1 to 7 Feb | Docs, example app, demo video, announcement drafts (drafts only), grant evidence pack for Btrust (applications reopen January 2027) and OpenSats (around Feb 2027). | Launch kit |
 
+**Week 2 status (15 Dec 2026, branch `sako/core-and-flows`).** `packages/sako` 0.1 exists (pure Dart, no runtime dependencies, not published). It implements sections 4.3 and 4.4 with the changes listed in its `README.md` ("Differences from the week 1 spec"): CRC-32 payload and CRC-16 frame checksums, a one-frame form `SAKO1.<payload>.<fcs>`, parts of at most 153 characters, DLEQ stripped by default, exact-string round trip or raw fallback. On tokens shaped like the real Appendix A tokens it measured 153 characters (1 SMS) for 1 proof, 593 (4 SMS) for 6 and 769 (6 SMS) for 8. The sealing decision is in `docs/SAKO_SEALING.md`: plain tokens in v1, P2PK locking with a compact encoding recommended for week 4. App code does not use the package yet.
+
 Known schedule risks: the cdk-dart native-assets build may not work cleanly with Flutter 3.38.3 and the existing Breez native build (week 1 spike); the 16 KB issue may force a source build; upstream maintainers may prefer a different design (the week 1 question lowers that risk); a solo maintainer over the holidays.
 
 ---
