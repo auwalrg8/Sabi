@@ -575,4 +575,18 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get resetWalletFailed =>
       'Ba a iya goge wallet ba. Don Allah ka sake gwadawa.';
+
+  @override
+  String get usdtRailBlurb =>
+      'USDT kudin dala ne a kan Spark. Ka karɓa ka ajiye shi a nan. Yana nan dabam da Stable balance ɗinka.';
+
+  @override
+  String get usdtReceiveButton => 'Karɓi USDT';
+
+  @override
+  String get usdtSendComingSoon => 'Aika · nan ba da daɗewa ba';
+
+  @override
+  String get usdtSparkOnlyNote =>
+      'Aika USDT ta hanyar Spark kawai zuwa wannan wallet. Sauran hanyoyi ba za su iso ba.';
 }

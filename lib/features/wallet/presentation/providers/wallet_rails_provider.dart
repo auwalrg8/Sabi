@@ -13,12 +13,21 @@ final ecashAvailableProvider = Provider<bool>(
   (ref) => ref.watch(settingsNotifierProvider.select((s) => s.showEcash)),
 );
 
-/// The wallets to show, in order: Ecash is left out when the user hid it.
+/// Whether the USDT rail is shown: off until the USDT token id is verified
+/// (`BreezSparkService.usdtVerified`). Tests override it.
+final usdtAvailableProvider = Provider<bool>(
+  (ref) => BreezSparkService.usdtRailEnabled,
+);
+
+/// The wallets to show, in order: Ecash is left out when the user hid it and
+/// USDT while it is not available.
 final visibleWalletRailsProvider = Provider<List<WalletRail>>((ref) {
   final ecash = ref.watch(ecashAvailableProvider);
+  final usdt = ref.watch(usdtAvailableProvider);
   return [
     for (final r in WalletRail.values)
-      if (r != WalletRail.ecash || ecash) r,
+      if ((r != WalletRail.ecash || ecash) && (r != WalletRail.usdt || usdt))
+        r,
   ];
 });
 
@@ -28,6 +37,15 @@ final visibleWalletRailsProvider = Provider<List<WalletRail>>((ref) {
 final usdbBalanceProvider = FutureProvider<double?>((ref) async {
   ref.watch(balanceNotifierProvider);
   return BreezSparkService.getUsdbBalance();
+});
+
+/// USDT balance in dollars (see [BreezSparkService.getUsdtBalance]), read on
+/// the same schedule as [usdbBalanceProvider]. Null when unknown, or when the
+/// USDT rail is not available (the SDK is then not asked at all).
+final usdtBalanceProvider = FutureProvider<double?>((ref) async {
+  if (!ref.watch(usdtAvailableProvider)) return null;
+  ref.watch(balanceNotifierProvider);
+  return BreezSparkService.getUsdtBalance();
 });
 
 /// Ecash balance in sats across all mints. Null when ecash is not available
@@ -49,3 +67,4 @@ final billOrdersProvider = Provider<List<BillOrder>>((ref) {
   final orders = ref.watch(vtuOrdersProvider).valueOrNull ?? const [];
   return [for (final o in orders) (sats: o.amountSats, createdAt: o.createdAt)];
 });
+

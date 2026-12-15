@@ -9,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_rails_provider.dart';
+import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/receive_screen.dart';
+import 'package:sabi_wallet/features/wallet/presentation/screens/wallet_rail_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/wallet_tab_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/receive_options_sheet.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/wallet_cards.dart';
@@ -38,6 +40,7 @@ Future<void> _pump(
   WidgetTester tester,
   Widget child, {
   bool ecash = true,
+  bool usdt = false,
   bool wrapInScaffold = true,
 }) async {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -48,6 +51,8 @@ Future<void> _pump(
       overrides: [
         ecashAvailableProvider.overrideWithValue(ecash),
         usdbBalanceProvider.overrideWith((ref) async => 12.5),
+        usdtAvailableProvider.overrideWithValue(usdt),
+        usdtBalanceProvider.overrideWith((ref) async => usdt ? 3.25 : null),
         ecashBalanceProvider.overrideWith((ref) async => ecash ? 2100 : null),
       ],
       child: ScreenUtilInit(
@@ -168,7 +173,8 @@ void main() {
       for (final rail in WalletRail.values) {
         expect(
           find.byKey(ValueKey('wallet_card_${rail.name}')),
-          findsOneWidget,
+          // USDT is hidden until its token id is verified.
+          rail == WalletRail.usdt ? findsNothing : findsOneWidget,
         );
       }
 
@@ -197,6 +203,53 @@ void main() {
       await _pumpFor(tester, 3);
       expect(find.byKey(const ValueKey('activity_empty')), findsOneWidget);
 
+      await _unmount(tester);
+    });
+  });
+
+  group('USDT wallet', () {
+    testWidgets('card shows the USDT balance when the rail is on', (
+      tester,
+    ) async {
+      await _pump(tester, const WalletTabScreen(), usdt: true);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('wallet_card_usdt')), findsOneWidget);
+      expect(find.text('\$3.25'), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('rail screen offers receive and a disabled send', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const WalletRailScreen(rail: WalletRail.usdt),
+        usdt: true,
+        wrapInScaffold: false,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('usdt_receive_button')), findsOneWidget);
+      expect(find.text('Receive USDT'), findsOneWidget);
+      expect(find.text('Send · coming soon'), findsOneWidget);
+      final send = tester.widget<SabiSecondaryButton>(
+        find.byKey(const ValueKey('usdt_send_button')),
+      );
+      expect(send.onPressed, isNull);
+      expect(find.byKey(const ValueKey('usdt_network_note')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('receive screen opens on USDT with a USDT unit', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const ReceiveScreen(initialUnit: ReceiveUnit.usdt),
+        usdt: true,
+        wrapInScaffold: false,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('USDT'), findsWidgets);
       await _unmount(tester);
     });
   });
@@ -268,3 +321,8 @@ void main() {
     });
   });
 }
+
+
+
+
+

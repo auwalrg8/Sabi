@@ -574,4 +574,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get resetWalletFailed =>
       'Could not reset the wallet. Please try again.';
+
+  @override
+  String get usdtRailBlurb =>
+      'USDT is a dollar token on Spark. Receive it and hold it here. It stays separate from your Stable balance.';
+
+  @override
+  String get usdtReceiveButton => 'Receive USDT';
+
+  @override
+  String get usdtSendComingSoon => 'Send · coming soon';
+
+  @override
+  String get usdtSparkOnlyNote =>
+      'Send USDT to this wallet over the Spark network only. Other networks will not arrive.';
 }

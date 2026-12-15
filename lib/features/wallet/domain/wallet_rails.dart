@@ -9,6 +9,11 @@ enum WalletRail {
   /// USDB stable balance (a Spark token), balance in dollars.
   usdb,
 
+  /// USDT held as a plain Spark token (receive and hold; no Stable Balance
+  /// conversion), balance in dollars. Hidden until the token id is verified,
+  /// see `BreezSparkService.usdtRailEnabled`.
+  usdt,
+
   /// Cashu ecash (beta; users can hide it in Settings), balance in sats
   /// across all mints.
   ecash;
@@ -16,12 +21,14 @@ enum WalletRail {
   String get title => switch (this) {
     WalletRail.bitcoin => 'Bitcoin & Lightning',
     WalletRail.usdb => 'USDB Stable',
+    WalletRail.usdt => 'USDT',
     WalletRail.ecash => 'Cashu Ecash',
   };
 
   String get subtitle => switch (this) {
     WalletRail.bitcoin => 'Instant Lightning and on-chain Bitcoin',
     WalletRail.usdb => 'Dollar-stable balance',
+    WalletRail.usdt => 'Tether dollars on Spark',
     WalletRail.ecash => 'Private ecash tokens · Beta',
   };
 }
@@ -39,6 +46,14 @@ double tokenUnits(BigInt raw, int decimals) {
   return whole.toDouble() + fraction.toDouble() / divisor.toDouble();
 }
 
+/// Raw token amount for [units] (e.g. 1.25 with 6 decimals -> 1250000).
+/// Goes through the decimal string, so there is no floating point error, and
+/// rounds to the token's precision.
+BigInt tokenRawAmount(double units, int decimals) {
+  if (decimals <= 0) return BigInt.from(units.round());
+  return BigInt.parse(units.toStringAsFixed(decimals).replaceAll('.', ''));
+}
+
 /// Sats converted to fiat at [btcFiatRate] (fiat per BTC).
 double satsToFiat(int sats, double btcFiatRate) =>
     sats / 100000000 * btcFiatRate;
@@ -51,6 +66,7 @@ double? totalFiat({
   required int? ecashSats,
   required double? btcFiatRate,
   required double? usdFiatRate,
+  double? usdt,
 }) {
   double? total;
   void add(double v) => total = (total ?? 0) + v;
@@ -59,6 +75,7 @@ double? totalFiat({
     if (ecashSats != null) add(satsToFiat(ecashSats, btcFiatRate));
   }
   if (usdb != null && usdFiatRate != null) add(usdb * usdFiatRate);
+  if (usdt != null && usdFiatRate != null) add(usdt * usdFiatRate);
   return total;
 }
 

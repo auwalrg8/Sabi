@@ -15,7 +15,13 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(c.read(ecashAvailableProvider), isTrue);
-    expect(c.read(visibleWalletRailsProvider), WalletRail.values);
+    // USDT stays hidden until its token id is verified.
+    expect(c.read(usdtAvailableProvider), isFalse);
+    expect(c.read(visibleWalletRailsProvider), [
+      WalletRail.bitcoin,
+      WalletRail.usdb,
+      WalletRail.ecash,
+    ]);
 
     await c.read(settingsNotifierProvider.notifier).setShowEcash(false);
     expect(c.read(ecashAvailableProvider), isFalse);
@@ -34,3 +40,4 @@ void main() {
     expect(c.read(ecashAvailableProvider), isFalse);
   });
 }
+

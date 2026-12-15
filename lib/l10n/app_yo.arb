@@ -421,5 +421,22 @@
   "resetWalletFailed": "Kò lè tún wallet ṣe. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.",
   "@resetWalletFailed": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtRailBlurb": "USDT jẹ́ owó dọ́là lórí Spark. Gbà á kí o sì tọ́jú rẹ̀ síbí. Ó yàtọ̀ sí Stable balance rẹ.",
+  "@usdtRailBlurb": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtReceiveButton": "Gba USDT",
+  "@usdtReceiveButton": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtSendComingSoon": "Fífiránṣẹ́ · láìpẹ́",
+  "@usdtSendComingSoon": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtSparkOnlyNote": "Fi USDT ránṣẹ́ nípasẹ̀ Spark nìkan sí wallet yìí. Àwọn nẹ́tíwọ̀ọ̀kì míràn kò ní dé.",
+  "@usdtSparkOnlyNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }
+

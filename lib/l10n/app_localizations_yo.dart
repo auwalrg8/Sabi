@@ -573,4 +573,18 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get resetWalletFailed =>
       'Kò lè tún wallet ṣe. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.';
+
+  @override
+  String get usdtRailBlurb =>
+      'USDT jẹ́ owó dọ́là lórí Spark. Gbà á kí o sì tọ́jú rẹ̀ síbí. Ó yàtọ̀ sí Stable balance rẹ.';
+
+  @override
+  String get usdtReceiveButton => 'Gba USDT';
+
+  @override
+  String get usdtSendComingSoon => 'Fífiránṣẹ́ · láìpẹ́';
+
+  @override
+  String get usdtSparkOnlyNote =>
+      'Fi USDT ránṣẹ́ nípasẹ̀ Spark nìkan sí wallet yìí. Àwọn nẹ́tíwọ̀ọ̀kì míràn kò ní dé.';
 }

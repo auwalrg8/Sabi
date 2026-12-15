@@ -60,7 +60,7 @@ class FakeBreezSdk implements BreezSdk {
       GetInfoResponse(
         identityPubkey: '02fake',
         balanceSats: BigInt.from(balanceSats),
-        tokenBalances: const {},
+        tokenBalances: tokenBalances,
         recoverableFundsSats: BigInt.from(recoverableFundsSats),
       );
 
@@ -118,6 +118,20 @@ class FakeBreezSdk implements BreezSdk {
     required FetchLightningSendStatusRequest request,
   }) async => const FetchLightningSendStatusResponse();
 
+  /// Token balances getInfo returns, and the metadata getTokensMetadata knows.
+  Map<String, TokenBalance> tokenBalances = {};
+  List<TokenMetadata> tokensMetadata = [];
+
+  @override
+  Future<GetTokensMetadataResponse> getTokensMetadata({
+    required GetTokensMetadataRequest request,
+  }) async => GetTokensMetadataResponse(
+    tokensMetadata: [
+      for (final m in tokensMetadata)
+        if (request.tokenIdentifiers.contains(m.identifier)) m,
+    ],
+  );
+
   @override
   Future<ReceivePaymentResponse> receivePayment({
     required ReceivePaymentRequest request,
@@ -139,3 +153,4 @@ class FakeBreezSdk implements BreezSdk {
     'FakeBreezSdk: ${invocation.memberName} is not faked',
   );
 }
+

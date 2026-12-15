@@ -43,6 +43,7 @@ class AppColors {
   /// the stack read as different wallets.
   static const railUsdb = Color(0xFF262F3F); // cool slate
   static const railEcash = Color(0xFF25352D); // emerald slate
+  static const railUsdt = Color(0xFF223A38); // teal slate
 
   // ---------------------------------------------------------------------------
   // Existing names (kept so current screens keep compiling)
@@ -79,3 +80,4 @@ class AppColors {
   static const disabled = Color(0xFF814F1A);
   static const borderColor = Color(0xFF6B7280);
 }
+

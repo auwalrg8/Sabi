@@ -17,6 +17,7 @@ import 'package:sabi_wallet/features/wallet/presentation/screens/send_screen.dar
 import 'package:sabi_wallet/features/wallet/presentation/widgets/activity_widgets.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/receive_options_sheet.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/wallet_cards.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 
 /// Opens the focused view of [rail]: the rail screen for Bitcoin and USDB,
 /// the ecash wallet for Cashu, or a "coming soon" sheet while ecash is off.
@@ -102,7 +103,14 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
                           children: [
                             Icon(rail.icon, color: rail.iconColor, size: 20.sp),
                             SizedBox(width: 8.w),
-                            Text(rail.subtitle, style: AppText.label),
+                            Flexible(
+                              child: Text(
+                                rail.subtitle,
+                                style: AppText.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                         SizedBox(height: 14.h),
@@ -130,6 +138,7 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
                   ...switch (rail) {
                     WalletRail.bitcoin => _bitcoinBody(),
                     WalletRail.usdb => _usdbBody(),
+                    WalletRail.usdt => _usdtBody(),
                     WalletRail.ecash => const <Widget>[],
                   },
                 ],
@@ -204,6 +213,36 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
     ];
   }
 
+  /// USDT: receive and hold only in this phase. Sending is shown as coming
+  /// soon (disabled), and it does not touch Stable Balance settings.
+  List<Widget> _usdtBody() {
+    final l10n = AppLocalizations.of(context)!;
+    return [
+      Text(l10n.usdtRailBlurb, style: AppText.body),
+      SizedBox(height: 18.h),
+      SabiPrimaryButton(
+        key: const ValueKey('usdt_receive_button'),
+        label: l10n.usdtReceiveButton,
+        icon: Iconsax.arrow_down,
+        onPressed:
+            () => _push(const ReceiveScreen(initialUnit: ReceiveUnit.usdt)),
+      ),
+      SizedBox(height: 10.h),
+      SabiSecondaryButton(
+        key: const ValueKey('usdt_send_button'),
+        label: l10n.usdtSendComingSoon,
+        icon: Iconsax.arrow_up_3,
+        onPressed: null,
+      ),
+      SizedBox(height: 16.h),
+      Text(
+        l10n.usdtSparkOnlyNote,
+        key: const ValueKey('usdt_network_note'),
+        style: AppText.label,
+      ),
+    ];
+  }
+
   List<Widget> _usdbBody() {
     final enabled = ref.watch(settingsNotifierProvider).stableBalanceEnabled;
     return [
@@ -237,3 +276,5 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
     ];
   }
 }
+
+

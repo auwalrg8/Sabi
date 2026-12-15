@@ -18,12 +18,14 @@ extension WalletRailStyle on WalletRail {
   Color get color => switch (this) {
     WalletRail.bitcoin => AppColors.surfaceCard,
     WalletRail.usdb => AppColors.railUsdb,
+    WalletRail.usdt => AppColors.railUsdt,
     WalletRail.ecash => AppColors.railEcash,
   };
 
   IconData get icon => switch (this) {
     WalletRail.bitcoin => Icons.currency_bitcoin_rounded,
     WalletRail.usdb => Iconsax.dollar_circle,
+    WalletRail.usdt => Iconsax.money_recive,
     WalletRail.ecash => Iconsax.coin_1,
   };
 
@@ -114,6 +116,22 @@ RailBalanceView watchRailBalance(
       return RailBalanceView(
         primary: '\$${sabiGroup(usdb, decimals: 2)}',
         secondary: secondary,
+      );
+
+    case WalletRail.usdt:
+      if (hidden) return const RailBalanceView(primary: RailBalanceView.hidden);
+      final usdt = ref.watch(usdtBalanceProvider).valueOrNull;
+      if (usdt == null) return const RailBalanceView.loading();
+      String? usdtSecondary;
+      if (currency == FiatCurrency.ngn) {
+        final usdNgn = ref.watch(usdToNgnRateProvider).valueOrNull;
+        if (usdNgn != null) {
+          usdtSecondary = '≈ ${_fiat(usdt * usdNgn, currency)}';
+        }
+      }
+      return RailBalanceView(
+        primary: '\$${sabiGroup(usdt, decimals: 2)}',
+        secondary: usdtSecondary,
       );
 
     case WalletRail.ecash:
@@ -402,3 +420,4 @@ class _PeekCard extends ConsumerWidget {
     );
   }
 }
+

@@ -23,6 +23,45 @@ void main() {
     });
   });
 
+  group('tokenRawAmount', () {
+    test('uses the token decimals without float error', () {
+      expect(tokenRawAmount(1.25, 6), BigInt.from(1250000));
+      expect(tokenRawAmount(12.5, 8), BigInt.from(1250000000));
+      expect(tokenRawAmount(0.1, 8), BigInt.from(10000000));
+      expect(tokenRawAmount(5, 0), BigInt.from(5));
+    });
+
+    test('round trips with tokenUnits', () {
+      expect(tokenUnits(tokenRawAmount(7.25, 8), 8), 7.25);
+    });
+  });
+
+  group('USDT rail', () {
+    test('sits between USDB and Cashu with its own title', () {
+      expect(WalletRail.values, [
+        WalletRail.bitcoin,
+        WalletRail.usdb,
+        WalletRail.usdt,
+        WalletRail.ecash,
+      ]);
+      expect(WalletRail.usdt.title, 'USDT');
+    });
+
+    test('adds to the fiat total', () {
+      expect(
+        totalFiat(
+          bitcoinSats: null,
+          usdb: 2,
+          usdt: 3,
+          ecashSats: null,
+          btcFiatRate: 1000,
+          usdFiatRate: 1500,
+        ),
+        7500,
+      );
+    });
+  });
+
   group('totalFiat', () {
     test('sums every rail in fiat', () {
       final total = totalFiat(
@@ -114,3 +153,4 @@ void main() {
     });
   });
 }
+

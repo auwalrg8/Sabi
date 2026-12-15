@@ -421,5 +421,22 @@
   "resetWalletFailed": "Ba a iya goge wallet ba. Don Allah ka sake gwadawa.",
   "@resetWalletFailed": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtRailBlurb": "USDT kudin dala ne a kan Spark. Ka karɓa ka ajiye shi a nan. Yana nan dabam da Stable balance ɗinka.",
+  "@usdtRailBlurb": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtReceiveButton": "Karɓi USDT",
+  "@usdtReceiveButton": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtSendComingSoon": "Aika · nan ba da daɗewa ba",
+  "@usdtSendComingSoon": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "usdtSparkOnlyNote": "Aika USDT ta hanyar Spark kawai zuwa wannan wallet. Sauran hanyoyi ba za su iso ba.",
+  "@usdtSparkOnlyNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }
+

@@ -22,7 +22,7 @@ import '../core/constants/lightning_address.dart';
 import 'app_state_service.dart';
 import 'payment_error_messages.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart'
-    show tokenUnits;
+    show tokenRawAmount, tokenUnits;
 import 'lightning_address_manager.dart';
 import 'profile_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -451,6 +451,25 @@ class BreezSparkService {
   static const String usdbTokenIdentifier =
       'btkn1xgrvjwey5ngcagvap2dzzvsy4uk8ua9x69k82dwvt5e7ef9drm9qztux87';
 
+  /// USDT token on Spark mainnet. TODO(usdt): UNVERIFIED. This id is the
+  /// "USDT" token listed on sparkscan.io (8 decimals, 1B supply minted 2 Dec
+  /// 2025 by an unidentified issuer). No Tether, Breez, Flashnet or Spark
+  /// source confirms it is Tether-issued, and Flashnet's Orchestra route list
+  /// only knows spark:BTC and spark:USDB. Do not set [usdtVerified] until the
+  /// issuer is confirmed; swap the id here when an official one exists.
+  static const String usdtTokenIdentifier =
+      'btkn1pt7c3zzyu8rf9wrqc45sh0zv757jlx42w4ry6jurkkuxuq8uc52s8xh0dl';
+
+  /// Ticker the token metadata must report, a guard against a wrong id.
+  static const String usdtTicker = 'USDT';
+
+  /// Flip to true only after [usdtTokenIdentifier] is confirmed official.
+  /// While false the USDT wallet is not shown anywhere in the app.
+  static const bool usdtVerified = false;
+
+  /// Whether the USDT wallet is shown.
+  static bool get usdtRailEnabled => usdtVerified;
+
   // ============================================================================
   // STEP 1: Initialize Hive persistence
   // ============================================================================
@@ -791,18 +810,30 @@ class BreezSparkService {
   /// USDB stable balance in dollars, read from the SDK's token balances.
   /// 0 when the wallet holds no USDB; null when the SDK is not ready or the
   /// balance cannot be read (callers show "unavailable", not 0).
-  static Future<double?> getUsdbBalance() async {
+  static Future<double?> getUsdbBalance() =>
+      _tokenBalanceUnits(usdbTokenIdentifier, 'USDB');
+
+  /// USDT balance in dollars: a plain held Spark token, separate from Stable
+  /// Balance. Same contract as [getUsdbBalance]. Decimals come from the
+  /// token metadata the SDK returns, never hardcoded.
+  static Future<double?> getUsdtBalance() =>
+      _tokenBalanceUnits(usdtTokenIdentifier, 'USDT');
+
+  static Future<double?> _tokenBalanceUnits(
+    String tokenIdentifier,
+    String label,
+  ) async {
     final sdk = _sdk;
     if (sdk == null) return null;
     try {
       final info = await sdk
           .getInfo(request: GetInfoRequest(ensureSynced: false))
           .timeout(const Duration(seconds: 5));
-      final token = info.tokenBalances[usdbTokenIdentifier];
+      final token = info.tokenBalances[tokenIdentifier];
       if (token == null) return 0;
       return tokenUnits(token.balance, token.tokenMetadata.decimals);
     } catch (e) {
-      LoggerService.warn('Get USDB balance error: ${e.runtimeType}');
+      LoggerService.warn('Get $label balance error: ${e.runtimeType}');
       return null;
     }
   }
@@ -1062,6 +1093,53 @@ class BreezSparkService {
       return response.paymentRequest;
     } catch (e) {
       LoggerService.error('Token invoice creation failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Spark invoice for exactly [units] of a token (e.g. 12.5 USDT). The raw
+  /// amount uses the decimals from the token metadata, so no exchange rate is
+  /// involved. With [expectedTicker] the call fails if the metadata reports a
+  /// different ticker (guards against a wrong token id).
+  static Future<String> createTokenInvoiceForUnits({
+    required double units,
+    required String tokenIdentifier,
+    String? expectedTicker,
+    String memo = '',
+  }) async {
+    final sdk = _sdk;
+    if (sdk == null) {
+      LoggerService.error('SDK not initialized - cannot create token invoice');
+      throw Exception('SDK not initialized');
+    }
+    if (units <= 0) throw ArgumentError('Amount must be above zero');
+    try {
+      final metaResp = await sdk.getTokensMetadata(
+        request: GetTokensMetadataRequest(tokenIdentifiers: [tokenIdentifier]),
+      );
+      if (metaResp.tokensMetadata.isEmpty) {
+        throw Exception('Token not found on Spark');
+      }
+      final meta = metaResp.tokensMetadata.first;
+      if (expectedTicker != null &&
+          meta.ticker.toUpperCase() != expectedTicker.toUpperCase()) {
+        throw Exception('Unexpected token ${meta.ticker}');
+      }
+      final response = await sdk.receivePayment(
+        request: ReceivePaymentRequest(
+          paymentMethod: ReceivePaymentMethod.sparkInvoice(
+            amount: tokenRawAmount(units, meta.decimals),
+            tokenIdentifier: tokenIdentifier,
+            description: memo,
+          ),
+        ),
+      );
+      LoggerService.info(
+        'Token invoice created: ${LoggerService.mask(response.paymentRequest)}',
+      );
+      return response.paymentRequest;
+    } catch (e) {
+      LoggerService.error('Token invoice creation failed: ${e.runtimeType}');
       rethrow;
     }
   }
@@ -1957,3 +2035,5 @@ class BreezSparkService {
            errorString.contains('internal');
   }
 }
+
+

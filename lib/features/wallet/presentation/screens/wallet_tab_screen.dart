@@ -40,6 +40,7 @@ class _WalletTabScreenState extends ConsumerState<WalletTabScreen> {
       ref.read(allTransactionsNotifierProvider.notifier).refresh(),
     ]);
     ref.invalidate(usdbBalanceProvider);
+    ref.invalidate(usdtBalanceProvider);
     ref.invalidate(ecashBalanceProvider);
   }
 
@@ -137,6 +138,7 @@ class _TotalSummary extends ConsumerWidget {
     final total = totalFiat(
       bitcoinSats: sats,
       usdb: ref.watch(usdbBalanceProvider).valueOrNull,
+      usdt: ref.watch(usdtBalanceProvider).valueOrNull,
       ecashSats: ref.watch(ecashBalanceProvider).valueOrNull,
       btcFiatRate: btcFiat,
       usdFiatRate: usdFiat,
@@ -159,3 +161,4 @@ class _TotalSummary extends ConsumerWidget {
     );
   }
 }
+

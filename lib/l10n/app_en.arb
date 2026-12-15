@@ -285,5 +285,10 @@
   "resetWalletConfirmAction": "Erase everything",
   "resetWalletDoneTitle": "Wallet reset",
   "resetWalletDoneBody": "Your data was deleted from this phone. Sabi will now close. Open it again to start fresh.",
-  "resetWalletFailed": "Could not reset the wallet. Please try again."
+  "resetWalletFailed": "Could not reset the wallet. Please try again.",
+  "usdtRailBlurb": "USDT is a dollar token on Spark. Receive it and hold it here. It stays separate from your Stable balance.",
+  "usdtReceiveButton": "Receive USDT",
+  "usdtSendComingSoon": "Send · coming soon",
+  "usdtSparkOnlyNote": "Send USDT to this wallet over the Spark network only. Other networks will not arrive."
 }
+

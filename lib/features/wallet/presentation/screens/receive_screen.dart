@@ -11,6 +11,7 @@ import 'package:sabi_wallet/core/widgets/widgets.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/profile_service.dart';
+import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_rails_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/onchain_deposits_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -18,7 +19,7 @@ import 'package:sabi_wallet/core/services/logger_service.dart';
 /// Receive method tab
 enum ReceiveMethod { lightning, bitcoin }
 
-enum ReceiveUnit { sats, usdb }
+enum ReceiveUnit { sats, usdb, usdt }
 
 /// Where the Receive screen opens (chosen in the Receive sheet on Home).
 enum ReceiveEntry {
@@ -376,7 +377,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   /// Amount on the big display: grouped sats, or dollars as typed.
   String get _amountDisplay {
     if (_amountInput.isEmpty) return '0';
-    if (_receiveUnit == ReceiveUnit.usdb) return _amountInput;
+    if (_receiveUnit != ReceiveUnit.sats) return _amountInput;
     return sabiGroup(int.tryParse(_amountInput) ?? 0);
   }
 
@@ -388,7 +389,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
         next = next.isEmpty ? '0.' : '$next.';
       } else {
         final cents = next.contains('.') ? next.split('.')[1].length : 0;
-        if (_receiveUnit == ReceiveUnit.usdb && cents >= 2) return;
+        if (_receiveUnit != ReceiveUnit.sats && cents >= 2) return;
         if (next.replaceAll('.', '').length >= 12) return;
         next = next == '0' ? digit : '$next$digit';
       }
@@ -416,7 +417,19 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   /// Amount entry: big amount, sats / USDB toggle, preset pills, dark
   /// keypad, optional memo, and the create button.
   Widget _buildAmountEntry() {
-    final usdb = _receiveUnit == ReceiveUnit.usdb;
+    final usdb = _receiveUnit != ReceiveUnit.sats;
+    final unitLabel = switch (_receiveUnit) {
+      ReceiveUnit.sats => 'sats',
+      ReceiveUnit.usdb => 'USDB',
+      ReceiveUnit.usdt => 'USDT',
+    };
+    // USDT is offered only while the rail is available (or opened directly).
+    final units = [
+      ReceiveUnit.sats,
+      ReceiveUnit.usdb,
+      if (ref.watch(usdtAvailableProvider) || _receiveUnit == ReceiveUnit.usdt)
+        ReceiveUnit.usdt,
+    ];
     return Column(
       key: const ValueKey('receive_amount_view'),
       children: [
@@ -426,9 +439,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text('Request an amount', style: AppText.h2),
-                  ),
+                  Expanded(child: Text('Request an amount', style: AppText.h2)),
                   TextButton.icon(
                     key: const ValueKey('show_address_button'),
                     onPressed: () => setState(() => _showAddress = true),
@@ -463,7 +474,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
                           ),
                         ),
                         TextSpan(
-                          text: usdb ? ' USDB' : ' sats',
+                          text: ' $unitLabel',
                           style: AppText.display(
                             20.sp,
                             color: AppColors.textSecondary,
@@ -477,11 +488,14 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
               ),
               SizedBox(height: 16.h),
               SabiSegmented(
-                labels: const ['sats', 'USDB'],
-                index: usdb ? 1 : 0,
+                labels: [
+                  for (final u in units)
+                    u == ReceiveUnit.sats ? 'sats' : u.name.toUpperCase(),
+                ],
+                index: units.indexOf(_receiveUnit),
                 onChanged:
                     (i) => setState(() {
-                      _receiveUnit = i == 0 ? ReceiveUnit.sats : ReceiveUnit.usdb;
+                      _receiveUnit = units[i];
                       selectedAmount = null;
                       _amountInput = '';
                     }),
@@ -540,6 +554,10 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   }
 
   Future<void> _createInvoice() async {
+    if (_receiveUnit == ReceiveUnit.usdt) {
+      await _createUsdtInvoice();
+      return;
+    }
     int satsToCreate;
     String label;
     if (_receiveUnit == ReceiveUnit.sats) {
@@ -585,6 +603,44 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     } catch (e) {
       if (!mounted) return;
       LoggerService.warn('Create invoice failed: ${e.runtimeType}');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Couldn\'t create the invoice. '
+            '${BreezSparkService.getUserFriendlyErrorMessage(e)}',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  /// USDT: a Spark invoice for the exact amount typed, no exchange rate.
+  Future<void> _createUsdtInvoice() async {
+    final usdt = double.tryParse(_amountInput.replaceAll(',', '')) ?? 0.0;
+    if (usdt <= 0) return;
+    setState(() => _creating = true);
+    try {
+      final username = _userProfile?.sabiUsername ?? '@sabi/user';
+      final memo =
+          _descriptionController.text.isEmpty
+              ? 'Payment to $username'
+              : _descriptionController.text;
+      final result = await BreezSparkService.createTokenInvoiceForUnits(
+        units: usdt,
+        tokenIdentifier: BreezSparkService.usdtTokenIdentifier,
+        expectedTicker: BreezSparkService.usdtTicker,
+        memo: memo,
+      );
+      if (!mounted) return;
+      setState(() {
+        _bolt11 = result;
+        _invoiceLabel = '\$${sabiGroup(usdt, decimals: 2)} USDT';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      LoggerService.warn('Create USDT invoice failed: ${e.runtimeType}');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -670,10 +726,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
               Text('Good to know', style: AppText.title),
               SizedBox(height: 12.h),
               _infoRow(Iconsax.repeat, 'This address is reusable.'),
-              _infoRow(
-                Iconsax.clock,
-                'Deposits need at least 1 confirmation.',
-              ),
+              _infoRow(Iconsax.clock, 'Deposits need at least 1 confirmation.'),
               _infoRow(
                 Iconsax.wallet_check,
                 'Funds are claimed to your balance automatically.',

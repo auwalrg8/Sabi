@@ -1197,6 +1197,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reset the wallet. Please try again.'**
   String get resetWalletFailed;
+
+  /// No description provided for @usdtRailBlurb.
+  ///
+  /// In en, this message translates to:
+  /// **'USDT is a dollar token on Spark. Receive it and hold it here. It stays separate from your Stable balance.'**
+  String get usdtRailBlurb;
+
+  /// No description provided for @usdtReceiveButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive USDT'**
+  String get usdtReceiveButton;
+
+  /// No description provided for @usdtSendComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Send · coming soon'**
+  String get usdtSendComingSoon;
+
+  /// No description provided for @usdtSparkOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Send USDT to this wallet over the Spark network only. Other networks will not arrive.'**
+  String get usdtSparkOnlyNote;
 }
 
 class _AppLocalizationsDelegate
