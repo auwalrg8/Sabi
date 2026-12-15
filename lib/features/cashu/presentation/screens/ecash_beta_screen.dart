@@ -15,6 +15,8 @@ import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_provider
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_flow_screens.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_mint_screens.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_recovery_screens.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_debug_screen.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 
 /// Label required on every ecash screen.
 const ecashBetaLabel =
@@ -473,6 +475,20 @@ class _EcashHomeState extends State<EcashHome> {
                 onTap: () => _open(EcashMeltScreen(service: _service)),
               ),
             ],
+          ),
+          // Sako (SMS) debug entry: only in SABI_SAKO_BETA builds.
+          Consumer(
+            builder:
+                (context, ref, _) =>
+                    ref.watch(sakoEnabledProvider)
+                        ? Align(
+                          child: TextButton(
+                            key: const Key('ecash-sako-debug'),
+                            onPressed: () => _open(const SakoDebugScreen()),
+                            child: const Text('Sako SMS (debug)'),
+                          ),
+                        )
+                        : const SizedBox.shrink(),
           ),
           SizedBox(height: 24.h),
           const SabiSectionHeader(title: 'Activity'),
