@@ -53,6 +53,11 @@ if (asm.isComplete) {
   wallet.receive(token.toCashuB());
 }
 
+// Several transfers at once (an app's inbox): find frames, group by transfer.
+final scan = findSakoFrames(pastedText);
+scan.frames;              // SakoFrame: transferId, index, total, text
+scan.errors;              // damaged parts
+
 // Or in one go: frames, a link, a raw cashuB/cashu: token, or a creq request.
 final payload = SakoPayload.parse(text);
 
