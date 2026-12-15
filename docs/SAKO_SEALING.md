@@ -181,3 +181,26 @@ review before shipping.
 - The app (week 5) shows the segment count from `SakoMessage.segmentCount`
   and keeps the v1 warnings even after locking ships: locking does not hide
   the amount and does not stop the sender.
+
+## 6. Week 4 results: P2PK lock prototype (15 Dec 2026)
+
+What was built (Rust crate `rust/sabi_cashu`, not yet in the Dart app):
+
+- `SabiCashu::send_token_locked(amount, receiver_pubkey_hex)` makes a token P2PK-locked (NUT-11) to the receiver's key, and `receive_token_with_key(token, secret_key_hex)` claims one with the signing key.
+- Both are covered by `p2pk_locked_token_needs_the_receivers_key` in `tests/in_process_mint.rs` (a real CDK mint in the test process, fake Lightning backend). It proves: a wallet **without** the key cannot redeem the locked token (balance stays 0), a wallet with the **wrong** key cannot, the holder of the right key can (100 of 100 sats, no fee on that mint), and the same token cannot be claimed twice.
+- **Not exposed to Dart.** That needs a flutter_rust_bridge regeneration, which was not done this week: it touches generated files across the app and was out of proportion for a prototype. So the send controller has no "lock to receiver" option yet. This is the gap to close if Auwal wants locking in the beta.
+- **NUT-18 request parser** (`SakoPaymentRequest` in packages/sako) reads `creqA...`: id, amount, unit, mints, description, transports (including a draft `sms` one) and the NUT-10 P2PK key (`p2pkPubkey`, only for a plain compressed key).
+
+Measured (lengths only, from the in-process mint, 100 sat, one run): the plain `cashuB` token with DLEQ was **958** characters and the P2PK-locked one **1346**, about 40 percent longer. These come from a keyset with the long (version 01) id, so they are larger than the test-mint numbers in Appendix A; treat them as the relative cost, not the absolute. With DLEQ stripped and the compact encoding the cost is lower; a compact lock layout was **not built**.
+
+NUT-11 support was read from `GET /v1/info` on 15 Dec 2026 for Minibits, Kashu, cashu.chat and the test mint: all four advertise NUT-10, NUT-11 and NUT-12 as supported. Advertised support is not proof that locked swaps work on each mint; only the in-process CDK mint was exercised.
+
+### Open question for Auwal: where does the receiver's lock key live?
+
+A locked token needs a key pair on the **receiving** phone, and the request that carries the public key. Options, none decided:
+
+1. A separate Cashu P2PK key derived from (or stored beside) the ecash seed, so recovering the ecash words recovers the key. Cleanest, but needs a derivation path decided and reviewed.
+2. The user's Nostr key (Sabi already has one). Reuses an identity, but ties ecash to a key used for other things.
+3. A fresh key per payment request, kept until the token arrives. Best privacy, but a lost phone or reinstall loses unclaimed locked tokens.
+
+Until this is decided, locking stays a prototype and v1 sends plain tokens with warnings and small limits, as decided.
