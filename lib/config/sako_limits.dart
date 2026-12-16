@@ -2,17 +2,18 @@ import 'dart:math' as math;
 
 /// Limits for sending ecash by SMS during the beta.
 ///
-/// **PLACEHOLDER. NOT A DECISION.** docs/SAKO_SPEC.md D7 leaves the number
-/// to Auwal. Until he sets [maxSendSats], Sako applies no limit of its own
-/// and only the existing ecash beta cap (`EcashLimits`) applies, which
-/// already stops a balance above the beta cap. Plain tokens in a text are
-/// like cash in an envelope, so Auwal should set a small number here before
-/// any real-mint beta. **This is the one constant to change.**
+/// [maxSendSats] is 5,000 sats per SMS send. Auwal said "Set the limits
+/// your self" on 16 Dec 2026, and 5,000 sats was chosen; he approved
+/// opening this change for review the same day. docs/SAKO_SPEC.md D7 left
+/// the number open before that. Plain tokens in a text are like cash in an
+/// envelope, so the limit stays small. **This is the one constant to
+/// change.**
 class SakoLimits {
   SakoLimits._();
 
-  /// Largest single send by SMS, in sats. null = not set yet (placeholder).
-  static const int? maxSendSats = null;
+  /// Largest single send by SMS, in sats. null = no Sako limit of its own,
+  /// so only the ecash beta cap applies.
+  static const int? maxSendSats = 5000;
 
   /// The limit that applies: [maxSendSats] if set, never above [ecashCapSats]
   /// (the existing ecash beta cap).

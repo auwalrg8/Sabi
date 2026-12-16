@@ -94,7 +94,7 @@ final sakoPendingClaimerProvider = Provider<SakoPendingClaimer>(
   ),
 );
 
-/// The largest send in sats: the placeholder in `SakoLimits` (unset today)
+/// The largest send in sats: the Sako limit in `SakoLimits` (5,000 sats)
 /// capped by the ecash beta cap.
 final sakoSendLimitProvider = FutureProvider<int?>((ref) async {
   final service = await ref.read(ecashServiceProvider.future);

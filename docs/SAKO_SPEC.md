@@ -403,7 +403,7 @@ Week 1 delivers real Cashu in Sabi (the foundation) plus this spec. It does **no
 - [x] **Send by SMS** and **Receive by SMS** screens in the ecash area (`lib/features/sako/presentation/sako_send_screen.dart`, `sako_receive_screen.dart`), in the redesign style (dark canvas, white primary buttons, orange only for sats, `showSabiBottomSheet`, `SabiPrimaryButton`). Entry buttons on the ecash beta screen, only when `SABI_SAKO_BETA` is on.
 - [x] **Strong plain-token warning** on every send: the text is bearer money, anyone who reads it can spend it, and it is sent to a test mint only. Paste and share paths on receive show the amount and mint before anything is claimed.
 - [x] **Strings:** 61 `sako*` keys in English. Hausa and Yoruba entries are **English placeholders** flagged `TODO(l10n)` in the ARB descriptions, not translations. Review list: `docs/SAKO_L10N_REVIEW.md`.
-- [x] **Send cap placeholder:** `lib/config/sako_limits.dart`, `SakoLimits.maxSendSats = null`. Unset, so only the existing ecash beta cap applies. **Auwal sets the number** (question 4).
+- [x] **Send cap:** `lib/config/sako_limits.dart`, `SakoLimits.maxSendSats = 5000` (5,000 sats per SMS send, chosen after Auwal said "Set the limits your self" on 16 Dec 2026). The effective limit is the smaller of this and the existing ecash beta cap. It was previously an unset placeholder (question 4).
 - [x] Tests: widget tests for both screens and for the limit; test mints only.
 - [ ] Not done: anything on a real phone, real SMS apps, real mints, iOS compile.
 
