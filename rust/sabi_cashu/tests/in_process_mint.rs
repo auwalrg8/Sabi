@@ -319,7 +319,6 @@ async fn wallet_at(db_path: &str, mint_url: &str, seed: &[u8]) -> SabiCashu {
         .expect("open wallet")
 }
 
-
 // ---------------------------------------------------------------------------
 // Sako week 4: P2PK lock prototype and DLEQ test vectors.
 // ---------------------------------------------------------------------------
@@ -369,7 +368,10 @@ async fn p2pk_locked_token_needs_the_receivers_key() {
 
     // Bob does not hold the key: the mint refuses the swap.
     let err = bob.receive_token(&locked).await.err();
-    assert!(err.is_some(), "a locked token must not redeem without its key");
+    assert!(
+        err.is_some(),
+        "a locked token must not redeem without its key"
+    );
     assert_eq!(bob.balance().await.unwrap(), 0);
 
     // Bob with the WRONG key fails too.

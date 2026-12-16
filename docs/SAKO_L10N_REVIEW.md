@@ -23,6 +23,11 @@ The Hausa (`app_ha.arb`), Yoruba (`app_yo.arb`), Igbo (`app_ig.arb`) and Nigeria
 | `sakoLimitExceeded` | That is over the beta limit of {sats} sats. |
 | `sakoSegments` | {count, plural, =1{This will be 1 text message.} other{This will be {count} text messages.}} |
 | `sakoPrepare` | Prepare texts |
+| `sakoRequestLabel` | Payment request (optional) |
+| `sakoRequestHint` | Paste the receiver's creqA request. If it has a lock key, the ecash is locked to them. If not, it goes as a plain token. |
+| `sakoUnderstandLockedBody` | The receiver's request has a lock key, so this ecash will be locked to them. Only their wallet can spend it, even if someone copies the texts. There is no refund: if they never take it, you cannot get it back. Send only small amounts to a request you trust. |
+| `sakoLockedNote` | Locked to the receiver's key. Only their wallet can spend it. |
+| `sakoBearerNote` | Not locked: there was no lock key from the receiver, so this is a plain token. Anyone who reads these texts can spend it. |
 | `sakoUnderstandTitle` | Before you send |
 | `sakoUnderstandBody` | You are about to make a plain ecash token and put it in a text. Send only small amounts to a number you trust, and ask the receiver to claim it right away. |
 | `sakoUnderstandConfirm` | I understand, create the texts |
