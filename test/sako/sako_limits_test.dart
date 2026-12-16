@@ -7,10 +7,17 @@ import '../cashu/ecash_test_fakes.dart';
 import 'sako_controllers_test.dart' show FakeComposer, FakeShare, Phone;
 
 void main() {
-  test('the Sako send limit is an unset placeholder (Auwal sets it)', () {
-    expect(SakoLimits.maxSendSats, isNull);
-    // Unset: only the existing ecash beta cap applies.
-    expect(SakoLimits.effectiveMaxSendSats(12345), 12345);
+  test('the Sako send limit is 5,000 sats per SMS send', () {
+    expect(SakoLimits.maxSendSats, 5000);
+  });
+
+  test('the effective limit is the min of the Sako limit and the ecash cap',
+      () {
+    // Ecash cap above the Sako limit: the Sako limit applies.
+    expect(SakoLimits.effectiveMaxSendSats(12345), 5000);
+    // Ecash cap below the Sako limit: the ecash cap still applies.
+    expect(SakoLimits.effectiveMaxSendSats(3000), 3000);
+    expect(SakoLimits.effectiveMaxSendSats(5000), 5000);
   });
 
   group('send limit in the controller', () {
