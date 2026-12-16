@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/core/services/sensitive_clipboard.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_lock.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_send_flow.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_sent_tokens.dart';
 import 'package:sabi_wallet/features/sako/domain/sms_uri.dart';
@@ -31,6 +32,7 @@ class SakoSendState {
     this.busy = false,
     this.error,
     this.notice,
+    this.lock,
   });
 
   /// The Sako flag. False: every action is a no-op.
@@ -55,6 +57,11 @@ class SakoSendState {
   final String? error;
   final SakoSendNotice? notice;
 
+  /// Whether the prepared token is locked to the receiver's key. Null when
+  /// it was not made here (e.g. [SakoSendController.prepare] with an
+  /// existing token).
+  final SakoLock? lock;
+
   SakoSendState copyWith({
     SakoSendFlow? flow,
     String? error,
@@ -71,12 +78,14 @@ class SakoSendState {
     busy: busy ?? false,
     error: error,
     notice: notice,
+    lock: lock,
   );
 
   @override
   String toString() =>
       'SakoSendState(enabled: $enabled, flow: $flow, mode: ${mode.name}, '
-      'segments: $segmentCount, error: ${error != null})';
+      'segments: $segmentCount, lock: ${lock?.name}, '
+      'error: ${error != null})';
 }
 
 /// Send ecash by SMS: prepare a transfer from a token, then walk the user
@@ -148,18 +157,39 @@ class SakoSendController extends StateNotifier<SakoSendState> {
   /// (`EcashService.createToken`; the amount leaves the balance and shows
   /// in ecash activity), then prepares it. The recipient is checked first,
   /// so a typo never creates a token.
+  ///
+  /// [paymentRequest] is the receiver's optional NUT-18 request
+  /// (`creqA...`). If it carries a NUT-10 P2PK key, the token is locked
+  /// to that key (NUT-11); if not, a plain bearer token is sent and
+  /// [SakoSendState.lock] says so. Its amount, mints and draft `sms`
+  /// transport are respected. See docs/SAKO_NUT_DRAFT.md section 4.
   Future<void> createAndPrepare(
     int amountSats, {
     String? recipient,
     SakoMode mode = SakoMode.single,
     bool includeDleq = false,
+    String? paymentRequest,
   }) async {
     if (!state.enabled || state.busy) return;
+    final plan = SakoLockPlan.fromRequest(paymentRequest);
+    if (!plan.ok) {
+      state = SakoSendState(enabled: true, error: plan.error);
+      return;
+    }
+    final typed = recipient?.trim() ?? '';
     final String? number;
     try {
-      number = SmsUri.normalizeRecipient(recipient);
+      number = SmsUri.normalizeRecipient(
+        typed.isEmpty ? plan.smsTarget : recipient,
+      );
     } on SmsRecipientException {
       state = SakoSendState(enabled: true, error: _badNumber);
+      return;
+    }
+    amountSats = plan.resolveAmount(amountSats);
+    final amountError = plan.amountError(amountSats);
+    if (amountError != null) {
+      state = SakoSendState(enabled: true, error: amountError);
       return;
     }
     if (amountSats <= 0) {
@@ -177,12 +207,22 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     state = SakoSendState(enabled: true, busy: true, mode: mode);
     final String token;
     try {
-      token = await (await _service()).createToken(amountSats);
+      final service = await _service();
+      final mintError = plan.mintError(service.mintUrl);
+      if (mintError != null) {
+        state = SakoSendState(enabled: true, error: mintError);
+        return;
+      }
+      final key = plan.receiverKey;
+      token =
+          key != null
+              ? await service.createLockedToken(amountSats, key)
+              : await service.createToken(amountSats);
     } catch (e) {
       state = SakoSendState(enabled: true, error: ecashErrorMessage(e));
       return;
     }
-    _prepared(token, number, mode, amountSats, includeDleq);
+    _prepared(token, number, mode, amountSats, includeDleq, lock: plan.lock);
   }
 
   void _prepared(
@@ -190,8 +230,9 @@ class SakoSendController extends StateNotifier<SakoSendState> {
     String? number,
     SakoMode mode,
     int? sats,
-    bool includeDleq,
-  ) {
+    bool includeDleq, {
+    SakoLock? lock,
+  }) {
     // Remember it for the sender status screen. Never blocks sending.
     final ledger = _sent;
     if (ledger != null) {
@@ -207,6 +248,7 @@ class SakoSendController extends StateNotifier<SakoSendState> {
       segmentCount: frames.fold(0, (a, f) => a + Gsm7.segments(f)),
       characterCount: frames.fold(0, (a, f) => a + f.length),
       amountSats: sats,
+      lock: lock,
     );
   }
 

@@ -149,6 +149,12 @@ abstract class CashuWallet {
   /// someone else. The amount leaves this wallet's balance.
   Future<String> sendToken(int amountSats);
 
+  /// Sako beta: like [sendToken], but the token is P2PK-locked (NUT-11) to
+  /// [receiverPubkeyHex] (compressed secp256k1, 66 hex), so only the holder
+  /// of the matching secret key can spend it. No refund key or locktime:
+  /// the sender cannot take it back.
+  Future<String> sendTokenLocked(int amountSats, String receiverPubkeyHex);
+
   /// Read an encoded token offline: claimed amount and issuing mint.
   /// Throws [CashuErrorCode.invalidToken] if it cannot be parsed.
   Future<TokenInfo> decodeToken(String token);

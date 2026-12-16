@@ -66,7 +66,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 430989807;
+  int get rustContentHash => -1077471898;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -130,6 +130,12 @@ abstract class RustLibApi extends BaseApi {
   Future<String> crateApiEcashEcashWalletSendToken({
     required EcashWallet that,
     required BigInt amountSats,
+  });
+
+  Future<String> crateApiEcashEcashWalletSendTokenLocked({
+    required EcashWallet that,
+    required BigInt amountSats,
+    required String receiverPubkeyHex,
   });
 
   EcashTokenSummary crateApiEcashDecodeToken({
@@ -599,6 +605,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<String> crateApiEcashEcashWalletSendTokenLocked({
+    required EcashWallet that,
+    required BigInt amountSats,
+    required String receiverPubkeyHex,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          sse_encode_u_64(amountSats, serializer);
+          sse_encode_String(receiverPubkeyHex, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletSendTokenLockedConstMeta,
+        argValues: [that, amountSats, receiverPubkeyHex],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletSendTokenLockedConstMeta =>
+      const TaskConstMeta(
+        debugName: "EcashWallet_send_token_locked",
+        argNames: ["that", "amountSats", "receiverPubkeyHex"],
+      );
+
+  @override
   EcashTokenSummary crateApiEcashDecodeToken({
     required String token,
     required List<String> allowedMints,
@@ -609,7 +655,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(token, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_ecash_token_summary,
@@ -633,7 +679,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -655,7 +701,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -680,7 +726,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -709,7 +755,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(mintUrl, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1330,4 +1376,19 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
 
   Future<String> sendToken({required BigInt amountSats}) => RustLib.instance.api
       .crateApiEcashEcashWalletSendToken(that: this, amountSats: amountSats);
+
+  /// Sako beta (SABI_SAKO_BETA): like `send_token`, but the token
+  /// is P2PK-locked (NUT-11) to the receiver's compressed public key
+  /// (66 hex chars) taken from their NUT-18 payment request. Only the
+  /// holder of the matching secret key can redeem it. There is no Dart
+  /// call to redeem a locked token yet: where the receiver's key lives is
+  /// still undecided (docs/SAKO_SEALING.md section 6).
+  Future<String> sendTokenLocked({
+    required BigInt amountSats,
+    required String receiverPubkeyHex,
+  }) => RustLib.instance.api.crateApiEcashEcashWalletSendTokenLocked(
+    that: this,
+    amountSats: amountSats,
+    receiverPubkeyHex: receiverPubkeyHex,
+  );
 }

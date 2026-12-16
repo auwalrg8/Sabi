@@ -80,6 +80,17 @@ abstract class EcashWallet implements RustOpaqueInterface {
   Future<BigInt> restore();
 
   Future<String> sendToken({required BigInt amountSats});
+
+  /// Sako beta (SABI_SAKO_BETA): like `send_token`, but the token
+  /// is P2PK-locked (NUT-11) to the receiver's compressed public key
+  /// (66 hex chars) taken from their NUT-18 payment request. Only the
+  /// holder of the matching secret key can redeem it. There is no Dart
+  /// call to redeem a locked token yet: where the receiver's key lives is
+  /// still undecided (docs/SAKO_SEALING.md section 6).
+  Future<String> sendTokenLocked({
+    required BigInt amountSats,
+    required String receiverPubkeyHex,
+  });
 }
 
 /// Error thrown to Dart. `code` is one of the Dart `CashuErrorCode` names

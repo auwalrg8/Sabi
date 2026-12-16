@@ -410,8 +410,9 @@ impl SabiCashu {
     /// **Prototype (Sako week 4).** Like [`SabiCashu::send_token`], but the
     /// token is P2PK-locked (NUT-11) to the receiver's public key, so only
     /// the holder of the matching secret key can redeem it, even if the SMS
-    /// text is copied on the way. Not exposed to Dart yet (no bridge
-    /// regeneration); see docs/SAKO_SEALING.md.
+    /// text is copied on the way. Exposed to Dart as
+    /// `EcashWallet.sendTokenLocked` for the Sako beta send screen; see
+    /// docs/SAKO_SEALING.md.
     ///
     /// `receiver_pubkey_hex` is a compressed secp256k1 key (66 hex chars).
     pub async fn send_token_locked(

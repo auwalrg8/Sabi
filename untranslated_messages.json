@@ -1,1 +1,33 @@
-{}
+{
+  "ha": [
+    "sakoRequestLabel",
+    "sakoRequestHint",
+    "sakoUnderstandLockedBody",
+    "sakoLockedNote",
+    "sakoBearerNote"
+  ],
+
+  "ig": [
+    "sakoRequestLabel",
+    "sakoRequestHint",
+    "sakoUnderstandLockedBody",
+    "sakoLockedNote",
+    "sakoBearerNote"
+  ],
+
+  "pcm": [
+    "sakoRequestLabel",
+    "sakoRequestHint",
+    "sakoUnderstandLockedBody",
+    "sakoLockedNote",
+    "sakoBearerNote"
+  ],
+
+  "yo": [
+    "sakoRequestLabel",
+    "sakoRequestHint",
+    "sakoUnderstandLockedBody",
+    "sakoLockedNote",
+    "sakoBearerNote"
+  ]
+}
