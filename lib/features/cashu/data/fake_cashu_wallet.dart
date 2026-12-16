@@ -141,6 +141,26 @@ class FakeCashuWallet implements CashuWallet {
     return '$tokenPrefix${base64Url.encode(utf8.encode(payload))}';
   }
 
+  /// The key each locked fake token was locked to, by token id (tests).
+  final Map<String, String> lockedTo = {};
+
+  @override
+  Future<String> sendTokenLocked(
+    int amountSats,
+    String receiverPubkeyHex,
+  ) async {
+    if (!RegExp(r'^0[23][0-9a-fA-F]{64}$').hasMatch(receiverPubkeyHex)) {
+      throw const CashuException(
+        CashuErrorCode.invalidToken,
+        'invalid receiver public key',
+      );
+    }
+    final token = await sendToken(amountSats);
+    lockedTo[_decodeTokenId(token)] = receiverPubkeyHex.toLowerCase();
+    _ledger.lock(_decodeTokenId(token));
+    return token;
+  }
+
   @override
   Future<TokenInfo> decodeToken(String token) async {
     final payload = _decodePayload(token.trim());
@@ -162,6 +182,14 @@ class FakeCashuWallet implements CashuWallet {
   @override
   Future<int> receiveToken(String token) async {
     final tokenId = _decodeTokenId(token.trim());
+    if (_ledger.isLocked(tokenId)) {
+      // Like a real mint without the receiver's signature: no fake wallet
+      // holds a lock key (that part is undecided in Sabi).
+      throw const CashuException(
+        CashuErrorCode.invalidToken,
+        'Locked to another key',
+      );
+    }
     final amount = _ledger.redeem(tokenId, mintUrl);
     _balance += amount;
     return amount;
@@ -280,6 +308,13 @@ class FakeCashuWallet implements CashuWallet {
 /// Shared record of issued fake tokens, so tokens can move between
 /// [FakeCashuWallet] instances (sender and receiver) and be spent only once.
 class FakeCashuLedger {
+  final Set<String> _locked = {};
+
+  /// Marks a token as P2PK-locked (fake: nobody can redeem it).
+  void lock(String tokenId) => _locked.add(tokenId);
+
+  bool isLocked(String tokenId) => _locked.contains(tokenId);
+
   final Map<String, _FakeToken> _tokens = {};
   int _counter = 0;
 

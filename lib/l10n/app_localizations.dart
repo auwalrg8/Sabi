@@ -1265,6 +1265,36 @@ abstract class AppLocalizations {
   /// Sako (ecash by SMS) beta screen text
   ///
   /// In en, this message translates to:
+  /// **'Payment request (optional)'**
+  String get sakoRequestLabel;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the receiver\'s creqA request. If it has a lock key, the ecash is locked to them. If not, it goes as a plain token.'**
+  String get sakoRequestHint;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'The receiver\'s request has a lock key, so this ecash will be locked to them. Only their wallet can spend it, even if someone copies the texts. There is no refund: if they never take it, you cannot get it back. Send only small amounts to a request you trust.'**
+  String get sakoUnderstandLockedBody;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Locked to the receiver\'s key. Only their wallet can spend it.'**
+  String get sakoLockedNote;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Not locked: there was no lock key from the receiver, so this is a plain token. Anyone who reads these texts can spend it.'**
+  String get sakoBearerNote;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
   /// **'Before you send'**
   String get sakoUnderstandTitle;
 

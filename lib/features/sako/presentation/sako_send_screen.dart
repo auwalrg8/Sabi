@@ -6,6 +6,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/sako/application/sako_send_controller.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_lock.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_send_flow.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_sent_screen.dart';
@@ -26,6 +27,7 @@ class SakoSendScreen extends ConsumerStatefulWidget {
 class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
   final _amount = TextEditingController();
   final _phone = TextEditingController();
+  final _request = TextEditingController();
   int _mode = 0; // 0 single, 1 parts
   bool _offlineCheck = false;
 
@@ -33,6 +35,7 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
   void dispose() {
     _amount.dispose();
     _phone.dispose();
+    _request.dispose();
     super.dispose();
   }
 
@@ -40,6 +43,8 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
     final l = AppLocalizations.of(context)!;
     final sats = int.tryParse(_amount.text.trim());
     final ctl = ref.read(sakoSendControllerProvider.notifier);
+    final locked =
+        SakoLockPlan.fromRequest(_request.text).lock == SakoLock.locked;
     final ok = await showSabiBottomSheet<bool>(
       context: context,
       builder:
@@ -58,7 +63,8 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
               ),
               SizedBox(height: 10.h),
               Text(
-                l.sakoUnderstandBody,
+                locked ? l.sakoUnderstandLockedBody : l.sakoUnderstandBody,
+                key: const Key('sako-understand-body'),
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 14.sp,
@@ -85,6 +91,7 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
       recipient: _phone.text,
       mode: _mode == 0 ? SakoMode.single : SakoMode.parts,
       includeDleq: _offlineCheck,
+      paymentRequest: _request.text,
     );
   }
 
@@ -184,6 +191,18 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
       icon: Iconsax.call,
       keyboardType: TextInputType.phone,
     ),
+    SizedBox(height: 12.h),
+    SabiTextField(
+      key: const Key('sako-request'),
+      controller: _request,
+      hint: l.sakoRequestLabel,
+      icon: Iconsax.lock,
+    ),
+    SizedBox(height: 6.h),
+    Text(
+      l.sakoRequestHint,
+      style: TextStyle(color: AppColors.textSecondary, fontSize: 12.sp),
+    ),
     SizedBox(height: 16.h),
     SabiSegmented(
       labels: [l.sakoModeSingle, l.sakoModeParts],
@@ -256,6 +275,22 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (state.amountSats != null) SakoSats(state.amountSats!),
+            if (state.lock != null) ...[
+              SizedBox(height: 6.h),
+              Text(
+                state.lock == SakoLock.locked
+                    ? l.sakoLockedNote
+                    : l.sakoBearerNote,
+                key: const Key('sako-lock-note'),
+                style: TextStyle(
+                  color:
+                      state.lock == SakoLock.locked
+                          ? AppColors.textPrimary
+                          : AppColors.statusDanger,
+                  fontSize: 13.sp,
+                ),
+              ),
+            ],
             SizedBox(height: 6.h),
             Text(
               l.sakoSegments(state.segmentCount),

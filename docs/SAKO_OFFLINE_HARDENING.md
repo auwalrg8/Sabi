@@ -11,7 +11,7 @@ Ecash is a bearer instrument and SMS is plain text to the carrier. Nothing in th
 | Pending until online, auto-claim with backoff | `SakoPendingClaimer` | The claim UI never says "received" while the mint has not accepted the token. Saved tokens are shown as "waiting for the mint" (phase 2). |
 | Offline DLEQ check (NUT-12) with cached mint keys | `SakoDleqVerifier` (pure Dart, pointycastle) | A typed five-state result, `SakoDleqResult`, in `packages/sako`: valid, invalid, noDleqInToken, mintKeysNotCached, unknownMint. The old three-state verdict is gone; the app uses the new type everywhere (phase 1). |
 | DLEQ stripped by default, opt-in to keep it | `SakoOptions.includeDleq` | Unchanged. The size cost stays visible: each proof's DLEQ adds 144 characters in a `cashuB` token, so a 1000 sat token goes from 994 to 1858 characters. |
-| P2PK lock prototype (Rust only) | `send_token_locked` | Unchanged. Not exposed to Dart; receiver key management is still Auwal's decision. |
+| P2PK lock prototype (Rust only) | `send_token_locked` | Sending a locked token is now bridged and used by the Sako send screen when the receiver's request has a P2PK key (docs/SAKO_SEALING.md section 7). Redeeming one is not; receiver key management is still Auwal's decision. |
 | Plain tokens, strong warning, small limits | Send screen, `SakoLimits` | Unchanged. |
 | Nothing remembers a token after it is claimed or dismissed | n/a | A local record of token fingerprints already seen or claimed, so a replayed SMS is flagged (phase 2). |
 | Nothing asks the mint whether proofs are spent | n/a | An optional NUT-07 spent-state check on the receiving side (phase 2) and on the sender's side (phase 3). |

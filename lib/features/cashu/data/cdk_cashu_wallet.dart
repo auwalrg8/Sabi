@@ -57,6 +57,15 @@ class CdkCashuWallet implements CashuWallet {
       _guard(() => _wallet.sendToken(amountSats: _sats(amountSats)));
 
   @override
+  Future<String> sendTokenLocked(int amountSats, String receiverPubkeyHex) =>
+      _guard(
+        () => _wallet.sendTokenLocked(
+          amountSats: _sats(amountSats),
+          receiverPubkeyHex: receiverPubkeyHex,
+        ),
+      );
+
+  @override
   Future<TokenInfo> decodeToken(String token) => _guard(() async {
     final s = _decode(token, _allowed());
     return TokenInfo(

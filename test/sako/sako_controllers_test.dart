@@ -11,6 +11,7 @@ import 'package:sabi_wallet/features/sako/application/sako_send_controller.dart'
 import 'package:sabi_wallet/features/sako/data/sako_outbound.dart';
 import 'package:sabi_wallet/features/sako/data/sako_transfer_store.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_inbound.dart';
+import 'package:sabi_wallet/features/sako/domain/sako_lock.dart';
 import 'package:sabi_wallet/features/sako/domain/sako_send_flow.dart';
 import 'package:sabi_wallet/features/sako/domain/sms_uri.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
@@ -252,6 +253,83 @@ void main() {
       expect(p.sendState.error, contains('phone number'));
       expect(p.sendState.flow, isNull);
       expect(await p.h.service.balance(), 1000);
+    });
+
+    group('receiver lock (SAKO_NUT_DRAFT section 4)', () {
+      const key =
+          '03aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899';
+
+      test('a request with a P2PK key: the token is locked to it', () async {
+        final p = Phone(EcashHarness());
+        await p.h.service.mintFromLightning(1000);
+        await p.send.createAndPrepare(
+          0,
+          paymentRequest:
+              const SakoPaymentRequest(
+                amount: 120,
+                unit: 'sat',
+                lockKind: 'P2PK',
+                lockData: key,
+                transports: [
+                  PaymentTransport(type: 'sms', target: '+2348030000000'),
+                ],
+              ).encode(),
+        );
+        final s = p.sendState;
+        expect(s.error, isNull);
+        expect(s.lock, SakoLock.locked);
+        expect(s.amountSats, 120);
+        expect(s.recipient, '+2348030000000');
+        expect(await p.h.service.balance(), 880);
+        // Nobody without the receiver's key can take it, not even the sender.
+        await expectLater(
+          p.h.service.redeemToken(s.flow!.currentText),
+          throwsA(anything),
+        );
+        expect(await p.h.service.balance(), 880);
+      });
+
+      test(
+        'a request without a lock key: plain token, and it says so',
+        () async {
+          final p = Phone(EcashHarness());
+          await p.h.service.mintFromLightning(1000);
+          await p.send.createAndPrepare(
+            100,
+            paymentRequest: const SakoPaymentRequest(unit: 'sat').encode(),
+          );
+          expect(p.sendState.error, isNull);
+          expect(p.sendState.lock, SakoLock.bearer);
+          expect(await p.h.service.balance(), 900);
+        },
+      );
+
+      test('no request: plain token, as before', () async {
+        final p = Phone(EcashHarness());
+        await p.h.service.mintFromLightning(1000);
+        await p.send.createAndPrepare(100);
+        expect(p.sendState.lock, SakoLock.bearer);
+      });
+
+      test('refusals never create a token', () async {
+        for (final req in [
+          'not a request',
+          const SakoPaymentRequest(lockKind: 'HTLC', lockData: 'ab').encode(),
+          const SakoPaymentRequest(amount: 50).encode(),
+          const SakoPaymentRequest(
+            mints: ['https://other-mint.invalid'],
+            lockKind: 'P2PK',
+            lockData: key,
+          ).encode(),
+        ]) {
+          final p = Phone(EcashHarness());
+          await p.h.service.mintFromLightning(1000);
+          await p.send.createAndPrepare(100, paymentRequest: req);
+          expect(p.sendState.error, isNotNull, reason: req);
+          expect(p.sendState.flow, isNull);
+          expect(await p.h.service.balance(), 1000);
+        }
+      });
     });
 
     test('createAndPrepare reports wallet errors', () async {

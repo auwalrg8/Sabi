@@ -619,6 +619,25 @@ class AppLocalizationsPcm extends AppLocalizations {
   String get sakoPrepare => 'Prepare texts';
 
   @override
+  String get sakoRequestLabel => 'Payment request (optional)';
+
+  @override
+  String get sakoRequestHint =>
+      'Paste the receiver\'s creqA request. If it has a lock key, the ecash is locked to them. If not, it goes as a plain token.';
+
+  @override
+  String get sakoUnderstandLockedBody =>
+      'The receiver\'s request has a lock key, so this ecash will be locked to them. Only their wallet can spend it, even if someone copies the texts. There is no refund: if they never take it, you cannot get it back. Send only small amounts to a request you trust.';
+
+  @override
+  String get sakoLockedNote =>
+      'Locked to the receiver\'s key. Only their wallet can spend it.';
+
+  @override
+  String get sakoBearerNote =>
+      'Not locked: there was no lock key from the receiver, so this is a plain token. Anyone who reads these texts can spend it.';
+
+  @override
   String get sakoUnderstandTitle => 'Before you send';
 
   @override

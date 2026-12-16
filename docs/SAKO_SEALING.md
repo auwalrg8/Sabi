@@ -204,3 +204,53 @@ A locked token needs a key pair on the **receiving** phone, and the request that
 3. A fresh key per payment request, kept until the token arrives. Best privacy, but a lost phone or reinstall loses unclaimed locked tokens.
 
 Until this is decided, locking stays a prototype and v1 sends plain tokens with warnings and small limits, as decided.
+
+## 7. Receiver lock in the beta app (16 Dec 2026)
+
+Auwal approved the lock on 16 Dec 2026. This brings what section 4 of
+docs/SAKO_NUT_DRAFT.md specifies into the app, behind `SABI_SAKO_BETA` only.
+Public builds are unchanged.
+
+What ships in the beta:
+
+- `EcashWallet.sendTokenLocked` is now bridged to Dart (flutter_rust_bridge
+  regenerated, codegen 2.13.0). It calls the week 4 `send_token_locked`
+  unchanged: NUT-11 P2PK, no refund key, no locktime.
+- The Sako send screen has an optional "Payment request" field. The sender
+  pastes the receiver's NUT-18 request (`creqA...`):
+  - If it carries a NUT-10 `P2PK` key (a plain compressed key), the token
+    is locked to that key, and the screen says "Locked to the receiver's
+    key". The confirm sheet says there is no refund.
+  - If it has no lock key (or no request is given), a plain bearer token is
+    sent, as before, and the screen says it is not locked and anyone who
+    reads the texts can spend it.
+  - If it asks for a lock Sabi cannot make (another NUT-10 kind, or a P2PK
+    key that is not a plain compressed key), nothing is sent. Sabi never
+    falls back to an unlocked token when a lock was asked for.
+  - The request's amount, unit (sats only), mint list and draft `sms`
+    transport number are respected; a mismatch is refused before any token
+    is made.
+- Logic: `SakoLockPlan` (lib/features/sako/domain/sako_lock.dart), used by
+  `SakoSendController.createAndPrepare(paymentRequest: ...)`. Tests:
+  test/sako/sako_lock_test.dart and the "receiver lock" group in
+  test/sako/sako_controllers_test.dart (fake wallet). A real locked send
+  through the bridge has not been run on a phone yet.
+
+Still undecided (unchanged from section 6, nothing invented here):
+
+- **Where the receiver's lock key lives.** Sabi does not create a lock key
+  or a locked payment request, and cannot redeem a locked token
+  (`receive_token_with_key` is still not bridged). So today a Sabi user can
+  lock to a request made by another wallet that publishes a P2PK key, but a
+  Sabi-to-Sabi locked send is not possible yet. Options 1 to 3 in section 6
+  are still open.
+- **How the request reaches the sender.** The draft says the request
+  carries the key; how it travels (pasted, QR, its own SMS) is not
+  specified, so the field is paste-only.
+- **Refund and locktime.** None: if the receiver never redeems, the sender
+  cannot take the sats back. The sender status screen can still check
+  spent or unspent, but "take it back" will fail for a locked token.
+- **Compact P2PK form.** Not built; locked tokens go through the raw path
+  and are about 40 percent longer (section 6 numbers).
+- The 5,000 sat send limit is a separate pull request and is not changed
+  here.

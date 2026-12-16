@@ -214,6 +214,23 @@ impl EcashWallet {
         Ok(self.inner.send_token(amount_sats).await?)
     }
 
+    /// Sako beta (SABI_SAKO_BETA): like `send_token`, but the token
+    /// is P2PK-locked (NUT-11) to the receiver's compressed public key
+    /// (66 hex chars) taken from their NUT-18 payment request. Only the
+    /// holder of the matching secret key can redeem it. There is no Dart
+    /// call to redeem a locked token yet: where the receiver's key lives is
+    /// still undecided (docs/SAKO_SEALING.md section 6).
+    pub async fn send_token_locked(
+        &self,
+        amount_sats: u64,
+        receiver_pubkey_hex: String,
+    ) -> Result<String, EcashError> {
+        Ok(self
+            .inner
+            .send_token_locked(amount_sats, &receiver_pubkey_hex)
+            .await?)
+    }
+
     pub async fn receive_token(&self, token: String) -> Result<u64, EcashError> {
         Ok(self.inner.receive_token(&token).await?)
     }

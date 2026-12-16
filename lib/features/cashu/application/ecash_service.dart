@@ -97,6 +97,10 @@ abstract class EcashService {
   /// Create a token worth [amountSats] (bearer money: show it once, never log).
   Future<String> createToken(int amountSats);
 
+  /// Sako beta: a token P2PK-locked to the receiver's key (from their
+  /// payment request). Recorded in ecash activity like [createToken].
+  Future<String> createLockedToken(int amountSats, String receiverPubkeyHex);
+
   /// Read a token offline (amount, mint) without claiming it.
   /// `mintAllowed` is whether its mint is in [mintList].
   Future<TokenInfo> inspectToken(String token);
@@ -558,6 +562,24 @@ class EcashServiceImpl implements EcashService {
   Future<String> createToken(int amountSats) async {
     _requirePositive(amountSats);
     final token = await _wallet.sendToken(amountSats);
+    return _recordSend(token, amountSats);
+  }
+
+  @override
+  Future<String> createLockedToken(
+    int amountSats,
+    String receiverPubkeyHex,
+  ) async {
+    _requirePositive(amountSats);
+    final token = await _wallet.sendTokenLocked(amountSats, receiverPubkeyHex);
+    return _recordSend(token, amountSats, note: "Locked to the receiver's key");
+  }
+
+  Future<String> _recordSend(
+    String token,
+    int amountSats, {
+    String? note,
+  }) async {
     await _upsert(
       EcashHistoryEntry(
         id: _newId(),
@@ -567,6 +589,7 @@ class EcashServiceImpl implements EcashService {
         status: EcashTxStatus.completed,
         testMint: _isTestMint,
         mintUrl: mintUrl,
+        note: note,
       ),
     );
     return token;
