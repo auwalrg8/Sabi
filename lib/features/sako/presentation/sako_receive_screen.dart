@@ -64,6 +64,17 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
     final busy =
         state.status == SakoClaimStatus.inspecting ||
         state.status == SakoClaimStatus.claiming;
+    // A failure with nothing left to claim gets its own card with Dismiss;
+    // the message is shown there instead of above.
+    final failedCard =
+        state.status == SakoClaimStatus.failed &&
+        c == null &&
+        state.message != null;
+    Widget dismissButton(String key) => SabiSecondaryButton(
+      key: Key(key),
+      label: l.sakoDismiss,
+      onPressed: busy ? null : ctl.dismiss,
+    );
     return SakoPage(
       title: l.sakoReceiveTitle,
       children: [
@@ -81,12 +92,20 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
           loading: busy,
           onPressed: busy ? null : ctl.pasteFromClipboard,
         ),
-        if (state.message != null) ...[
+        if (state.message != null && !failedCard) ...[
           SizedBox(height: 12.h),
           Text(
             state.message!,
             key: const Key('sako-message'),
             style: TextStyle(color: AppColors.textPrimary, fontSize: 13.sp),
+          ),
+        ],
+        if (state.queued > 0) ...[
+          SizedBox(height: 12.h),
+          Text(
+            l.sakoQueued(state.queued),
+            key: const Key('sako-queued'),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
           ),
         ],
         for (final p in state.pending) ...[
@@ -143,6 +162,43 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
                     ),
                   ],
                 ),
+                SizedBox(height: 12.h),
+                dismissButton('sako-dismiss-claimed'),
+              ],
+            ),
+          ),
+        ],
+        if (failedCard) ...[
+          SizedBox(height: 16.h),
+          SabiCard(
+            key: const Key('sako-failed'),
+            padding: EdgeInsets.all(16.w),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Iconsax.close_circle,
+                      color: AppColors.statusDanger,
+                      size: 20.w,
+                    ),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                      child: Text(
+                        state.message!,
+                        key: const Key('sako-message'),
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 13.sp,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12.h),
+                dismissButton('sako-dismiss-failed'),
               ],
             ),
           ),
@@ -247,6 +303,8 @@ class _SakoReceiveScreenState extends ConsumerState<SakoReceiveScreen> {
                   label: l.sakoKeepForLater,
                   onPressed: busy ? null : ctl.keepForLater,
                 ),
+                SizedBox(height: 8.h),
+                dismissButton('sako-dismiss'),
               ],
             ),
           ),

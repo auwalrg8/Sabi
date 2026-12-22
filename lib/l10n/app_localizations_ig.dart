@@ -585,7 +585,7 @@ class AppLocalizationsIg extends AppLocalizations {
   String get sakoModeSingle => 'One text';
 
   @override
-  String get sakoModeParts => 'Several';
+  String get sakoModeParts => 'Short parts';
 
   @override
   String get sakoOfflineCheckTitle => 'Let the receiver check it offline';
@@ -605,14 +605,19 @@ class AppLocalizationsIg extends AppLocalizations {
   }
 
   @override
-  String sakoSegments(int count) {
+  String sakoSegmentsOneText(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'This will be $count text messages.',
-      one: 'This will be 1 text message.',
+      other: 'This is 1 long text. Your phone sends it as $count SMS parts.',
+      one: 'This is 1 text message.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String sakoSegmentsParts(int texts, int parts) {
+    return 'This is $texts separate texts, $parts SMS parts in total.';
   }
 
   @override
@@ -732,6 +737,20 @@ class AppLocalizationsIg extends AppLocalizations {
   String get sakoDelete => 'Delete';
 
   @override
+  String get sakoDismiss => 'Dismiss';
+
+  @override
+  String sakoQueued(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more ecash texts are waiting.',
+      one: '1 more ecash text is waiting.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get sakoMint => 'Mint';
 
   @override
@@ -840,6 +859,9 @@ class AppLocalizationsIg extends AppLocalizations {
   @override
   String get sakoSentClaimed =>
       'Claimed by someone. The mint says it is spent.';
+
+  @override
+  String get sakoSentTooLate => 'Too late to take it back.';
 
   @override
   String get sakoSentPending => 'The mint is spending it right now.';

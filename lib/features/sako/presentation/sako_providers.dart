@@ -49,6 +49,42 @@ final sakoMintKeysRefresherProvider = Provider<SakoMintKeysRefresher>(
   (ref) => SakoMintKeysRefresher(ref.watch(sakoMintKeysStoreProvider)),
 );
 
+/// When each approved mint's keys are fetched again (app-wide).
+final sakoMintKeysScheduleProvider = Provider<SakoMintKeysSchedule>(
+  (ref) => SakoMintKeysSchedule(ref.watch(sakoMintKeysRefresherProvider)),
+);
+
+/// Caches the keys of a mint the user just added (so approved), so the
+/// offline check works for it without restarting the app. Flag off: does
+/// nothing. Never throws: offline or a bad answer just means the keys are
+/// fetched later by the app timer.
+Future<void> sakoCacheKeysForAddedMint(
+  ProviderContainer container,
+  String mintUrl,
+) async {
+  try {
+    if (!container.read(sakoEnabledProvider)) return;
+    await container.read(sakoMintKeysScheduleProvider).refreshNow(mintUrl);
+  } catch (_) {
+    // Adding the mint already succeeded; keys come on a later tick.
+  }
+}
+
+/// Called by the add-mint screen after a mint was added. Runs in the
+/// background so adding is never slowed down or failed by the key fetch.
+/// Without a [ProviderScope] above [context] (some tests) it does nothing.
+void sakoOnMintAdded(BuildContext context, String mintUrl) {
+  final scope =
+      context
+              .getElementForInheritedWidgetOfExactType<
+                UncontrolledProviderScope
+              >()
+              ?.widget
+          as UncontrolledProviderScope?;
+  if (scope == null) return;
+  unawaited(sakoCacheKeysForAddedMint(scope.container, mintUrl));
+}
+
 /// Fingerprints (hashes, never secrets) of ecash seen or claimed here.
 final sakoSeenStoreProvider = Provider<SakoSeenStore>(
   (ref) => const SharedPrefsSakoSeenStore(),
@@ -185,20 +221,17 @@ final sakoInboundBootstrapProvider = Provider<void>((ref) {
   // Pending until online: refresh the cached mint keys and claim saved
   // tokens at start, every minute, and whenever the app comes back to the
   // front. No connectivity plugin: a claim that cannot reach the mint just
-  // backs off (30 s, 1 min, 2 min ... at most 1 h).
-  final refresher = ref.watch(sakoMintKeysRefresherProvider);
-  var lastKeyRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+  // backs off (30 s, 1 min, 2 min ... at most 1 h). Keys of approved mints
+  // are fetched every 6 hours once cached, sooner while not cached yet
+  // (see [SakoMintKeysSchedule]).
+  final keys = ref.watch(sakoMintKeysScheduleProvider);
   Future<void> tick({bool force = false}) async {
     try {
       final controller = ref.read(sakoReceiveControllerProvider.notifier);
-      if (DateTime.now().difference(lastKeyRefresh) >
-          const Duration(hours: 6)) {
-        lastKeyRefresh = DateTime.now();
-        final service = await ref.read(ecashServiceProvider.future);
-        for (final b in await service.mintBalances()) {
-          await refresher.refresh(b.mint.url);
-        }
-      }
+      final service = await ref.read(ecashServiceProvider.future);
+      await keys.run([
+        for (final b in await service.mintBalances()) b.mint.url,
+      ]);
       await controller.retryPendingClaims(force: force);
     } catch (_) {
       // Offline or not ready: try again on the next tick.

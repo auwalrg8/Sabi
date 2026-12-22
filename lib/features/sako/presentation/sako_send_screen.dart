@@ -293,7 +293,11 @@ class _SakoSendScreenState extends ConsumerState<SakoSendScreen> {
             ],
             SizedBox(height: 6.h),
             Text(
-              l.sakoSegments(state.segmentCount),
+              // One long text the phone splits into SMS parts, or several
+              // separate texts: say which, so "One text" never reads as 3.
+              isOne
+                  ? l.sakoSegmentsOneText(state.segmentCount)
+                  : l.sakoSegmentsParts(flow.total, state.segmentCount),
               key: const Key('sako-segments'),
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13.sp),
             ),

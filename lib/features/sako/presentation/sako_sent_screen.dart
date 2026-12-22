@@ -50,6 +50,10 @@ class _SakoSentScreenState extends ConsumerState<SakoSentScreen> {
     }
   }
 
+  static bool _tooLate(SakoSentView v) =>
+      v.status == SakoSentStatus.claimed ||
+      (v.status == SakoSentStatus.sent && v.lastState == SakoSpendState.spent);
+
   Future<void> _reclaim(SakoSentView v) async {
     final l = AppLocalizations.of(context)!;
     final ok = await showSabiBottomSheet<bool>(
@@ -164,9 +168,26 @@ class _SakoSentScreenState extends ConsumerState<SakoSentScreen> {
                       fontSize: 12.sp,
                     ),
                   ),
+                  // The mint says it is spent: say plainly that it cannot be
+                  // taken back, so the outcome is visible online too (not only
+                  // after a failed "Take it back").
+                  if (_tooLate(v)) ...[
+                    SizedBox(height: 4.h),
+                    Text(
+                      l.sakoSentTooLate,
+                      key: Key('sako-sent-too-late-${v.id}'),
+                      style: TextStyle(
+                        color: AppColors.statusDanger,
+                        fontSize: 12.sp,
+                      ),
+                    ),
+                  ],
                   SizedBox(height: 10.h),
                   Row(
                     children: [
+                      // Shown for every token still waiting (not checked,
+                      // unspent, unknown or pending), online or offline.
+                      // Disabled, never hidden, while the mint is asked.
                       if (v.canReclaim)
                         Expanded(
                           child: SabiSecondaryButton(

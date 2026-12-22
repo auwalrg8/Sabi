@@ -9,6 +9,7 @@ import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_mint_info.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_mint_profile.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_mints.dart';
+import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Shown when adding a mint and on the Add screen for a real mint.
@@ -316,7 +317,11 @@ class EcashMintIcon extends StatelessWidget {
         color: AppColors.surfaceCard,
         shape: BoxShape.circle,
       ),
-      child: Icon(Iconsax.bank, size: size * 0.45, color: AppColors.textPrimary),
+      child: Icon(
+        Iconsax.bank,
+        size: size * 0.45,
+        color: AppColors.textPrimary,
+      ),
     );
     final url = iconUrl;
     if (url == null) return fallback;
@@ -369,7 +374,8 @@ class _EcashMintDetailScreenState extends State<EcashMintDetailScreen> {
     try {
       final balances = await _service.mintBalances();
       final mine = balances.where(
-        (b) => EcashMintProfile.normalizeUrl(b.mint.url) ==
+        (b) =>
+            EcashMintProfile.normalizeUrl(b.mint.url) ==
             EcashMintProfile.normalizeUrl(widget.url),
       );
       if (mounted) {
@@ -808,7 +814,11 @@ class _EcashAddMintScreenState extends State<EcashAddMintScreen> {
   });
 
   Future<void> _add() => _run(() async {
-    await widget.service.addMint(_info!);
+    final info = _info!;
+    await widget.service.addMint(info);
+    // The user approved this mint: with the Sako beta on, cache its keys in
+    // the background for the offline check. Never fails or delays the add.
+    if (mounted) sakoOnMintAdded(context, info.url);
     if (mounted) Navigator.of(context).pop(true);
   });
 
