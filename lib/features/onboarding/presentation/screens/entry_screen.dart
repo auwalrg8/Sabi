@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -11,6 +12,7 @@ import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 
+import '../../domain/wallet_creation_error.dart';
 import '../widgets/onboarding_widgets.dart';
 import 'seed_recovery_screen.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -38,16 +40,22 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
         MaterialPageRoute(builder: (_) => const HomeScreen()),
         (_) => false,
       );
-    } catch (e) {
-      LoggerService.warn('EntryScreen: wallet creation failed: $e');
+    } catch (e, st) {
+      final failure = WalletCreationFailure.from(e);
+      LoggerService.error(
+        'EntryScreen: wallet creation failed: ${failure.detail}',
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           backgroundColor: AppColors.statusDanger,
+          duration: Duration(seconds: kDebugMode ? 20 : 4),
           content: Text(
-            'We couldn\'t create your wallet. Check your internet '
-            'connection and try again.',
+            kDebugMode
+                ? '${failure.userMessage}\n\nDebug: ${failure.detail}'
+                : failure.userMessage,
           ),
         ),
       );
