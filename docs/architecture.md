@@ -61,7 +61,7 @@ used when no local key or `--dart-define` is set.
   SDK's stable-balance config.
 - **Breez API key:** `lib/config/breez_config.dart` tries, in order, the local
   override file, `--dart-define=BREEZ_API_KEY`, and then a Cloudflare Worker
-  (`https://sabi-breez-config.sabibwalet.workers.dev`). A fetched key is cached
+  (`https://sabi-breez-config.sabibwallet.workers.dev`). A fetched key is cached
   in secure storage. The worker's source is not in this repo, and it did not
   complete a TLS handshake when checked from a Linux machine on 8 Dec 2026.
 
