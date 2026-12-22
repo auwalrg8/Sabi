@@ -446,6 +446,594 @@
   "@crossChainQuoteExpired": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
   },
+  "sendUsdtTitle": "Aika USDT",
+  "@sendUsdtTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAddressTitle": "Wa zai karɓi USDT?",
+  "@sendUsdtAddressTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAddressHelp": "Manna ko duba adireshin wallet ɗin da zai karɓi USDT.",
+  "@sendUsdtAddressHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAddressHint": "Adireshin wallet na USDT",
+  "@sendUsdtAddressHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtPaste": "Manna",
+  "@sendUsdtPaste": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtScan": "Duba",
+  "@sendUsdtScan": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAddressInvalid": "Wannan bai yi kama da adireshin USDT a hanyar sadarwa da muke tallafawa ba.",
+  "@sendUsdtAddressInvalid": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtCheckingAddress": "Ana duba adireshin...",
+  "@sendUsdtCheckingAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtContinue": "Ci gaba",
+  "@sendUsdtContinue": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtChainTitle": "Zaɓi hanyar sadarwa",
+  "@sendUsdtChainTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtChainWarning": "Zaɓi hanyar sadarwar da wallet ɗin mai karɓa ke amfani da ita. USDT da aka aika a hanyar da ba ta dace ba zai ɓace.",
+  "@sendUsdtChainWarning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtNoRoutes": "Babu hanyar sadarwa da aka tallafa wa wannan adireshin a yanzu. Sake gwadawa daga baya.",
+  "@sendUsdtNoRoutes": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtLimits": "Mafi ƙaranci {min} · Mafi yawa {max}",
+  "@sendUsdtLimits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtLimitsMin": "Mafi ƙaranci {min}",
+  "@sendUsdtLimitsMin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtSourceTitle": "Biya daga",
+  "@sendUsdtSourceTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtSourceBitcoin": "Bitcoin",
+  "@sendUsdtSourceBitcoin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtSourceUsdb": "USDB (daloli)",
+  "@sendUsdtSourceUsdb": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtSourceBalance": "Kuɗin da ke ciki: {balance}",
+  "@sendUsdtSourceBalance": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtSourceUnavailable": "Babu shi a wannan hanyar sadarwa",
+  "@sendUsdtSourceUnavailable": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAmountTitle": "Nawa na USDT?",
+  "@sendUsdtAmountTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAmountHint": "Adadi cikin daloli",
+  "@sendUsdtAmountHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAmountInvalid": "Shigar da adadi fiye da sifili.",
+  "@sendUsdtAmountInvalid": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtAmountInsufficient": "Ba ka da isassun kuɗi a wannan asusun.",
+  "@sendUsdtAmountInsufficient": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRateUnavailable": "Ba a samu farashin Bitcoin ba. Sake gwadawa ko ka biya daga USDB.",
+  "@sendUsdtRateUnavailable": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtGetQuote": "Samu farashi",
+  "@sendUsdtGetQuote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtGettingQuote": "Ana samo farashinka...",
+  "@sendUsdtGettingQuote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtReviewTitle": "Duba ka aika",
+  "@sendUsdtReviewTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtYouSend": "Za ka aika",
+  "@sendUsdtYouSend": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRecipientGets": "Mai karɓa zai samu kusan",
+  "@sendUsdtRecipientGets": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtNetwork": "Hanyar sadarwa",
+  "@sendUsdtNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtToAddress": "Zuwa adireshi",
+  "@sendUsdtToAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtFee": "Kuɗin sabis",
+  "@sendUsdtFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtTransferFee": "Kuɗin canja wuri",
+  "@sendUsdtTransferFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtExpiresIn": "Farashin zai ƙare cikin {time}",
+  "@sendUsdtExpiresIn": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRefreshing": "Ana samo sabon farashi...",
+  "@sendUsdtRefreshing": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtQuoteUpdated": "An sabunta farashin. Duba sabon adadin kafin ka aika.",
+  "@sendUsdtQuoteUpdated": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtIrreversible": "Ba za a iya mayar da aika crypto ba. Duba adireshin da hanyar sadarwa. Idan ɗaya bai dace ba, kuɗin ya ɓace har abada.",
+  "@sendUsdtIrreversible": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtConfirmButton": "Aika USDT",
+  "@sendUsdtConfirmButton": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtSending": "Ana aikawa...",
+  "@sendUsdtSending": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtPinMessage": "Tabbatar da PIN ɗinka don aika USDT.",
+  "@sendUsdtPinMessage": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtNewQuote": "Samu sabon farashi",
+  "@sendUsdtNewQuote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtPendingTitle": "USDT yana kan hanya",
+  "@sendUsdtPendingTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtPendingBody": "An aika kuɗinka. Yawanci mai karɓa yana samu cikin ƴan mintuna.",
+  "@sendUsdtPendingBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtDeliveredTitle": "An kai USDT",
+  "@sendUsdtDeliveredTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtDeliveredBody": "{amount} USDT ya isa {network}.",
+  "@sendUsdtDeliveredBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRefundingTitle": "Kuɗinka na dawowa",
+  "@sendUsdtRefundingTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRefundingBody": "Ba a iya kammala odar ba. Ana mayar da ita zuwa wallet ɗinka.",
+  "@sendUsdtRefundingBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRefundedTitle": "An mayar da kuɗin",
+  "@sendUsdtRefundedTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtRefundedBody": "Ba a iya kammala odar ba kuma kuɗinka ya dawo wallet ɗinka.",
+  "@sendUsdtRefundedBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtFailedTitle": "Biyan ya gaza",
+  "@sendUsdtFailedTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtFailedBody": "Ba a kai USDT ba. Duba Ayyuka, ka tuntuɓi tallafi idan kuɗinka bai yi daidai ba.",
+  "@sendUsdtFailedBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtUnknownTitle": "Ba mu da tabbacin ya tafi ba",
+  "@sendUsdtUnknownTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtUnknownBody": "Duba Ayyuka kafin ka sake gwadawa. Sake aikawa na iya haifar da biya sau biyu.",
+  "@sendUsdtUnknownBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "sendUsdtDone": "An gama",
+  "@sendUsdtDone": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtTitle": "Karɓi USDT",
+  "@receiveUsdtTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtOptionTitle": "USDT daga wata hanyar sadarwa",
+  "@receiveUsdtOptionTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtOptionSubtitle": "Tron, Ethereum, Solana da sauransu",
+  "@receiveUsdtOptionSubtitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtChainTitle": "Daga wace hanyar sadarwa USDT ɗin ke zuwa?",
+  "@receiveUsdtChainTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtChainHelp": "Zaɓi hanyar sadarwar da mai aikawa zai yi amfani da ita. Kowace hanya tana da mafi ƙarancinta.",
+  "@receiveUsdtChainHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtChainWarning": "Dole mai aikawa ya yi amfani da hanyar da ka zaɓa a nan. USDT da aka aika ta wata hanya zai ɓace.",
+  "@receiveUsdtChainWarning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNoRoutes": "Babu hanyar da za ta iya karɓar USDT cikin wannan walat a yanzu. Sake gwadawa daga baya.",
+  "@receiveUsdtNoRoutes": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtRetry": "Sake gwadawa",
+  "@receiveUsdtRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLimits": "Mafi ƙaranci {min} · Mafi yawa {max}",
+  "@receiveUsdtLimits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLimitsMin": "Mafi ƙaranci {min}",
+  "@receiveUsdtLimitsMin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingTitle": "Karɓa zuwa",
+  "@receiveUsdtLandingTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingHelp": "Za a canza USDT ɗin idan ya iso.",
+  "@receiveUsdtLandingHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingBitcoin": "Bitcoin",
+  "@receiveUsdtLandingBitcoin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingBitcoinHint": "Za a saka a cikin ma'aunin Bitcoin ɗinka a matsayin sats",
+  "@receiveUsdtLandingBitcoinHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingUsdb": "USDB (dala)",
+  "@receiveUsdtLandingUsdb": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingUsdbHint": "Za a saka a cikin ma'aunin dala mai tsayayye",
+  "@receiveUsdtLandingUsdbHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtContinue": "Ci gaba",
+  "@receiveUsdtContinue": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountTitle": "Nawa ne USDT za ka karɓa?",
+  "@receiveUsdtAmountTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountHint": "Adadi a USDT",
+  "@receiveUsdtAmountHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountHelp": "Wannan shi ne abin da mai aikawa zai aika. Ana cire kuɗin sabis daga ciki, don haka za ka karɓi ɗan ƙasa.",
+  "@receiveUsdtAmountHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountInvalid": "Shigar da adadin da ya fi sifili.",
+  "@receiveUsdtAmountInvalid": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountTooSmall": "Mafi ƙaranci a wannan hanya shi ne {min}. Shigar da adadi mafi girma.",
+  "@receiveUsdtAmountTooSmall": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountTooLarge": "Mafi yawa a wannan hanya shi ne {max}. Shigar da ƙaramin adadi.",
+  "@receiveUsdtAmountTooLarge": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtGenerate": "Samo adireshin ajiya",
+  "@receiveUsdtGenerate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtGenerating": "Ana ƙirƙirar adireshinka...",
+  "@receiveUsdtGenerating": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtWarning": "Aika USDT kawai ta {network} zuwa wannan adireshin, kuma aika daidai {amount}. Wannan adireshin zai ƙare cikin {time}.",
+  "@receiveUsdtWarning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtExpiredBody": "Wannan adireshin ya ƙare. Kar a aika zuwa gare shi. Samar da sabon adireshi.",
+  "@receiveUsdtExpiredBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtSendExactly": "Mai aikawa ya aika daidai",
+  "@receiveUsdtSendExactly": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtOnNetwork": "{asset} ta {network}",
+  "@receiveUsdtOnNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtTapToCopy": "Taɓa don kwafi adireshi",
+  "@receiveUsdtTapToCopy": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtExpiresIn": "Adireshi zai ƙare cikin {time}",
+  "@receiveUsdtExpiresIn": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtExpired": "Adireshi ya ƙare",
+  "@receiveUsdtExpired": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtDepositAddress": "Adireshin ajiya",
+  "@receiveUsdtDepositAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNetwork": "Hanyar sadarwa",
+  "@receiveUsdtNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtYouReceive": "Za ka karɓi kusan",
+  "@receiveUsdtYouReceive": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtServiceFee": "Kuɗin sabis",
+  "@receiveUsdtServiceFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtRegenerate": "Samar da sabon adireshi",
+  "@receiveUsdtRegenerate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtCopyAddress": "Kwafi adireshi",
+  "@receiveUsdtCopyAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtShare": "Raba",
+  "@receiveUsdtShare": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAddressCopied": "An kwafi adireshi",
+  "@receiveUsdtAddressCopied": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountCopied": "An kwafi adadi",
+  "@receiveUsdtAmountCopied": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtShareText": "Aika daidai {amount} USDT ta {network} zuwa {address}",
+  "@receiveUsdtShareText": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNotReady": "Walat ɗinka yana kan lodi. Jira kaɗan ka sake gwadawa.",
+  "@receiveUsdtNotReady": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNetworkError": "Ba a iya haɗawa ba. Duba intanet ɗinka ka sake gwadawa.",
+  "@receiveUsdtNetworkError": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtFailed": "Ba a iya ƙirƙirar adireshin ajiya ba. Sake gwadawa.",
+  "@receiveUsdtFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistorySent": "An aika {asset}",
+  "@crossChainHistorySent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryReceived": "An karɓi {asset}",
+  "@crossChainHistoryReceived": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryMeta": "{network} · {time}",
+  "@crossChainHistoryMeta": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryStatusConverting": "Ana canzawa",
+  "@crossChainHistoryStatusConverting": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusCompleted": "An kammala",
+  "@crossChainHistoryStatusCompleted": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusRefundPending": "Ana jiran mayarwa",
+  "@crossChainHistoryStatusRefundPending": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusRefunded": "An mayar",
+  "@crossChainHistoryStatusRefunded": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusFailed": "Ya kasa",
+  "@crossChainHistoryStatusFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailTitle": "Canja wuri tsakanin hanyoyin sadarwa",
+  "@crossChainDetailTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailType": "Iri",
+  "@crossChainDetailType": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailSentTo": "An aika {asset} zuwa {network}",
+  "@crossChainDetailSentTo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailReceivedFrom": "An karɓi {asset} daga {network}",
+  "@crossChainDetailReceivedFrom": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailStatus": "Matsayin canja wuri",
+  "@crossChainDetailStatus": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouSent": "Ka aika",
+  "@crossChainDetailYouSent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRecipientGets": "Mai karɓa zai samu",
+  "@crossChainDetailRecipientGets": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailEstimate": "{amount} (ƙiyasi)",
+  "@crossChainDetailEstimate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailSenderDeposited": "Mai aikawa ya ajiye",
+  "@crossChainDetailSenderDeposited": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouReceived": "Ka karɓa",
+  "@crossChainDetailYouReceived": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouGet": "Za ka samu",
+  "@crossChainDetailYouGet": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailNetwork": "Hanyar sadarwa",
+  "@crossChainDetailNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRecipientAddress": "Adireshin mai karɓa",
+  "@crossChainDetailRecipientAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailCreditedTo": "An saka zuwa",
+  "@crossChainDetailCreditedTo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailConversionFee": "Kuɗin canji",
+  "@crossChainDetailConversionFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailServiceFee": "Kuɗin sabis",
+  "@crossChainDetailServiceFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailDeliveryTx": "Ma'amalar isarwa",
+  "@crossChainDetailDeliveryTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailDepositTx": "Ma'amalar ajiya",
+  "@crossChainDetailDepositTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundTx": "Ma'amalar mayarwa",
+  "@crossChainDetailRefundTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailOrderId": "Lambar oda",
+  "@crossChainDetailOrderId": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailQuoteId": "Lambar ƙiyasin farashi",
+  "@crossChainDetailQuoteId": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailStep": "Mataki na {number}",
+  "@crossChainDetailStep": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "crossChainDetailStepValue": "{from} zuwa {to}",
+  "@crossChainDetailStepValue": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailConvertingNote": "Ana canza kuɗinka. Wannan shafi zai sabunta da kansa.",
+  "@crossChainDetailConvertingNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundPendingNote": "Canja wurin bai yi nasara ba. Kuɗinka na kan hanyar dawowa.",
+  "@crossChainDetailRefundPendingNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundedNote": "Canja wurin bai yi nasara ba. An mayar maka da kuɗinka.",
+  "@crossChainDetailRefundedNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailFailedNote": "Canja wurin bai kammala ba.",
+  "@crossChainDetailFailedNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
   "onchainSendHintTitle": "Kana aikawa zuwa wani walat ɗin Sabi?",
   "@onchainSendHintTitle": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
