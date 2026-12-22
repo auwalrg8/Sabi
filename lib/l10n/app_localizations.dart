@@ -1223,7 +1223,7 @@ abstract class AppLocalizations {
   /// Sako (ecash by SMS) beta screen text
   ///
   /// In en, this message translates to:
-  /// **'Several'**
+  /// **'Short parts'**
   String get sakoModeParts;
 
   /// Sako (ecash by SMS) beta screen text
@@ -1253,8 +1253,14 @@ abstract class AppLocalizations {
   /// Sako (ecash by SMS) beta screen text
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{This will be 1 text message.} other{This will be {count} text messages.}}'**
-  String sakoSegments(int count);
+  /// **'{count, plural, =1{This is 1 text message.} other{This is 1 long text. Your phone sends it as {count} SMS parts.}}'**
+  String sakoSegmentsOneText(int count);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'This is {texts} separate texts, {parts} SMS parts in total.'**
+  String sakoSegmentsParts(int texts, int parts);
 
   /// Sako (ecash by SMS) beta screen text
   ///
@@ -1463,6 +1469,18 @@ abstract class AppLocalizations {
   /// Sako (ecash by SMS) beta screen text
   ///
   /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get sakoDismiss;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more ecash text is waiting.} other{{count} more ecash texts are waiting.}}'**
+  String sakoQueued(int count);
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
   /// **'Mint'**
   String get sakoMint;
 
@@ -1651,6 +1669,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Claimed by someone. The mint says it is spent.'**
   String get sakoSentClaimed;
+
+  /// Sako (ecash by SMS) beta screen text
+  ///
+  /// In en, this message translates to:
+  /// **'Too late to take it back.'**
+  String get sakoSentTooLate;
 
   /// Sako (ecash by SMS) beta screen text
   ///

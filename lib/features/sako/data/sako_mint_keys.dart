@@ -104,3 +104,54 @@ class SakoMintKeysRefresher {
     }
   }
 }
+
+/// Decides when to fetch each approved mint's keys again.
+///
+/// A mint whose keys were cached is refreshed at most every [every]. A mint
+/// with no cached keys yet (new, or unreachable so far) is retried after
+/// [retryUncached], so the offline check works soon after it is added.
+class SakoMintKeysSchedule {
+  /// Creates a schedule over [refresher].
+  SakoMintKeysSchedule(
+    this._refresher, {
+    DateTime Function()? now,
+    this.every = const Duration(hours: 6),
+    this.retryUncached = const Duration(minutes: 5),
+  }) : _now = now ?? DateTime.now;
+
+  final SakoMintKeysRefresher _refresher;
+  final DateTime Function() _now;
+
+  /// How often cached mints are refreshed.
+  final Duration every;
+
+  /// How often a mint with no cached keys is retried.
+  final Duration retryUncached;
+
+  final Map<String, DateTime> _triedAt = {};
+  final Set<String> _cached = {};
+
+  /// True when keys of [mintUrl] were stored during this run of the app.
+  bool isCached(String mintUrl) => _cached.contains(sakoMintKey(mintUrl));
+
+  /// Refreshes the mints in [mintUrls] (all approved) that are due.
+  Future<void> run(Iterable<String> mintUrls) async {
+    for (final url in mintUrls) {
+      final k = sakoMintKey(url);
+      final tried = _triedAt[k];
+      final wait = _cached.contains(k) ? every : retryUncached;
+      if (tried != null && _now().difference(tried) <= wait) continue;
+      await refreshNow(url);
+    }
+  }
+
+  /// Fetches the keys of [mintUrl] now, e.g. right after the user added it.
+  /// Returns how many keysets were stored (0 when offline). Never throws.
+  Future<int> refreshNow(String mintUrl) async {
+    final k = sakoMintKey(mintUrl);
+    _triedAt[k] = _now();
+    final stored = await _refresher.refresh(mintUrl);
+    if (stored > 0) _cached.add(k);
+    return stored;
+  }
+}

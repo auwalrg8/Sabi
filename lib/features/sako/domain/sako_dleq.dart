@@ -15,7 +15,7 @@ abstract class SakoMintKeysStore {
 
 /// Normalises a mint URL for use as a cache key.
 String sakoMintKey(String mintUrl) =>
-    mintUrl.trim().toLowerCase().replaceAll(RegExp(r'/+\$'), '');
+    mintUrl.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
 
 /// Finds [wanted] among cached keyset ids. V4 tokens carry a short id (the
 /// first 8 bytes) for version 01 keysets, so a prefix match is accepted;

@@ -45,7 +45,9 @@ class SakoSendState {
   final String? recipient;
   final SakoMode mode;
 
-  /// SMS segments the whole transfer costs ("This will be N text messages").
+  /// GSM-7 SMS segments the whole transfer uses. One long text can span
+  /// several segments (the phone joins them back), so this is not the number
+  /// of texts; that is `flow.total`.
   final int segmentCount;
   final int characterCount;
 

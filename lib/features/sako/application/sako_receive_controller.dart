@@ -216,9 +216,17 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       queued: _queue.length,
       message: result.problems.isEmpty ? null : result.problems.first.message,
     );
-    if (_current == null) await _showNext();
+    if (_isFinished) await _showNext();
     return result;
   }
+
+  /// True when nothing is waiting for a tap: no current token, or the
+  /// shown card is a finished result (claimed, failed for good, saved for
+  /// later). A new token then replaces it instead of queueing behind it.
+  bool get _isFinished =>
+      _current == null ||
+      state.status == SakoClaimStatus.claimed ||
+      state.status == SakoClaimStatus.savedForLater;
 
   /// Reads the clipboard once (on a user tap, never in the background).
   Future<SakoInboundResult?> pasteFromClipboard() async {
@@ -249,7 +257,9 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
       // Its parts were deleted when it completed; make sure.
       if (token.transferKey != null) await _router.discard(token.transferKey!);
       await _pending?.remove(SakoPendingClaimer.idOf(token.value));
+      // Clear the old card: its spend-check text no longer applies.
       state = state.copyWith(
+        clearCandidate: true,
         pendingClaims: await _pending?.list(),
         status: SakoClaimStatus.claimed,
         claimedSats: sats,
@@ -264,7 +274,10 @@ class SakoReceiveController extends StateNotifier<SakoReceiveState> {
           code == CashuErrorCode.invalidToken) {
         final before = state.candidate?.replay == SakoReplayState.claimedBefore;
         _current = null;
+        // Nothing left to claim: drop the card (its Claim button would do
+        // nothing) and keep the reason on screen until dismissed.
         state = state.copyWith(
+          clearCandidate: true,
           status: SakoClaimStatus.failed,
           message:
               before && code == CashuErrorCode.tokenAlreadySpent

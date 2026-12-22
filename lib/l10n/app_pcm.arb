@@ -281,7 +281,7 @@
   "@sakoModeSingle": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
   },
-  "sakoModeParts": "Several",
+  "sakoModeParts": "Short parts",
   "@sakoModeParts": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
   },
@@ -301,8 +301,12 @@
   "@sakoLimitExceeded": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
   },
-  "sakoSegments": "{count, plural, =1{This will be 1 text message.} other{This will be {count} text messages.}}",
-  "@sakoSegments": {
+  "sakoSegmentsOneText": "{count, plural, =1{This is 1 text message.} other{This is 1 long text. Your phone sends it as {count} SMS parts.}}",
+  "@sakoSegmentsOneText": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoSegmentsParts": "This is {texts} separate texts, {parts} SMS parts in total.",
+  "@sakoSegmentsParts": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
   },
   "sakoPrepare": "Prepare texts",
@@ -431,6 +435,14 @@
   "@sakoDelete": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
   },
+  "sakoDismiss": "Dismiss",
+  "@sakoDismiss": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
+  "sakoQueued": "{count, plural, =1{1 more ecash text is waiting.} other{{count} more ecash texts are waiting.}}",
+  "@sakoQueued": {
+    "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
+  },
   "sakoMint": "Mint",
   "@sakoMint": {
     "description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."
@@ -523,6 +535,8 @@
   "@sakoSentNotClaimed": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
   "sakoSentClaimed": "Claimed by someone. The mint says it is spent.",
   "@sakoSentClaimed": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
+  "sakoSentTooLate": "Too late to take it back.",
+  "@sakoSentTooLate": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
   "sakoSentPending": "The mint is spending it right now.",
   "@sakoSentPending": {"description": "TODO(l10n): English placeholder, NOT a translation. Needs native-speaker translation before release."},
   "sakoSentUnknown": "Could not check. Try again when you are online.",
