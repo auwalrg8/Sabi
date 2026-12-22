@@ -1068,4 +1068,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get crossChainDetailFailedNote => 'The transfer didn\'t complete.';
+
+  @override
+  String get onchainSendHintTitle => 'Sending to another Sabi wallet?';
+
+  @override
+  String get onchainSendHint =>
+      'Use their Lightning address or Sabi name instead: it\'s instant and almost free. An on-chain payment needs about 3 confirmations (30 minutes or more), and the receiver has to open Sabi to claim it.';
+
+  @override
+  String get onchainStatusConfirming => 'Confirming on the Bitcoin network';
+
+  @override
+  String get viewOnMempool => 'View on mempool.space';
+
+  @override
+  String get onchainFeesUpdated =>
+      'The network fee changed. Please check the new fee and confirm again.';
+
+  @override
+  String get depositRefundSent => 'Refund sent, waiting for confirmation';
+
+  @override
+  String get depositRefundNotBroadcast =>
+      'Refund not sent yet. Try the refund again.';
+
+  @override
+  String get depositRefundConfirmTitle => 'Confirm refund';
+
+  @override
+  String depositRefundConfirmBody(
+    String amount,
+    String address,
+    String feeRate,
+  ) {
+    return 'Send $amount sats back to $address? The network fee ($feeRate sat/vB) comes out of this amount. This can\'t be undone.';
+  }
+
+  @override
+  String get invalidBitcoinAddress => 'That isn\'t a valid Bitcoin address.';
+
+  @override
+  String get depositWaitingConfirmations =>
+      'Waiting for 3 confirmations. Check progress on mempool.space.';
 }

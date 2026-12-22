@@ -1070,4 +1070,49 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get crossChainDetailFailedNote => 'Canja wurin bai kammala ba.';
+
+  @override
+  String get onchainSendHintTitle => 'Kana aikawa zuwa wani walat ɗin Sabi?';
+
+  @override
+  String get onchainSendHint =>
+      'Yi amfani da adireshin Lightning ko sunan Sabi nasu maimakon haka: nan take ne kuma kusan kyauta. Biyan kuɗi ta on-chain yana buƙatar tabbaci kusan 3 (minti 30 ko fiye), kuma mai karɓa dole ne ya buɗe Sabi don ya karɓa.';
+
+  @override
+  String get onchainStatusConfirming =>
+      'Ana tabbatarwa a hanyar sadarwar Bitcoin';
+
+  @override
+  String get viewOnMempool => 'Duba a mempool.space';
+
+  @override
+  String get onchainFeesUpdated =>
+      'Kuɗin hanyar sadarwa ya canza. Don Allah a duba sabon kuɗin sannan a sake tabbatarwa.';
+
+  @override
+  String get depositRefundSent => 'An aika da mayarwa, ana jiran tabbaci';
+
+  @override
+  String get depositRefundNotBroadcast =>
+      'Ba a aika da mayarwa ba tukuna. Sake gwada mayarwa.';
+
+  @override
+  String get depositRefundConfirmTitle => 'Tabbatar da mayarwa';
+
+  @override
+  String depositRefundConfirmBody(
+    String amount,
+    String address,
+    String feeRate,
+  ) {
+    return 'Aika sats $amount zuwa $address? Za a cire kuɗin hanyar sadarwa ($feeRate sat/vB) daga wannan adadin. Ba za a iya sokewa ba.';
+  }
+
+  @override
+  String get invalidBitcoinAddress =>
+      'Wannan ba ingantaccen adireshin Bitcoin ba ne.';
+
+  @override
+  String get depositWaitingConfirmations =>
+      'Ana jiran tabbaci 3. Duba ci gaba a mempool.space.';
 }

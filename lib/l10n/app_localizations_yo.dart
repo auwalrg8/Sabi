@@ -1066,4 +1066,50 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get crossChainDetailFailedNote => 'Ìfiránṣẹ́ náà kò parí.';
+
+  @override
+  String get onchainSendHintTitle =>
+      'Ṣé o ń fi ránṣẹ́ sí àpamọ́wọ́ Sabi mìíràn?';
+
+  @override
+  String get onchainSendHint =>
+      'Lo àdírẹ́sì Lightning tàbí orúkọ Sabi wọn dípò: ó yára, ó sì fẹ́rẹ̀ jẹ́ ọ̀fẹ́. Ìsanwó on-chain nílò ìjẹ́rìísí bí 3 (ìṣẹ́jú 30 tàbí jù bẹ́ẹ̀ lọ), olùgbà sì gbọ́dọ̀ ṣí Sabi láti gbà á.';
+
+  @override
+  String get onchainStatusConfirming =>
+      'Ó ń jẹ́rìísí lórí nẹ́tíwọ́ọ̀kì Bitcoin';
+
+  @override
+  String get viewOnMempool => 'Wo lórí mempool.space';
+
+  @override
+  String get onchainFeesUpdated =>
+      'Owó nẹ́tíwọ́ọ̀kì ti yí padà. Jọ̀wọ́ ṣàyẹ̀wò owó tuntun náà kí o sì jẹ́rìísí lẹ́ẹ̀kan sí i.';
+
+  @override
+  String get depositRefundSent =>
+      'A ti fi ìdápadà ránṣẹ́, à ń dúró de ìjẹ́rìísí';
+
+  @override
+  String get depositRefundNotBroadcast =>
+      'A kò tíì fi ìdápadà ránṣẹ́. Gbìyànjú ìdápadà lẹ́ẹ̀kan sí i.';
+
+  @override
+  String get depositRefundConfirmTitle => 'Jẹ́rìísí ìdápadà';
+
+  @override
+  String depositRefundConfirmBody(
+    String amount,
+    String address,
+    String feeRate,
+  ) {
+    return 'Dá sats $amount padà sí $address? A ó yọ owó nẹ́tíwọ́ọ̀kì ($feeRate sat/vB) kúrò nínú iye yìí. A kò lè yí èyí padà.';
+  }
+
+  @override
+  String get invalidBitcoinAddress => 'Ìyẹn kì í ṣe àdírẹ́sì Bitcoin tó tọ́.';
+
+  @override
+  String get depositWaitingConfirmations =>
+      'À ń dúró de ìjẹ́rìísí 3. Wo ìlọsíwájú lórí mempool.space.';
 }

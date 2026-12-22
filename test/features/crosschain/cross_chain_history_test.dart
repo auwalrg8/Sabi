@@ -618,7 +618,8 @@ void main() {
         find.byKey(const ValueKey('cross_chain_conversion_card')),
         findsOneWidget,
       );
-      expect(find.text('Date'), findsOneWidget);
+      expect(find.text('Date & time'), findsOneWidget);
+      expect(find.text('Payment ID'), findsOneWidget);
     });
 
     testWidgets('payment details of an ordinary payment have no card', (
@@ -629,7 +630,8 @@ void main() {
         find.byKey(const ValueKey('cross_chain_conversion_card')),
         findsNothing,
       );
-      expect(find.text('Date'), findsOneWidget);
+      expect(find.text('Date & time'), findsOneWidget);
+      expect(find.text('Payment ID'), findsOneWidget);
     });
 
     testWidgets('no card for an ordinary payment', (tester) async {

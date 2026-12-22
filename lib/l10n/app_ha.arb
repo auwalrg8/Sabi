@@ -1033,5 +1033,60 @@
   "crossChainDetailFailedNote": "Canja wurin bai kammala ba.",
   "@crossChainDetailFailedNote": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainSendHintTitle": "Kana aikawa zuwa wani walat ɗin Sabi?",
+  "@onchainSendHintTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainSendHint": "Yi amfani da adireshin Lightning ko sunan Sabi nasu maimakon haka: nan take ne kuma kusan kyauta. Biyan kuɗi ta on-chain yana buƙatar tabbaci kusan 3 (minti 30 ko fiye), kuma mai karɓa dole ne ya buɗe Sabi don ya karɓa.",
+  "@onchainSendHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainStatusConfirming": "Ana tabbatarwa a hanyar sadarwar Bitcoin",
+  "@onchainStatusConfirming": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "viewOnMempool": "Duba a mempool.space",
+  "@viewOnMempool": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "onchainFeesUpdated": "Kuɗin hanyar sadarwa ya canza. Don Allah a duba sabon kuɗin sannan a sake tabbatarwa.",
+  "@onchainFeesUpdated": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundSent": "An aika da mayarwa, ana jiran tabbaci",
+  "@depositRefundSent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundNotBroadcast": "Ba a aika da mayarwa ba tukuna. Sake gwada mayarwa.",
+  "@depositRefundNotBroadcast": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundConfirmTitle": "Tabbatar da mayarwa",
+  "@depositRefundConfirmTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositRefundConfirmBody": "Aika sats {amount} zuwa {address}? Za a cire kuɗin hanyar sadarwa ({feeRate} sat/vB) daga wannan adadin. Ba za a iya sokewa ba.",
+  "@depositRefundConfirmBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      },
+      "feeRate": {
+        "type": "String"
+      }
+    }
+  },
+  "invalidBitcoinAddress": "Wannan ba ingantaccen adireshin Bitcoin ba ne.",
+  "@invalidBitcoinAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "depositWaitingConfirmations": "Ana jiran tabbaci 3. Duba ci gaba a mempool.space.",
+  "@depositWaitingConfirmations": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

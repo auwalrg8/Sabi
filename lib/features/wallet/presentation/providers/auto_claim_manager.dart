@@ -3,14 +3,18 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/onchain_deposits_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/payment_notification_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
-/// Auto-claim manager: listens to incoming unclaimed deposits and attempts
-/// to claim them automatically once they reach the standard claim depth
-/// (3 confirmations), if the SDK's quoted fee is within the app's cap.
+/// Auto-claim manager: a fallback for deposits the SDK could not claim on its
+/// own (its max claim fee is [sabiDepositClaimFee]). Once such a deposit has
+/// reached the standard claim depth (3 confirmations) it is claimed when the
+/// SDK's quoted fee is within the app's cap ([autoClaimFeeCapSats]); above
+/// the cap it waits for the user on the Pending Deposits screen and is
+/// re-checked every [autoClaimRetryAfter].
 final autoClaimManagerProvider = Provider<AutoClaimManager>((ref) {
   final mgr = AutoClaimManager(ref);
   ref.onDispose(mgr.dispose);
@@ -54,24 +58,16 @@ class AutoClaimManager {
         for (final d in next) {
           final key = '${d.txid}:${d.vout}';
           final existing = _claimsBox?.get(key);
-          if (existing != null) {
-            try {
-              if (existing is Map && existing['state'] == 'claimed') {
-                continue; // already claimed
-              }
-              if (existing is Map && existing['attempts'] != null && (existing['attempts'] as int) >= 5) {
-                continue; // exhausted attempts
-              }
-            } catch (_) {}
-          }
-          if (existing is Map && existing['state'] == 'needs_approval') {
-            continue; // fee over the cap: waits for the user's approval
-          }
-          // Standard claim only. Earlier claims (instant/expedited) are
-          // offered on the Pending Deposits screen, where the user sees the
-          // fee. Claiming early here would often return "deferred".
-          if (!d.isMature) continue;
-          if (_inProgress.contains(key)) continue;
+          // A refunded deposit is never claimed.
+          if (d.refundTxId != null) continue;
+          final action = decideAutoClaim(
+            isMature: d.isMature,
+            sdkClaimFailed: d.sdkClaimFailed,
+            meta: existing is Map ? existing : null,
+            nowMs: DateTime.now().millisecondsSinceEpoch,
+            inProgress: _inProgress.contains(key),
+          );
+          if (action == AutoClaimAction.skip) continue;
           _inProgress.add(key);
 
           // Resolve the notifier (may not be ready yet)
@@ -79,9 +75,7 @@ class AutoClaimManager {
             final notifier = await ref.read(onchainDepositsProvider.future);
 
             // Cap: 2% of the deposit (min 200 sats), never above 20,000 sats.
-            int cap = (d.amountSats * 2) ~/ 100;
-            if (cap < 200) cap = 200;
-            if (cap > 20000) cap = 20000;
+            final cap = autoClaimFeeCapSats(d.amountSats);
 
             // Use the SDK's real fee for the standard claim (SDK 0.26+)
             // instead of guessing the transaction size.
@@ -110,6 +104,8 @@ class AutoClaimManager {
             }
 
             // Attempt claim with retries and exponential backoff (persisting attempts)
+            // Free the key when done (success or not) so a later retry can
+            // run; before, a non-retryable failure blocked it for the session.
             unawaited(_attemptClaimWithRetries(
               notifier: notifier,
               deposit: d,
@@ -143,7 +139,7 @@ class AutoClaimManager {
                   LoggerService.warn('AutoClaim: post-claim handling failed: $e');
                 }
               },
-            ));
+            ).whenComplete(() => _inProgress.remove(key)));
           } catch (e) {
             LoggerService.warn('AutoClaim: notifier not ready: $e');
             _inProgress.remove(key);
@@ -229,9 +225,6 @@ class AutoClaimManager {
           currentDelayMs = (currentDelayMs * 2).clamp(200, 60000);
           continue;
         }
-      } finally {
-        // ensure removal from in-progress even if we continue
-        if (attempt >= maxAttempts) _inProgress.remove(key);
       }
     }
     // Final failure

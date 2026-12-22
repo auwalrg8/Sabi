@@ -1,4 +1,5 @@
-import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart' show PaymentStatus;
+import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart'
+    show PaymentStatus;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -12,10 +13,14 @@ import 'package:sabi_wallet/features/send/presentation/payee_verification_widget
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/receipt_service.dart';
-import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/l10n/app_localizations.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart';
+import 'package:sabi_wallet/features/wallet/domain/payment_detail_rows.dart';
+import 'package:sabi_wallet/services/mempool_service.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/mempool_link_button.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
-import 'payment_success_screen.dart' show ShareOptionTile, ReceiptLoadingOverlay;
+import 'payment_success_screen.dart'
+    show ShareOptionTile, ReceiptLoadingOverlay;
 
 class PaymentDetailScreen extends ConsumerStatefulWidget {
   final PaymentRecord payment;
@@ -33,11 +38,30 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
   final GlobalKey _receiptKey = GlobalKey();
   bool _isSharing = false;
 
+  int? _confirmations;
+
   @override
   void initState() {
     super.initState();
     _loadRate();
+    _loadConfirmations();
   }
+
+  /// The SDK has no confirmation count; read it from mempool.space.
+  Future<void> _loadConfirmations() async {
+    final txid = widget.payment.txid;
+    if (txid == null || !isBitcoinTxid(txid)) return;
+    final n = await MempoolService.confirmations(txid);
+    if (mounted && n != null) setState(() => _confirmations = n);
+  }
+
+  SabiDetail _toSabiDetail(PaymentDetailRow r) => SabiDetail(
+    r.label,
+    r.value,
+    copyable: r.copyValue != null,
+    copyValue: r.copyValue,
+    mono: r.mono,
+  );
 
   Future<void> _loadRate() async {
     _selectedCurrency = ref.read(selectedFiatCurrencyProvider);
@@ -91,6 +115,14 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
         // paymentTime is already in milliseconds.
         timestamp: DateTime.fromMillisecondsSinceEpoch(payment.paymentTime),
         transactionId: payment.txid ?? payment.id,
+        // Full details, minus anything that must stay private (preimage).
+        extraRows: [
+          for (final r in paymentDetailRows(
+            payment,
+            confirmations: _confirmations,
+          ))
+            if (r.receipt) (r.label, r.copyValue ?? r.value),
+        ],
       );
       await ReceiptService.shareAsPdf(data);
     } finally {
@@ -145,26 +177,35 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
     _ => (label: 'Completed', color: AppColors.accentGreen),
   };
 
-  /// Shows long values such as invoices as "lnbc1…xyz".
-  String _shorten(String value, {int keep = 14}) {
-    if (value.length <= keep * 2 + 1) return value;
-    return '${value.substring(0, keep)}…${value.substring(value.length - keep)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final payment = widget.payment;
     final isInbound = payment.isIncoming;
     final failed = payment.status == PaymentStatus.failed;
-    final status = _status;
+    final hasTxid = isBitcoinTxid(payment.txid);
+    // A pending on-chain payment is waiting for confirmations.
+    final status =
+        payment.status == PaymentStatus.pending && hasTxid
+            ? (
+              label: l10n.onchainStatusConfirming,
+              color: AppColors.accentYellow,
+            )
+            : _status;
     final amountColor =
         failed
             ? AppColors.textTertiary
             : isInbound
             ? AppColors.accentGreen
             : AppColors.textPrimary;
-    final fiat = _fiatLabel(payment.amountSats);
+    final token = paymentToken(payment);
+    final fiat = token == null ? _fiatLabel(payment.amountSats) : '';
+    final rows = paymentDetailRows(payment, confirmations: _confirmations);
+    final privateRows = rows.where((r) => !r.receipt).toList();
+    final headerAmount =
+        token != null && payment.rawAmount != null
+            ? formatTokenAmount(payment.rawAmount!, token).split(' ').first
+            : sabiGroup(payment.amountSats);
     final payee = VerifiedPayeeStore.lookup(
       ref.watch(verifiedPayeesProvider).valueOrNull ?? const {},
       payment,
@@ -206,9 +247,8 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: SabiAmountText(
-                                amount:
-                                    '${isInbound ? '+' : '−'}${sabiGroup(payment.amountSats)}',
-                                suffix: 'sats',
+                                amount: '${isInbound ? '+' : '−'}$headerAmount',
+                                suffix: token?.ticker ?? 'sats',
                                 size: 40.sp,
                                 color: amountColor,
                               ),
@@ -230,38 +270,8 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                             CrossChainConversionCard(paymentId: payment.id),
                             SabiDetailsCard(
                               rows: [
-                                SabiDetail(
-                                  'Date',
-                                  date_utils.formatFullDateTime(
-                                    payment.paymentTime,
-                                  ),
-                                ),
-                                SabiDetail(
-                                  'Network fee',
-                                  payment.feeSats > 0
-                                      ? sabiSats(payment.feeSats)
-                                      : 'Free',
-                                ),
-                                if (payment.description.isNotEmpty)
-                                  SabiDetail('Note', payment.description),
-                                if (payment.bolt11 != null &&
-                                    payment.bolt11!.isNotEmpty)
-                                  SabiDetail(
-                                    'Invoice',
-                                    _shorten(payment.bolt11!),
-                                    copyValue: payment.bolt11,
-                                    copyable: true,
-                                    mono: true,
-                                  ),
-                                if (payment.txid != null &&
-                                    payment.txid!.isNotEmpty)
-                                  SabiDetail(
-                                    'Transaction ID',
-                                    _shorten(payment.txid!, keep: 10),
-                                    copyValue: payment.txid,
-                                    copyable: true,
-                                    mono: true,
-                                  ),
+                                for (final row in rows.where((r) => r.receipt))
+                                  _toSabiDetail(row),
                               ],
                             ),
                             SizedBox(height: 18.h),
@@ -280,11 +290,28 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 16.h),
-                  child: SabiButton(
-                    label: l10n.shareReceipt,
-                    icon: Iconsax.export_1,
-                    secondary: true,
-                    onPressed: _isSharing ? null : _showShareOptions,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Not part of the shared receipt image.
+                      if (privateRows.isNotEmpty) ...[
+                        SabiDetailsCard(
+                          title: 'Proof of payment (not shared)',
+                          rows: [for (final r in privateRows) _toSabiDetail(r)],
+                        ),
+                        SizedBox(height: 10.h),
+                      ],
+                      if (hasTxid) ...[
+                        MempoolLinkButton(txid: payment.txid),
+                        SizedBox(height: 10.h),
+                      ],
+                      SabiButton(
+                        label: l10n.shareReceipt,
+                        icon: Iconsax.export_1,
+                        secondary: true,
+                        onPressed: _isSharing ? null : _showShareOptions,
+                      ),
+                    ],
                   ),
                 ),
               ],
