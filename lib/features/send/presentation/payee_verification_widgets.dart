@@ -316,7 +316,8 @@ class PayeeToCard extends StatelessWidget {
   }
 }
 
-/// One-line payee for the Amount step: logo, name and a green check.
+/// One-line payee for the Amount step: logo, name, a green check and a
+/// small "Verified by Branta".
 class PayeeCompactLine extends StatelessWidget {
   const PayeeCompactLine({super.key, required this.verification});
 
@@ -349,6 +350,11 @@ class PayeeCompactLine extends StatelessWidget {
         ),
         SizedBox(width: 4.w),
         Icon(Iconsax.verify5, size: 14.sp, color: AppColors.statusSuccess),
+        SizedBox(width: 6.w),
+        Text(
+          'Verified by Branta',
+          style: AppText.caption.copyWith(color: AppColors.textSecondary),
+        ),
       ],
     );
   }
@@ -589,16 +595,10 @@ class PayeeVerificationSuggestion extends StatelessWidget {
         children: [
           Row(
             children: [
-              const SabiToneIcon(
-                icon: Iconsax.verify,
-                tone: SabiTone.green,
-              ),
+              const SabiToneIcon(icon: Iconsax.verify, tone: SabiTone.green),
               SizedBox(width: 12.w),
               Expanded(
-                child: Text(
-                  "Verify who you're paying?",
-                  style: AppText.title,
-                ),
+                child: Text("Verify who you're paying?", style: AppText.title),
               ),
             ],
           ),
