@@ -5,6 +5,8 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/providers/cross_chain_providers.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/widgets/cross_chain_history_widgets.dart';
 import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
 import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
 import 'package:sabi_wallet/features/wallet/domain/activity_search.dart';
@@ -129,6 +131,14 @@ class TransactionsScreen extends ConsumerWidget {
                     );
                   }
 
+                  final crossChain =
+                      ref
+                          .watch(
+                            crossChainHistoryProvider(
+                              crossChainHistoryKey(payments),
+                            ),
+                          )
+                          .valueOrNull;
                   return RefreshIndicator(
                     backgroundColor: AppColors.surface,
                     color: AppColors.primary,
@@ -145,6 +155,27 @@ class TransactionsScreen extends ConsumerWidget {
                       itemCount: payments.length,
                       itemBuilder: (context, index) {
                         final payment = payments[index];
+                        final order = crossChain?[payment.id];
+                        if (order != null) {
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: 10.h),
+                            child: CrossChainActivityRow(
+                              order: order,
+                              paymentTimeMillis: payment.paymentTime,
+                              sendTone: SabiTone.orange,
+                              onTap:
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) => PaymentDetailScreen(
+                                            payment: payment,
+                                          ),
+                                    ),
+                                  ),
+                            ),
+                          );
+                        }
                         final isInbound = payment.isIncoming;
                         final amountColor =
                             isInbound

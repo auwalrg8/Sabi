@@ -1827,6 +1827,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t create a deposit address. Try again.'**
   String get receiveUsdtFailed;
+
+  /// History row title: a cross-chain send
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {asset}'**
+  String crossChainHistorySent(String asset);
+
+  /// History row title: a cross-chain receive
+  ///
+  /// In en, this message translates to:
+  /// **'Received {asset}'**
+  String crossChainHistoryReceived(String asset);
+
+  /// History row subtitle: network name, then the payment time
+  ///
+  /// In en, this message translates to:
+  /// **'{network} · {time}'**
+  String crossChainHistoryMeta(String network, String time);
+
+  /// Status badge: the cross-chain transfer is in progress
+  ///
+  /// In en, this message translates to:
+  /// **'Converting'**
+  String get crossChainHistoryStatusConverting;
+
+  /// Status badge: the cross-chain transfer completed
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get crossChainHistoryStatusCompleted;
+
+  /// Status badge: the transfer failed and the money is on its way back
+  ///
+  /// In en, this message translates to:
+  /// **'Refund pending'**
+  String get crossChainHistoryStatusRefundPending;
+
+  /// Status badge: the money went back to the payer
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get crossChainHistoryStatusRefunded;
+
+  /// Status badge: the cross-chain transfer failed
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get crossChainHistoryStatusFailed;
+
+  /// Payment details: title of the conversion card
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-chain transfer'**
+  String get crossChainDetailTitle;
+
+  /// Payment details row label: what kind of transfer
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get crossChainDetailType;
+
+  /// Payment details: a send to another network
+  ///
+  /// In en, this message translates to:
+  /// **'{asset} sent to {network}'**
+  String crossChainDetailSentTo(String asset, String network);
+
+  /// Payment details: a receive from another network
+  ///
+  /// In en, this message translates to:
+  /// **'{asset} received from {network}'**
+  String crossChainDetailReceivedFrom(String asset, String network);
+
+  /// Payment details row label: cross-chain status
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer status'**
+  String get crossChainDetailStatus;
+
+  /// Payment details row label: wallet amount that left on a send
+  ///
+  /// In en, this message translates to:
+  /// **'You sent'**
+  String get crossChainDetailYouSent;
+
+  /// Payment details row label: amount delivered on the other network
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient gets'**
+  String get crossChainDetailRecipientGets;
+
+  /// Payment details value: an amount that is still an estimate
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} (estimate)'**
+  String crossChainDetailEstimate(String amount);
+
+  /// Payment details row label: amount the sender paid on the other network
+  ///
+  /// In en, this message translates to:
+  /// **'Sender deposited'**
+  String get crossChainDetailSenderDeposited;
+
+  /// Payment details row label: amount credited to the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'You received'**
+  String get crossChainDetailYouReceived;
+
+  /// Payment details row label: amount expected to be credited to the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'You get'**
+  String get crossChainDetailYouGet;
+
+  /// Payment details row label: the other network
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get crossChainDetailNetwork;
+
+  /// Payment details row label: address on the other network
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient address'**
+  String get crossChainDetailRecipientAddress;
+
+  /// Payment details row label: the wallet address that was credited
+  ///
+  /// In en, this message translates to:
+  /// **'Credited to'**
+  String get crossChainDetailCreditedTo;
+
+  /// Payment details row label: total conversion fee
+  ///
+  /// In en, this message translates to:
+  /// **'Conversion fee'**
+  String get crossChainDetailConversionFee;
+
+  /// Payment details row label: provider service fee
+  ///
+  /// In en, this message translates to:
+  /// **'Service fee'**
+  String get crossChainDetailServiceFee;
+
+  /// Payment details row label: transaction hash on the other network for a send
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery transaction'**
+  String get crossChainDetailDeliveryTx;
+
+  /// Payment details row label: the sender's deposit transaction hash
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit transaction'**
+  String get crossChainDetailDepositTx;
+
+  /// Payment details row label: refund transaction hash
+  ///
+  /// In en, this message translates to:
+  /// **'Refund transaction'**
+  String get crossChainDetailRefundTx;
+
+  /// Payment details row label: provider order id
+  ///
+  /// In en, this message translates to:
+  /// **'Order ID'**
+  String get crossChainDetailOrderId;
+
+  /// Payment details row label: provider quote id
+  ///
+  /// In en, this message translates to:
+  /// **'Quote ID'**
+  String get crossChainDetailQuoteId;
+
+  /// Payment details row label: one conversion leg
+  ///
+  /// In en, this message translates to:
+  /// **'Step {number}'**
+  String crossChainDetailStep(int number);
+
+  /// Payment details row value: what one conversion leg converted
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String crossChainDetailStepValue(String from, String to);
+
+  /// Payment details note while the transfer is in progress
+  ///
+  /// In en, this message translates to:
+  /// **'Your transfer is being converted. This page updates on its own.'**
+  String get crossChainDetailConvertingNote;
+
+  /// Payment details note: refund pending
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer didn\'t go through. Your money is on its way back.'**
+  String get crossChainDetailRefundPendingNote;
+
+  /// Payment details note: refunded
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer didn\'t go through. Your money was returned.'**
+  String get crossChainDetailRefundedNote;
+
+  /// Payment details note: failed
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer didn\'t complete.'**
+  String get crossChainDetailFailedNote;
 }
 
 class _AppLocalizationsDelegate

@@ -794,5 +794,197 @@
   "receiveUsdtFailed": "Couldn't create a deposit address. Try again.",
   "@receiveUsdtFailed": {
     "description": "Receive USDT flow"
+  },
+  "crossChainHistorySent": "Sent {asset}",
+  "@crossChainHistorySent": {
+    "description": "History row title: a cross-chain send",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryReceived": "Received {asset}",
+  "@crossChainHistoryReceived": {
+    "description": "History row title: a cross-chain receive",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryMeta": "{network} · {time}",
+  "@crossChainHistoryMeta": {
+    "description": "History row subtitle: network name, then the payment time",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryStatusConverting": "Converting",
+  "@crossChainHistoryStatusConverting": {
+    "description": "Status badge: the cross-chain transfer is in progress"
+  },
+  "crossChainHistoryStatusCompleted": "Completed",
+  "@crossChainHistoryStatusCompleted": {
+    "description": "Status badge: the cross-chain transfer completed"
+  },
+  "crossChainHistoryStatusRefundPending": "Refund pending",
+  "@crossChainHistoryStatusRefundPending": {
+    "description": "Status badge: the transfer failed and the money is on its way back"
+  },
+  "crossChainHistoryStatusRefunded": "Refunded",
+  "@crossChainHistoryStatusRefunded": {
+    "description": "Status badge: the money went back to the payer"
+  },
+  "crossChainHistoryStatusFailed": "Failed",
+  "@crossChainHistoryStatusFailed": {
+    "description": "Status badge: the cross-chain transfer failed"
+  },
+  "crossChainDetailTitle": "Cross-chain transfer",
+  "@crossChainDetailTitle": {
+    "description": "Payment details: title of the conversion card"
+  },
+  "crossChainDetailType": "Type",
+  "@crossChainDetailType": {
+    "description": "Payment details row label: what kind of transfer"
+  },
+  "crossChainDetailSentTo": "{asset} sent to {network}",
+  "@crossChainDetailSentTo": {
+    "description": "Payment details: a send to another network",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailReceivedFrom": "{asset} received from {network}",
+  "@crossChainDetailReceivedFrom": {
+    "description": "Payment details: a receive from another network",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailStatus": "Transfer status",
+  "@crossChainDetailStatus": {
+    "description": "Payment details row label: cross-chain status"
+  },
+  "crossChainDetailYouSent": "You sent",
+  "@crossChainDetailYouSent": {
+    "description": "Payment details row label: wallet amount that left on a send"
+  },
+  "crossChainDetailRecipientGets": "Recipient gets",
+  "@crossChainDetailRecipientGets": {
+    "description": "Payment details row label: amount delivered on the other network"
+  },
+  "crossChainDetailEstimate": "{amount} (estimate)",
+  "@crossChainDetailEstimate": {
+    "description": "Payment details value: an amount that is still an estimate",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailSenderDeposited": "Sender deposited",
+  "@crossChainDetailSenderDeposited": {
+    "description": "Payment details row label: amount the sender paid on the other network"
+  },
+  "crossChainDetailYouReceived": "You received",
+  "@crossChainDetailYouReceived": {
+    "description": "Payment details row label: amount credited to the wallet"
+  },
+  "crossChainDetailYouGet": "You get",
+  "@crossChainDetailYouGet": {
+    "description": "Payment details row label: amount expected to be credited to the wallet"
+  },
+  "crossChainDetailNetwork": "Network",
+  "@crossChainDetailNetwork": {
+    "description": "Payment details row label: the other network"
+  },
+  "crossChainDetailRecipientAddress": "Recipient address",
+  "@crossChainDetailRecipientAddress": {
+    "description": "Payment details row label: address on the other network"
+  },
+  "crossChainDetailCreditedTo": "Credited to",
+  "@crossChainDetailCreditedTo": {
+    "description": "Payment details row label: the wallet address that was credited"
+  },
+  "crossChainDetailConversionFee": "Conversion fee",
+  "@crossChainDetailConversionFee": {
+    "description": "Payment details row label: total conversion fee"
+  },
+  "crossChainDetailServiceFee": "Service fee",
+  "@crossChainDetailServiceFee": {
+    "description": "Payment details row label: provider service fee"
+  },
+  "crossChainDetailDeliveryTx": "Delivery transaction",
+  "@crossChainDetailDeliveryTx": {
+    "description": "Payment details row label: transaction hash on the other network for a send"
+  },
+  "crossChainDetailDepositTx": "Deposit transaction",
+  "@crossChainDetailDepositTx": {
+    "description": "Payment details row label: the sender's deposit transaction hash"
+  },
+  "crossChainDetailRefundTx": "Refund transaction",
+  "@crossChainDetailRefundTx": {
+    "description": "Payment details row label: refund transaction hash"
+  },
+  "crossChainDetailOrderId": "Order ID",
+  "@crossChainDetailOrderId": {
+    "description": "Payment details row label: provider order id"
+  },
+  "crossChainDetailQuoteId": "Quote ID",
+  "@crossChainDetailQuoteId": {
+    "description": "Payment details row label: provider quote id"
+  },
+  "crossChainDetailStep": "Step {number}",
+  "@crossChainDetailStep": {
+    "description": "Payment details row label: one conversion leg",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "crossChainDetailStepValue": "{from} to {to}",
+  "@crossChainDetailStepValue": {
+    "description": "Payment details row value: what one conversion leg converted",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailConvertingNote": "Your transfer is being converted. This page updates on its own.",
+  "@crossChainDetailConvertingNote": {
+    "description": "Payment details note while the transfer is in progress"
+  },
+  "crossChainDetailRefundPendingNote": "The transfer didn't go through. Your money is on its way back.",
+  "@crossChainDetailRefundPendingNote": {
+    "description": "Payment details note: refund pending"
+  },
+  "crossChainDetailRefundedNote": "The transfer didn't go through. Your money was returned.",
+  "@crossChainDetailRefundedNote": {
+    "description": "Payment details note: refunded"
+  },
+  "crossChainDetailFailedNote": "The transfer didn't complete.",
+  "@crossChainDetailFailedNote": {
+    "description": "Payment details note: failed"
   }
 }

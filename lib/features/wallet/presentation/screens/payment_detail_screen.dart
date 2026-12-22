@@ -6,6 +6,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/widgets/cross_chain_history_widgets.dart';
 import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
 import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -226,6 +227,7 @@ class _PaymentDetailScreenState extends ConsumerState<PaymentDetailScreen> {
                               VerifiedPayeeDetail(payee: payee),
                               SizedBox(height: 12.h),
                             ],
+                            CrossChainConversionCard(paymentId: payment.id),
                             SabiDetailsCard(
                               rows: [
                                 SabiDetail(

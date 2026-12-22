@@ -5,6 +5,9 @@ import 'package:iconsax/iconsax.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/utils/date_utils.dart' as date_utils;
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/crosschain/domain/cross_chain_order.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/providers/cross_chain_providers.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/widgets/cross_chain_history_widgets.dart';
 import 'package:sabi_wallet/features/send/data/verified_payee_store.dart';
 import 'package:sabi_wallet/features/send/presentation/payee_verification_widgets.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
@@ -98,12 +101,17 @@ class ActivityRows extends ConsumerWidget {
       );
     }
 
+    final crossChain =
+        ref
+            .watch(crossChainHistoryProvider(crossChainHistoryKey(shown)))
+            .valueOrNull ??
+        const <String, CrossChainOrder>{};
     return Column(
       children: [
         for (final p in shown)
           Padding(
             padding: EdgeInsets.only(bottom: 8.h),
-            child: ActivityRow(payment: p),
+            child: ActivityRow(payment: p, crossChainOrder: crossChain[p.id]),
           ),
       ],
     );
@@ -112,12 +120,22 @@ class ActivityRows extends ConsumerWidget {
 
 /// One payment row: arrow icon, title + time, signed amount in sats.
 class ActivityRow extends ConsumerWidget {
-  const ActivityRow({super.key, required this.payment});
+  const ActivityRow({super.key, required this.payment, this.crossChainOrder});
 
   final PaymentRecord payment;
 
+  /// Set when the payment is a cross-chain (USDT) transfer.
+  final CrossChainOrder? crossChainOrder;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (crossChainOrder != null) {
+      return CrossChainActivityRow(
+        order: crossChainOrder!,
+        paymentTimeMillis: payment.paymentTime,
+        onTap: () => _openDetails(context),
+      );
+    }
     final l10n = AppLocalizations.of(context)!;
     final inbound = payment.isIncoming;
     final payee = VerifiedPayeeStore.lookup(
@@ -145,6 +163,10 @@ class ActivityRow extends ConsumerWidget {
           ),
     );
   }
+
+  void _openDetails(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => PaymentDetailScreen(payment: payment)),
+  );
 }
 
 /// Send / Receive / Scan / Bills under the Home balance. Send is the white

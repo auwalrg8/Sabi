@@ -197,14 +197,118 @@ class FakeCrossChainSdk implements BreezSdk {
     );
   }
 
+  /// Stored payments, newest first: [listPayments] returns them and
+  /// [getPayment] looks ids up here before [paymentToReturn].
+  List<Payment> payments = [];
+  int listCalls = 0;
+  int getCalls = 0;
+
   @override
   Future<GetPaymentResponse> getPayment({
     required GetPaymentRequest request,
-  }) async => GetPaymentResponse(payment: paymentToReturn!);
+  }) async {
+    getCalls++;
+    for (final p in payments) {
+      if (p.id == request.paymentId) return GetPaymentResponse(payment: p);
+    }
+    if (paymentToReturn == null) {
+      throw Exception('FakeCrossChainSdk: no payment ${request.paymentId}');
+    }
+    return GetPaymentResponse(payment: paymentToReturn!);
+  }
+
+  @override
+  Future<ListPaymentsResponse> listPayments({
+    required ListPaymentsRequest request,
+  }) async {
+    listCalls++;
+    final limit = request.limit;
+    return ListPaymentsResponse(
+      payments: limit == null ? payments : payments.take(limit).toList(),
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(
         'FakeCrossChainSdk: unexpected call ${invocation.memberName}',
       );
+}
+
+final usdbMetadata = PaymentTokenMetadata(
+  identifier: fakeUsdbId,
+  issuerPublicKey: '02issuer',
+  name: 'USDB',
+  ticker: 'USDB',
+  decimals: 6,
+  maxSupply: BigInt.zero,
+  isFreezable: false,
+);
+
+/// A payment carrying an Orchestra (USDT) order. By default a bitcoin-funded
+/// send of 5,000 sats to Tron, estimated to deliver 4.90 USDT. With
+/// [token] the Spark side is a USDB token payment.
+Payment orchestraPayment({
+  String id = 'xc1',
+  PaymentType type = PaymentType.send,
+  PaymentStatus paymentStatus = PaymentStatus.completed,
+  ConversionStatus status = ConversionStatus.pending,
+  bool token = false,
+  int amount = 5000,
+  int fees = 0,
+  String chain = 'tron',
+  String asset = 'USDT',
+  String recipientAddress = 'TRecipientAddress1234567890abcdef',
+  int? assetAmountIn = 5000000,
+  int estimatedOut = 4900000,
+  int? delivered,
+  String? externalTxHash,
+  String? refundTxHash,
+  int? feeAmount = 100000,
+  int? serviceFeeAmount = 10000,
+  String? serviceFeeAsset = 'USDT',
+  int? serviceFeeAssetDecimals = 6,
+  String orderId = 'order-1',
+  String quoteId = 'quote-1',
+  ConversionDetails? conversionDetails,
+  int timestampSecs = 1700000000,
+}) {
+  final info = ConversionInfo.orchestra(
+    chain: chain,
+    asset: asset,
+    recipientAddress: recipientAddress,
+    assetAmountIn: assetAmountIn == null ? null : BigInt.from(assetAmountIn),
+    estimatedOut: BigInt.from(estimatedOut),
+    deliveredAmount: delivered == null ? null : BigInt.from(delivered),
+    externalTxHash: externalTxHash,
+    refundTxHash: refundTxHash,
+    status: status,
+    feeAmount: feeAmount == null ? null : BigInt.from(feeAmount),
+    serviceFeeAmount:
+        serviceFeeAmount == null ? null : BigInt.from(serviceFeeAmount),
+    serviceFeeAsset: serviceFeeAsset,
+    serviceFeeAssetDecimals: serviceFeeAssetDecimals,
+    assetDecimals: 6,
+    orderId: orderId,
+    quoteId: quoteId,
+  );
+  return Payment(
+    id: id,
+    paymentType: type,
+    status: paymentStatus,
+    amount: BigInt.from(amount),
+    fees: BigInt.from(fees),
+    timestamp: BigInt.from(timestampSecs),
+    method: token ? PaymentMethod.token : PaymentMethod.spark,
+    details:
+        token
+            ? PaymentDetails.token(
+              metadata: usdbMetadata,
+              txHash: 'tokentx',
+              txType: TokenTransactionType.transfer,
+              conversionInfo: info,
+            )
+            : PaymentDetails.spark(conversionInfo: info),
+    conversionDetails: conversionDetails,
+  );
 }

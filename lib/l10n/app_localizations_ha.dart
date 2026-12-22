@@ -946,4 +946,128 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get receiveUsdtFailed =>
       'Ba a iya ƙirƙirar adireshin ajiya ba. Sake gwadawa.';
+
+  @override
+  String crossChainHistorySent(String asset) {
+    return 'An aika $asset';
+  }
+
+  @override
+  String crossChainHistoryReceived(String asset) {
+    return 'An karɓi $asset';
+  }
+
+  @override
+  String crossChainHistoryMeta(String network, String time) {
+    return '$network · $time';
+  }
+
+  @override
+  String get crossChainHistoryStatusConverting => 'Ana canzawa';
+
+  @override
+  String get crossChainHistoryStatusCompleted => 'An kammala';
+
+  @override
+  String get crossChainHistoryStatusRefundPending => 'Ana jiran mayarwa';
+
+  @override
+  String get crossChainHistoryStatusRefunded => 'An mayar';
+
+  @override
+  String get crossChainHistoryStatusFailed => 'Ya kasa';
+
+  @override
+  String get crossChainDetailTitle => 'Canja wuri tsakanin hanyoyin sadarwa';
+
+  @override
+  String get crossChainDetailType => 'Iri';
+
+  @override
+  String crossChainDetailSentTo(String asset, String network) {
+    return 'An aika $asset zuwa $network';
+  }
+
+  @override
+  String crossChainDetailReceivedFrom(String asset, String network) {
+    return 'An karɓi $asset daga $network';
+  }
+
+  @override
+  String get crossChainDetailStatus => 'Matsayin canja wuri';
+
+  @override
+  String get crossChainDetailYouSent => 'Ka aika';
+
+  @override
+  String get crossChainDetailRecipientGets => 'Mai karɓa zai samu';
+
+  @override
+  String crossChainDetailEstimate(String amount) {
+    return '$amount (ƙiyasi)';
+  }
+
+  @override
+  String get crossChainDetailSenderDeposited => 'Mai aikawa ya ajiye';
+
+  @override
+  String get crossChainDetailYouReceived => 'Ka karɓa';
+
+  @override
+  String get crossChainDetailYouGet => 'Za ka samu';
+
+  @override
+  String get crossChainDetailNetwork => 'Hanyar sadarwa';
+
+  @override
+  String get crossChainDetailRecipientAddress => 'Adireshin mai karɓa';
+
+  @override
+  String get crossChainDetailCreditedTo => 'An saka zuwa';
+
+  @override
+  String get crossChainDetailConversionFee => 'Kuɗin canji';
+
+  @override
+  String get crossChainDetailServiceFee => 'Kuɗin sabis';
+
+  @override
+  String get crossChainDetailDeliveryTx => 'Ma\'amalar isarwa';
+
+  @override
+  String get crossChainDetailDepositTx => 'Ma\'amalar ajiya';
+
+  @override
+  String get crossChainDetailRefundTx => 'Ma\'amalar mayarwa';
+
+  @override
+  String get crossChainDetailOrderId => 'Lambar oda';
+
+  @override
+  String get crossChainDetailQuoteId => 'Lambar ƙiyasin farashi';
+
+  @override
+  String crossChainDetailStep(int number) {
+    return 'Mataki na $number';
+  }
+
+  @override
+  String crossChainDetailStepValue(String from, String to) {
+    return '$from zuwa $to';
+  }
+
+  @override
+  String get crossChainDetailConvertingNote =>
+      'Ana canza kuɗinka. Wannan shafi zai sabunta da kansa.';
+
+  @override
+  String get crossChainDetailRefundPendingNote =>
+      'Canja wurin bai yi nasara ba. Kuɗinka na kan hanyar dawowa.';
+
+  @override
+  String get crossChainDetailRefundedNote =>
+      'Canja wurin bai yi nasara ba. An mayar maka da kuɗinka.';
+
+  @override
+  String get crossChainDetailFailedNote => 'Canja wurin bai kammala ba.';
 }

@@ -841,5 +841,197 @@
   "receiveUsdtFailed": "Kò lè ṣe àdírẹ́sì ìfipamọ́. Gbìyànjú lẹ́ẹ̀kan sí i.",
   "@receiveUsdtFailed": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistorySent": "An fi {asset} ránṣẹ́",
+  "@crossChainHistorySent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryReceived": "A gba {asset}",
+  "@crossChainHistoryReceived": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryMeta": "{network} · {time}",
+  "@crossChainHistoryMeta": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryStatusConverting": "Ó ń yí padà",
+  "@crossChainHistoryStatusConverting": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusCompleted": "Ó ti parí",
+  "@crossChainHistoryStatusCompleted": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusRefundPending": "Ìdápadà ń bọ̀",
+  "@crossChainHistoryStatusRefundPending": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusRefunded": "A ti dá a padà",
+  "@crossChainHistoryStatusRefunded": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusFailed": "Kò ṣẹ",
+  "@crossChainHistoryStatusFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailTitle": "Ìfiránṣẹ́ láàárín àwọn nẹ́tíwọ̀ọ̀kì",
+  "@crossChainDetailTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailType": "Irú",
+  "@crossChainDetailType": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailSentTo": "A fi {asset} ránṣẹ́ sí {network}",
+  "@crossChainDetailSentTo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailReceivedFrom": "A gba {asset} láti {network}",
+  "@crossChainDetailReceivedFrom": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailStatus": "Ipò ìfiránṣẹ́",
+  "@crossChainDetailStatus": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouSent": "O fi ránṣẹ́",
+  "@crossChainDetailYouSent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRecipientGets": "Olùgbà yóò rí gbà",
+  "@crossChainDetailRecipientGets": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailEstimate": "{amount} (ìṣirò)",
+  "@crossChainDetailEstimate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailSenderDeposited": "Olùfiránṣẹ́ fi sílẹ̀",
+  "@crossChainDetailSenderDeposited": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouReceived": "O gbà",
+  "@crossChainDetailYouReceived": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouGet": "Ìwọ yóò gbà",
+  "@crossChainDetailYouGet": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailNetwork": "Nẹ́tíwọ̀ọ̀kì",
+  "@crossChainDetailNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRecipientAddress": "Àdírẹ́sì olùgbà",
+  "@crossChainDetailRecipientAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailCreditedTo": "A fi sí",
+  "@crossChainDetailCreditedTo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailConversionFee": "Owó ìyípadà",
+  "@crossChainDetailConversionFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailServiceFee": "Owó iṣẹ́",
+  "@crossChainDetailServiceFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailDeliveryTx": "Ìdúnàádúrà ìfijíṣẹ́",
+  "@crossChainDetailDeliveryTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailDepositTx": "Ìdúnàádúrà ìfipamọ́",
+  "@crossChainDetailDepositTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundTx": "Ìdúnàádúrà ìdápadà",
+  "@crossChainDetailRefundTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailOrderId": "Nọ́mbà ọjà",
+  "@crossChainDetailOrderId": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailQuoteId": "Nọ́mbà ìdíyelé",
+  "@crossChainDetailQuoteId": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailStep": "Ìgbésẹ̀ {number}",
+  "@crossChainDetailStep": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "crossChainDetailStepValue": "{from} sí {to}",
+  "@crossChainDetailStepValue": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailConvertingNote": "A ń yí owó rẹ padà. Ojú-ìwé yìí yóò ṣe àtúnṣe fúnra rẹ̀.",
+  "@crossChainDetailConvertingNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundPendingNote": "Ìfiránṣẹ́ náà kò ṣẹ. Owó rẹ ń padà bọ̀.",
+  "@crossChainDetailRefundPendingNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundedNote": "Ìfiránṣẹ́ náà kò ṣẹ. A ti dá owó rẹ padà.",
+  "@crossChainDetailRefundedNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailFailedNote": "Ìfiránṣẹ́ náà kò parí.",
+  "@crossChainDetailFailedNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

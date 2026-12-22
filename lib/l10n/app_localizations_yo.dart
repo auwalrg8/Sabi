@@ -942,4 +942,128 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get receiveUsdtFailed =>
       'Kò lè ṣe àdírẹ́sì ìfipamọ́. Gbìyànjú lẹ́ẹ̀kan sí i.';
+
+  @override
+  String crossChainHistorySent(String asset) {
+    return 'An fi $asset ránṣẹ́';
+  }
+
+  @override
+  String crossChainHistoryReceived(String asset) {
+    return 'A gba $asset';
+  }
+
+  @override
+  String crossChainHistoryMeta(String network, String time) {
+    return '$network · $time';
+  }
+
+  @override
+  String get crossChainHistoryStatusConverting => 'Ó ń yí padà';
+
+  @override
+  String get crossChainHistoryStatusCompleted => 'Ó ti parí';
+
+  @override
+  String get crossChainHistoryStatusRefundPending => 'Ìdápadà ń bọ̀';
+
+  @override
+  String get crossChainHistoryStatusRefunded => 'A ti dá a padà';
+
+  @override
+  String get crossChainHistoryStatusFailed => 'Kò ṣẹ';
+
+  @override
+  String get crossChainDetailTitle => 'Ìfiránṣẹ́ láàárín àwọn nẹ́tíwọ̀ọ̀kì';
+
+  @override
+  String get crossChainDetailType => 'Irú';
+
+  @override
+  String crossChainDetailSentTo(String asset, String network) {
+    return 'A fi $asset ránṣẹ́ sí $network';
+  }
+
+  @override
+  String crossChainDetailReceivedFrom(String asset, String network) {
+    return 'A gba $asset láti $network';
+  }
+
+  @override
+  String get crossChainDetailStatus => 'Ipò ìfiránṣẹ́';
+
+  @override
+  String get crossChainDetailYouSent => 'O fi ránṣẹ́';
+
+  @override
+  String get crossChainDetailRecipientGets => 'Olùgbà yóò rí gbà';
+
+  @override
+  String crossChainDetailEstimate(String amount) {
+    return '$amount (ìṣirò)';
+  }
+
+  @override
+  String get crossChainDetailSenderDeposited => 'Olùfiránṣẹ́ fi sílẹ̀';
+
+  @override
+  String get crossChainDetailYouReceived => 'O gbà';
+
+  @override
+  String get crossChainDetailYouGet => 'Ìwọ yóò gbà';
+
+  @override
+  String get crossChainDetailNetwork => 'Nẹ́tíwọ̀ọ̀kì';
+
+  @override
+  String get crossChainDetailRecipientAddress => 'Àdírẹ́sì olùgbà';
+
+  @override
+  String get crossChainDetailCreditedTo => 'A fi sí';
+
+  @override
+  String get crossChainDetailConversionFee => 'Owó ìyípadà';
+
+  @override
+  String get crossChainDetailServiceFee => 'Owó iṣẹ́';
+
+  @override
+  String get crossChainDetailDeliveryTx => 'Ìdúnàádúrà ìfijíṣẹ́';
+
+  @override
+  String get crossChainDetailDepositTx => 'Ìdúnàádúrà ìfipamọ́';
+
+  @override
+  String get crossChainDetailRefundTx => 'Ìdúnàádúrà ìdápadà';
+
+  @override
+  String get crossChainDetailOrderId => 'Nọ́mbà ọjà';
+
+  @override
+  String get crossChainDetailQuoteId => 'Nọ́mbà ìdíyelé';
+
+  @override
+  String crossChainDetailStep(int number) {
+    return 'Ìgbésẹ̀ $number';
+  }
+
+  @override
+  String crossChainDetailStepValue(String from, String to) {
+    return '$from sí $to';
+  }
+
+  @override
+  String get crossChainDetailConvertingNote =>
+      'A ń yí owó rẹ padà. Ojú-ìwé yìí yóò ṣe àtúnṣe fúnra rẹ̀.';
+
+  @override
+  String get crossChainDetailRefundPendingNote =>
+      'Ìfiránṣẹ́ náà kò ṣẹ. Owó rẹ ń padà bọ̀.';
+
+  @override
+  String get crossChainDetailRefundedNote =>
+      'Ìfiránṣẹ́ náà kò ṣẹ. A ti dá owó rẹ padà.';
+
+  @override
+  String get crossChainDetailFailedNote => 'Ìfiránṣẹ́ náà kò parí.';
 }

@@ -944,4 +944,128 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get receiveUsdtFailed =>
       'Couldn\'t create a deposit address. Try again.';
+
+  @override
+  String crossChainHistorySent(String asset) {
+    return 'Sent $asset';
+  }
+
+  @override
+  String crossChainHistoryReceived(String asset) {
+    return 'Received $asset';
+  }
+
+  @override
+  String crossChainHistoryMeta(String network, String time) {
+    return '$network · $time';
+  }
+
+  @override
+  String get crossChainHistoryStatusConverting => 'Converting';
+
+  @override
+  String get crossChainHistoryStatusCompleted => 'Completed';
+
+  @override
+  String get crossChainHistoryStatusRefundPending => 'Refund pending';
+
+  @override
+  String get crossChainHistoryStatusRefunded => 'Refunded';
+
+  @override
+  String get crossChainHistoryStatusFailed => 'Failed';
+
+  @override
+  String get crossChainDetailTitle => 'Cross-chain transfer';
+
+  @override
+  String get crossChainDetailType => 'Type';
+
+  @override
+  String crossChainDetailSentTo(String asset, String network) {
+    return '$asset sent to $network';
+  }
+
+  @override
+  String crossChainDetailReceivedFrom(String asset, String network) {
+    return '$asset received from $network';
+  }
+
+  @override
+  String get crossChainDetailStatus => 'Transfer status';
+
+  @override
+  String get crossChainDetailYouSent => 'You sent';
+
+  @override
+  String get crossChainDetailRecipientGets => 'Recipient gets';
+
+  @override
+  String crossChainDetailEstimate(String amount) {
+    return '$amount (estimate)';
+  }
+
+  @override
+  String get crossChainDetailSenderDeposited => 'Sender deposited';
+
+  @override
+  String get crossChainDetailYouReceived => 'You received';
+
+  @override
+  String get crossChainDetailYouGet => 'You get';
+
+  @override
+  String get crossChainDetailNetwork => 'Network';
+
+  @override
+  String get crossChainDetailRecipientAddress => 'Recipient address';
+
+  @override
+  String get crossChainDetailCreditedTo => 'Credited to';
+
+  @override
+  String get crossChainDetailConversionFee => 'Conversion fee';
+
+  @override
+  String get crossChainDetailServiceFee => 'Service fee';
+
+  @override
+  String get crossChainDetailDeliveryTx => 'Delivery transaction';
+
+  @override
+  String get crossChainDetailDepositTx => 'Deposit transaction';
+
+  @override
+  String get crossChainDetailRefundTx => 'Refund transaction';
+
+  @override
+  String get crossChainDetailOrderId => 'Order ID';
+
+  @override
+  String get crossChainDetailQuoteId => 'Quote ID';
+
+  @override
+  String crossChainDetailStep(int number) {
+    return 'Step $number';
+  }
+
+  @override
+  String crossChainDetailStepValue(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get crossChainDetailConvertingNote =>
+      'Your transfer is being converted. This page updates on its own.';
+
+  @override
+  String get crossChainDetailRefundPendingNote =>
+      'The transfer didn\'t go through. Your money is on its way back.';
+
+  @override
+  String get crossChainDetailRefundedNote =>
+      'The transfer didn\'t go through. Your money was returned.';
+
+  @override
+  String get crossChainDetailFailedNote => 'The transfer didn\'t complete.';
 }

@@ -368,6 +368,18 @@ class CrossChainService {
     return crossChainOrderOf(response.payment);
   }
 
+  /// The cross-chain orders among the newest [limit] payments, by payment
+  /// id, for the history rows. Empty while the SDK is not connected, so
+  /// history still renders its ordinary rows.
+  Future<Map<String, CrossChainOrder>> listOrders({int limit = 100}) async {
+    final sdk = _sdk();
+    if (sdk == null) return const {};
+    final response = await sdk.listPayments(
+      request: ListPaymentsRequest(limit: limit),
+    );
+    return crossChainOrdersOf(response.payments);
+  }
+
   void _validateBps(int? value, {required int min, required int max}) {
     if (value != null && (value < min || value > max)) {
       throw CrossChainInvalidRequestException(

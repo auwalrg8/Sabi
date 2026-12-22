@@ -841,5 +841,197 @@
   "receiveUsdtFailed": "Ba a iya ƙirƙirar adireshin ajiya ba. Sake gwadawa.",
   "@receiveUsdtFailed": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistorySent": "An aika {asset}",
+  "@crossChainHistorySent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryReceived": "An karɓi {asset}",
+  "@crossChainHistoryReceived": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryMeta": "{network} · {time}",
+  "@crossChainHistoryMeta": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryStatusConverting": "Ana canzawa",
+  "@crossChainHistoryStatusConverting": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusCompleted": "An kammala",
+  "@crossChainHistoryStatusCompleted": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusRefundPending": "Ana jiran mayarwa",
+  "@crossChainHistoryStatusRefundPending": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusRefunded": "An mayar",
+  "@crossChainHistoryStatusRefunded": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainHistoryStatusFailed": "Ya kasa",
+  "@crossChainHistoryStatusFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailTitle": "Canja wuri tsakanin hanyoyin sadarwa",
+  "@crossChainDetailTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailType": "Iri",
+  "@crossChainDetailType": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailSentTo": "An aika {asset} zuwa {network}",
+  "@crossChainDetailSentTo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailReceivedFrom": "An karɓi {asset} daga {network}",
+  "@crossChainDetailReceivedFrom": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailStatus": "Matsayin canja wuri",
+  "@crossChainDetailStatus": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouSent": "Ka aika",
+  "@crossChainDetailYouSent": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRecipientGets": "Mai karɓa zai samu",
+  "@crossChainDetailRecipientGets": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailEstimate": "{amount} (ƙiyasi)",
+  "@crossChainDetailEstimate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailSenderDeposited": "Mai aikawa ya ajiye",
+  "@crossChainDetailSenderDeposited": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouReceived": "Ka karɓa",
+  "@crossChainDetailYouReceived": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailYouGet": "Za ka samu",
+  "@crossChainDetailYouGet": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailNetwork": "Hanyar sadarwa",
+  "@crossChainDetailNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRecipientAddress": "Adireshin mai karɓa",
+  "@crossChainDetailRecipientAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailCreditedTo": "An saka zuwa",
+  "@crossChainDetailCreditedTo": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailConversionFee": "Kuɗin canji",
+  "@crossChainDetailConversionFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailServiceFee": "Kuɗin sabis",
+  "@crossChainDetailServiceFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailDeliveryTx": "Ma'amalar isarwa",
+  "@crossChainDetailDeliveryTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailDepositTx": "Ma'amalar ajiya",
+  "@crossChainDetailDepositTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundTx": "Ma'amalar mayarwa",
+  "@crossChainDetailRefundTx": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailOrderId": "Lambar oda",
+  "@crossChainDetailOrderId": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailQuoteId": "Lambar ƙiyasin farashi",
+  "@crossChainDetailQuoteId": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailStep": "Mataki na {number}",
+  "@crossChainDetailStep": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "crossChainDetailStepValue": "{from} zuwa {to}",
+  "@crossChainDetailStepValue": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailConvertingNote": "Ana canza kuɗinka. Wannan shafi zai sabunta da kansa.",
+  "@crossChainDetailConvertingNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundPendingNote": "Canja wurin bai yi nasara ba. Kuɗinka na kan hanyar dawowa.",
+  "@crossChainDetailRefundPendingNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailRefundedNote": "Canja wurin bai yi nasara ba. An mayar maka da kuɗinka.",
+  "@crossChainDetailRefundedNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "crossChainDetailFailedNote": "Canja wurin bai kammala ba.",
+  "@crossChainDetailFailedNote": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }
