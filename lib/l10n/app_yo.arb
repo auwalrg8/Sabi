@@ -661,5 +661,185 @@
   "sendUsdtDone": "Ó parí",
   "@sendUsdtDone": {
     "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtTitle": "Gba USDT",
+  "@receiveUsdtTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtOptionTitle": "USDT láti nẹ́tíwọ̀ọ̀kì míì",
+  "@receiveUsdtOptionTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtOptionSubtitle": "Tron, Ethereum, Solana àti àwọn míì",
+  "@receiveUsdtOptionSubtitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtChainTitle": "Nẹ́tíwọ̀ọ̀kì wo ni USDT náà ti ń bọ̀?",
+  "@receiveUsdtChainTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtChainHelp": "Yan nẹ́tíwọ̀ọ̀kì tí olùfiránṣẹ́ yóò lò. Nẹ́tíwọ̀ọ̀kì kọ̀ọ̀kan ní iye tó kéré jù tirẹ̀.",
+  "@receiveUsdtChainHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtChainWarning": "Olùfiránṣẹ́ gbọ́dọ̀ lo nẹ́tíwọ̀ọ̀kì tí o yàn níbí. USDT tí a fi ránṣẹ́ lórí nẹ́tíwọ̀ọ̀kì míì yóò sọnù.",
+  "@receiveUsdtChainWarning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNoRoutes": "Kò sí nẹ́tíwọ̀ọ̀kì tó lè gba USDT sínú àpamọ́wọ́ yìí báyìí. Gbìyànjú lẹ́yìn náà.",
+  "@receiveUsdtNoRoutes": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtRetry": "Gbìyànjú lẹ́ẹ̀kan sí i",
+  "@receiveUsdtRetry": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLimits": "Ó kéré jù {min} · Ó pọ̀ jù {max}",
+  "@receiveUsdtLimits": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLimitsMin": "Ó kéré jù {min}",
+  "@receiveUsdtLimitsMin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingTitle": "Gbà sínú",
+  "@receiveUsdtLandingTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingHelp": "A ó yí USDT náà padà nígbà tí ó bá dé.",
+  "@receiveUsdtLandingHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingBitcoin": "Bitcoin",
+  "@receiveUsdtLandingBitcoin": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingBitcoinHint": "A ó fi kún owó Bitcoin rẹ gẹ́gẹ́ bí sats",
+  "@receiveUsdtLandingBitcoinHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingUsdb": "USDB (dọ́là)",
+  "@receiveUsdtLandingUsdb": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtLandingUsdbHint": "A ó fi kún owó dọ́là rẹ tí kò ń yí padà",
+  "@receiveUsdtLandingUsdbHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtContinue": "Tẹ̀síwájú",
+  "@receiveUsdtContinue": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountTitle": "USDT mélòó ni o máa gbà?",
+  "@receiveUsdtAmountTitle": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountHint": "Iye ní USDT",
+  "@receiveUsdtAmountHint": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountHelp": "Èyí ni ohun tí olùfiránṣẹ́ yóò fi ránṣẹ́. A ó yọ owó iṣẹ́ kúrò nínú rẹ̀, nítorí náà o máa gbà díẹ̀ kéré sí i.",
+  "@receiveUsdtAmountHelp": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountInvalid": "Tẹ iye tó ju òdo lọ.",
+  "@receiveUsdtAmountInvalid": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountTooSmall": "Iye tó kéré jù lórí nẹ́tíwọ̀ọ̀kì yìí ni {min}. Tẹ iye tó pọ̀ jù.",
+  "@receiveUsdtAmountTooSmall": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountTooLarge": "Iye tó pọ̀ jù lórí nẹ́tíwọ̀ọ̀kì yìí ni {max}. Tẹ iye tó kéré jù.",
+  "@receiveUsdtAmountTooLarge": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtGenerate": "Gba àdírẹ́sì ìfipamọ́",
+  "@receiveUsdtGenerate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtGenerating": "À ń ṣe àdírẹ́sì rẹ...",
+  "@receiveUsdtGenerating": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtWarning": "Fi USDT nìkan ránṣẹ́ lórí {network} sí àdírẹ́sì yìí, kí o sì fi gangan {amount} ránṣẹ́. Àdírẹ́sì yìí yóò parí ní {time}.",
+  "@receiveUsdtWarning": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtExpiredBody": "Àdírẹ́sì yìí ti parí. Má ṣe fi ránṣẹ́ sí i. Ṣe àdírẹ́sì tuntun.",
+  "@receiveUsdtExpiredBody": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtSendExactly": "Olùfiránṣẹ́ fi gangan ránṣẹ́",
+  "@receiveUsdtSendExactly": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtOnNetwork": "{asset} lórí {network}",
+  "@receiveUsdtOnNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtTapToCopy": "Tẹ̀ láti da àdírẹ́sì kọ",
+  "@receiveUsdtTapToCopy": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtExpiresIn": "Àdírẹ́sì yóò parí ní {time}",
+  "@receiveUsdtExpiresIn": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtExpired": "Àdírẹ́sì ti parí",
+  "@receiveUsdtExpired": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtDepositAddress": "Àdírẹ́sì ìfipamọ́",
+  "@receiveUsdtDepositAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNetwork": "Nẹ́tíwọ̀ọ̀kì",
+  "@receiveUsdtNetwork": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtYouReceive": "O máa gbà tó",
+  "@receiveUsdtYouReceive": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtServiceFee": "Owó iṣẹ́",
+  "@receiveUsdtServiceFee": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtRegenerate": "Ṣe àdírẹ́sì tuntun",
+  "@receiveUsdtRegenerate": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtCopyAddress": "Da àdírẹ́sì kọ",
+  "@receiveUsdtCopyAddress": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtShare": "Pín",
+  "@receiveUsdtShare": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAddressCopied": "A ti da àdírẹ́sì kọ",
+  "@receiveUsdtAddressCopied": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtAmountCopied": "A ti da iye kọ",
+  "@receiveUsdtAmountCopied": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtShareText": "Fi gangan {amount} USDT ránṣẹ́ lórí {network} sí {address}",
+  "@receiveUsdtShareText": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNotReady": "Àpamọ́wọ́ rẹ ṣì ń gbé wọlé. Dúró díẹ̀ kí o gbìyànjú lẹ́ẹ̀kan sí i.",
+  "@receiveUsdtNotReady": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtNetworkError": "Kò lè sopọ̀. Ṣàyẹ̀wò íntánẹ́ẹ̀tì rẹ kí o gbìyànjú lẹ́ẹ̀kan sí i.",
+  "@receiveUsdtNetworkError": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
+  },
+  "receiveUsdtFailed": "Kò lè ṣe àdírẹ́sì ìfipamọ́. Gbìyànjú lẹ́ẹ̀kan sí i.",
+  "@receiveUsdtFailed": {
+    "description": "TODO(l10n): machine translation, needs native-speaker review"
   }
 }

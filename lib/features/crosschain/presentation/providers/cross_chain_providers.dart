@@ -26,11 +26,12 @@ final crossChainSendRoutesProvider = FutureProvider.family
           .sendRoutes(address, funding: CrossChainFunding.bitcoin);
     });
 
-/// USDT routes a sender can pay into this wallet (landing as bitcoin), for the
-/// receive flow.
+/// USDT routes a sender can pay into this wallet, for the receive flow. Lists
+/// routes landing in any asset; the Receive USDT screen keeps those that
+/// credit bitcoin or USDB and offers only the landings each route supports.
 final crossChainReceiveRoutesProvider =
     FutureProvider.autoDispose<List<CrossChainRoutePair>>((ref) {
-      return ref.watch(crossChainServiceProvider).receiveRoutes();
+      return ref.watch(crossChainServiceProvider).receiveRoutes(landing: null);
     });
 
 /// The cross-chain order behind a payment id, re-read on demand with

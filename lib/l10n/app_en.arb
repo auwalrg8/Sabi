@@ -556,5 +556,243 @@
   "sendUsdtDone": "Done",
   "@sendUsdtDone": {
     "description": "Send USDT flow"
+  },
+  "receiveUsdtTitle": "Receive USDT",
+  "@receiveUsdtTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtOptionTitle": "USDT from another network",
+  "@receiveUsdtOptionTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtOptionSubtitle": "Tron, Ethereum, Solana and more",
+  "@receiveUsdtOptionSubtitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtChainTitle": "Which network is the USDT coming from?",
+  "@receiveUsdtChainTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtChainHelp": "Pick the network the sender will use. Each network has its own minimum.",
+  "@receiveUsdtChainHelp": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtChainWarning": "The sender must use the network you pick here. USDT sent on another network is lost.",
+  "@receiveUsdtChainWarning": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtNoRoutes": "No network can receive USDT into this wallet right now. Try again later.",
+  "@receiveUsdtNoRoutes": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtRetry": "Try again",
+  "@receiveUsdtRetry": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLimits": "Min {min} · Max {max}",
+  "@receiveUsdtLimits": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtLimitsMin": "Minimum {min}",
+  "@receiveUsdtLimitsMin": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtLandingTitle": "Receive into",
+  "@receiveUsdtLandingTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingHelp": "The USDT is converted when it arrives.",
+  "@receiveUsdtLandingHelp": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingBitcoin": "Bitcoin",
+  "@receiveUsdtLandingBitcoin": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingBitcoinHint": "Credited to your Bitcoin balance as sats",
+  "@receiveUsdtLandingBitcoinHint": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingUsdb": "USDB (dollars)",
+  "@receiveUsdtLandingUsdb": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingUsdbHint": "Credited to your stable balance in dollars",
+  "@receiveUsdtLandingUsdbHint": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtContinue": "Continue",
+  "@receiveUsdtContinue": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountTitle": "How much USDT will you receive?",
+  "@receiveUsdtAmountTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountHint": "Amount in USDT",
+  "@receiveUsdtAmountHint": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountHelp": "This is what the sender sends. Fees come out of it, so you receive a little less.",
+  "@receiveUsdtAmountHelp": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountInvalid": "Enter an amount greater than zero.",
+  "@receiveUsdtAmountInvalid": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountTooSmall": "The minimum on this network is {min}. Enter a larger amount.",
+  "@receiveUsdtAmountTooSmall": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtAmountTooLarge": "The maximum on this network is {max}. Enter a smaller amount.",
+  "@receiveUsdtAmountTooLarge": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtGenerate": "Get deposit address",
+  "@receiveUsdtGenerate": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtGenerating": "Creating your address...",
+  "@receiveUsdtGenerating": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtWarning": "Send only USDT on {network} to this address, and send exactly {amount}. This address expires in {time}.",
+  "@receiveUsdtWarning": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtExpiredBody": "This address has expired. Don't send to it. Generate a new address.",
+  "@receiveUsdtExpiredBody": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtSendExactly": "Sender sends exactly",
+  "@receiveUsdtSendExactly": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtOnNetwork": "{asset} on {network}",
+  "@receiveUsdtOnNetwork": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtTapToCopy": "Tap to copy address",
+  "@receiveUsdtTapToCopy": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtExpiresIn": "Address expires in {time}",
+  "@receiveUsdtExpiresIn": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtExpired": "Address expired",
+  "@receiveUsdtExpired": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtDepositAddress": "Deposit address",
+  "@receiveUsdtDepositAddress": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtNetwork": "Network",
+  "@receiveUsdtNetwork": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtYouReceive": "You receive about",
+  "@receiveUsdtYouReceive": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtServiceFee": "Service fee",
+  "@receiveUsdtServiceFee": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtRegenerate": "Generate new address",
+  "@receiveUsdtRegenerate": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtCopyAddress": "Copy address",
+  "@receiveUsdtCopyAddress": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtShare": "Share",
+  "@receiveUsdtShare": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAddressCopied": "Address copied",
+  "@receiveUsdtAddressCopied": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountCopied": "Amount copied",
+  "@receiveUsdtAmountCopied": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtShareText": "Send exactly {amount} USDT on {network} to {address}",
+  "@receiveUsdtShareText": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtNotReady": "Your wallet is still loading. Wait a moment and try again.",
+  "@receiveUsdtNotReady": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtNetworkError": "Couldn't connect. Check your internet connection and try again.",
+  "@receiveUsdtNetworkError": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtFailed": "Couldn't create a deposit address. Try again.",
+  "@receiveUsdtFailed": {
+    "description": "Receive USDT flow"
   }
 }

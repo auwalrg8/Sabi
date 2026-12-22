@@ -783,4 +783,165 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendUsdtDone => 'Done';
+
+  @override
+  String get receiveUsdtTitle => 'Receive USDT';
+
+  @override
+  String get receiveUsdtOptionTitle => 'USDT from another network';
+
+  @override
+  String get receiveUsdtOptionSubtitle => 'Tron, Ethereum, Solana and more';
+
+  @override
+  String get receiveUsdtChainTitle => 'Which network is the USDT coming from?';
+
+  @override
+  String get receiveUsdtChainHelp =>
+      'Pick the network the sender will use. Each network has its own minimum.';
+
+  @override
+  String get receiveUsdtChainWarning =>
+      'The sender must use the network you pick here. USDT sent on another network is lost.';
+
+  @override
+  String get receiveUsdtNoRoutes =>
+      'No network can receive USDT into this wallet right now. Try again later.';
+
+  @override
+  String get receiveUsdtRetry => 'Try again';
+
+  @override
+  String receiveUsdtLimits(String min, String max) {
+    return 'Min $min · Max $max';
+  }
+
+  @override
+  String receiveUsdtLimitsMin(String min) {
+    return 'Minimum $min';
+  }
+
+  @override
+  String get receiveUsdtLandingTitle => 'Receive into';
+
+  @override
+  String get receiveUsdtLandingHelp => 'The USDT is converted when it arrives.';
+
+  @override
+  String get receiveUsdtLandingBitcoin => 'Bitcoin';
+
+  @override
+  String get receiveUsdtLandingBitcoinHint =>
+      'Credited to your Bitcoin balance as sats';
+
+  @override
+  String get receiveUsdtLandingUsdb => 'USDB (dollars)';
+
+  @override
+  String get receiveUsdtLandingUsdbHint =>
+      'Credited to your stable balance in dollars';
+
+  @override
+  String get receiveUsdtContinue => 'Continue';
+
+  @override
+  String get receiveUsdtAmountTitle => 'How much USDT will you receive?';
+
+  @override
+  String get receiveUsdtAmountHint => 'Amount in USDT';
+
+  @override
+  String get receiveUsdtAmountHelp =>
+      'This is what the sender sends. Fees come out of it, so you receive a little less.';
+
+  @override
+  String get receiveUsdtAmountInvalid => 'Enter an amount greater than zero.';
+
+  @override
+  String receiveUsdtAmountTooSmall(String min) {
+    return 'The minimum on this network is $min. Enter a larger amount.';
+  }
+
+  @override
+  String receiveUsdtAmountTooLarge(String max) {
+    return 'The maximum on this network is $max. Enter a smaller amount.';
+  }
+
+  @override
+  String get receiveUsdtGenerate => 'Get deposit address';
+
+  @override
+  String get receiveUsdtGenerating => 'Creating your address...';
+
+  @override
+  String receiveUsdtWarning(String network, String amount, String time) {
+    return 'Send only USDT on $network to this address, and send exactly $amount. This address expires in $time.';
+  }
+
+  @override
+  String get receiveUsdtExpiredBody =>
+      'This address has expired. Don\'t send to it. Generate a new address.';
+
+  @override
+  String get receiveUsdtSendExactly => 'Sender sends exactly';
+
+  @override
+  String receiveUsdtOnNetwork(String asset, String network) {
+    return '$asset on $network';
+  }
+
+  @override
+  String get receiveUsdtTapToCopy => 'Tap to copy address';
+
+  @override
+  String receiveUsdtExpiresIn(String time) {
+    return 'Address expires in $time';
+  }
+
+  @override
+  String get receiveUsdtExpired => 'Address expired';
+
+  @override
+  String get receiveUsdtDepositAddress => 'Deposit address';
+
+  @override
+  String get receiveUsdtNetwork => 'Network';
+
+  @override
+  String get receiveUsdtYouReceive => 'You receive about';
+
+  @override
+  String get receiveUsdtServiceFee => 'Service fee';
+
+  @override
+  String get receiveUsdtRegenerate => 'Generate new address';
+
+  @override
+  String get receiveUsdtCopyAddress => 'Copy address';
+
+  @override
+  String get receiveUsdtShare => 'Share';
+
+  @override
+  String get receiveUsdtAddressCopied => 'Address copied';
+
+  @override
+  String get receiveUsdtAmountCopied => 'Amount copied';
+
+  @override
+  String receiveUsdtShareText(String amount, String network, String address) {
+    return 'Send exactly $amount USDT on $network to $address';
+  }
+
+  @override
+  String get receiveUsdtNotReady =>
+      'Your wallet is still loading. Wait a moment and try again.';
+
+  @override
+  String get receiveUsdtNetworkError =>
+      'Couldn\'t connect. Check your internet connection and try again.';
+
+  @override
+  String get receiveUsdtFailed =>
+      'Couldn\'t create a deposit address. Try again.';
 }

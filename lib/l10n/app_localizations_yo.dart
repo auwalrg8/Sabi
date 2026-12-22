@@ -781,4 +781,165 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get sendUsdtDone => 'Ó parí';
+
+  @override
+  String get receiveUsdtTitle => 'Gba USDT';
+
+  @override
+  String get receiveUsdtOptionTitle => 'USDT láti nẹ́tíwọ̀ọ̀kì míì';
+
+  @override
+  String get receiveUsdtOptionSubtitle => 'Tron, Ethereum, Solana àti àwọn míì';
+
+  @override
+  String get receiveUsdtChainTitle => 'Nẹ́tíwọ̀ọ̀kì wo ni USDT náà ti ń bọ̀?';
+
+  @override
+  String get receiveUsdtChainHelp =>
+      'Yan nẹ́tíwọ̀ọ̀kì tí olùfiránṣẹ́ yóò lò. Nẹ́tíwọ̀ọ̀kì kọ̀ọ̀kan ní iye tó kéré jù tirẹ̀.';
+
+  @override
+  String get receiveUsdtChainWarning =>
+      'Olùfiránṣẹ́ gbọ́dọ̀ lo nẹ́tíwọ̀ọ̀kì tí o yàn níbí. USDT tí a fi ránṣẹ́ lórí nẹ́tíwọ̀ọ̀kì míì yóò sọnù.';
+
+  @override
+  String get receiveUsdtNoRoutes =>
+      'Kò sí nẹ́tíwọ̀ọ̀kì tó lè gba USDT sínú àpamọ́wọ́ yìí báyìí. Gbìyànjú lẹ́yìn náà.';
+
+  @override
+  String get receiveUsdtRetry => 'Gbìyànjú lẹ́ẹ̀kan sí i';
+
+  @override
+  String receiveUsdtLimits(String min, String max) {
+    return 'Ó kéré jù $min · Ó pọ̀ jù $max';
+  }
+
+  @override
+  String receiveUsdtLimitsMin(String min) {
+    return 'Ó kéré jù $min';
+  }
+
+  @override
+  String get receiveUsdtLandingTitle => 'Gbà sínú';
+
+  @override
+  String get receiveUsdtLandingHelp => 'A ó yí USDT náà padà nígbà tí ó bá dé.';
+
+  @override
+  String get receiveUsdtLandingBitcoin => 'Bitcoin';
+
+  @override
+  String get receiveUsdtLandingBitcoinHint =>
+      'A ó fi kún owó Bitcoin rẹ gẹ́gẹ́ bí sats';
+
+  @override
+  String get receiveUsdtLandingUsdb => 'USDB (dọ́là)';
+
+  @override
+  String get receiveUsdtLandingUsdbHint =>
+      'A ó fi kún owó dọ́là rẹ tí kò ń yí padà';
+
+  @override
+  String get receiveUsdtContinue => 'Tẹ̀síwájú';
+
+  @override
+  String get receiveUsdtAmountTitle => 'USDT mélòó ni o máa gbà?';
+
+  @override
+  String get receiveUsdtAmountHint => 'Iye ní USDT';
+
+  @override
+  String get receiveUsdtAmountHelp =>
+      'Èyí ni ohun tí olùfiránṣẹ́ yóò fi ránṣẹ́. A ó yọ owó iṣẹ́ kúrò nínú rẹ̀, nítorí náà o máa gbà díẹ̀ kéré sí i.';
+
+  @override
+  String get receiveUsdtAmountInvalid => 'Tẹ iye tó ju òdo lọ.';
+
+  @override
+  String receiveUsdtAmountTooSmall(String min) {
+    return 'Iye tó kéré jù lórí nẹ́tíwọ̀ọ̀kì yìí ni $min. Tẹ iye tó pọ̀ jù.';
+  }
+
+  @override
+  String receiveUsdtAmountTooLarge(String max) {
+    return 'Iye tó pọ̀ jù lórí nẹ́tíwọ̀ọ̀kì yìí ni $max. Tẹ iye tó kéré jù.';
+  }
+
+  @override
+  String get receiveUsdtGenerate => 'Gba àdírẹ́sì ìfipamọ́';
+
+  @override
+  String get receiveUsdtGenerating => 'À ń ṣe àdírẹ́sì rẹ...';
+
+  @override
+  String receiveUsdtWarning(String network, String amount, String time) {
+    return 'Fi USDT nìkan ránṣẹ́ lórí $network sí àdírẹ́sì yìí, kí o sì fi gangan $amount ránṣẹ́. Àdírẹ́sì yìí yóò parí ní $time.';
+  }
+
+  @override
+  String get receiveUsdtExpiredBody =>
+      'Àdírẹ́sì yìí ti parí. Má ṣe fi ránṣẹ́ sí i. Ṣe àdírẹ́sì tuntun.';
+
+  @override
+  String get receiveUsdtSendExactly => 'Olùfiránṣẹ́ fi gangan ránṣẹ́';
+
+  @override
+  String receiveUsdtOnNetwork(String asset, String network) {
+    return '$asset lórí $network';
+  }
+
+  @override
+  String get receiveUsdtTapToCopy => 'Tẹ̀ láti da àdírẹ́sì kọ';
+
+  @override
+  String receiveUsdtExpiresIn(String time) {
+    return 'Àdírẹ́sì yóò parí ní $time';
+  }
+
+  @override
+  String get receiveUsdtExpired => 'Àdírẹ́sì ti parí';
+
+  @override
+  String get receiveUsdtDepositAddress => 'Àdírẹ́sì ìfipamọ́';
+
+  @override
+  String get receiveUsdtNetwork => 'Nẹ́tíwọ̀ọ̀kì';
+
+  @override
+  String get receiveUsdtYouReceive => 'O máa gbà tó';
+
+  @override
+  String get receiveUsdtServiceFee => 'Owó iṣẹ́';
+
+  @override
+  String get receiveUsdtRegenerate => 'Ṣe àdírẹ́sì tuntun';
+
+  @override
+  String get receiveUsdtCopyAddress => 'Da àdírẹ́sì kọ';
+
+  @override
+  String get receiveUsdtShare => 'Pín';
+
+  @override
+  String get receiveUsdtAddressCopied => 'A ti da àdírẹ́sì kọ';
+
+  @override
+  String get receiveUsdtAmountCopied => 'A ti da iye kọ';
+
+  @override
+  String receiveUsdtShareText(String amount, String network, String address) {
+    return 'Fi gangan $amount USDT ránṣẹ́ lórí $network sí $address';
+  }
+
+  @override
+  String get receiveUsdtNotReady =>
+      'Àpamọ́wọ́ rẹ ṣì ń gbé wọlé. Dúró díẹ̀ kí o gbìyànjú lẹ́ẹ̀kan sí i.';
+
+  @override
+  String get receiveUsdtNetworkError =>
+      'Kò lè sopọ̀. Ṣàyẹ̀wò íntánẹ́ẹ̀tì rẹ kí o gbìyànjú lẹ́ẹ̀kan sí i.';
+
+  @override
+  String get receiveUsdtFailed =>
+      'Kò lè ṣe àdírẹ́sì ìfipamọ́. Gbìyànjú lẹ́ẹ̀kan sí i.';
 }

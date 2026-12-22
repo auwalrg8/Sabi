@@ -73,6 +73,15 @@ class FakeCrossChainSdk implements BreezSdk {
   /// Set to give [receivePayment] no cross-chain info.
   bool receiveWithoutInfo = false;
 
+  /// Thrown by [receivePayment] when set.
+  Object? receiveError;
+
+  /// Thrown by [getCrossChainRoutes] when set.
+  Object? routesError;
+
+  /// How long a receive order (deposit address) lasts.
+  Duration depositLifetime = const Duration(minutes: 10);
+
   Payment? paymentToReturn;
 
   final List<CrossChainRouteFilter> routeFilters = [];
@@ -93,6 +102,7 @@ class FakeCrossChainSdk implements BreezSdk {
     required CrossChainRouteFilter filter,
   }) async {
     routeFilters.add(filter);
+    if (routesError != null) throw routesError!;
     return filter is CrossChainRouteFilter_Send ? sendRoutes : receiveRoutes;
   }
 
@@ -156,25 +166,32 @@ class FakeCrossChainSdk implements BreezSdk {
     required ReceivePaymentRequest request,
   }) async {
     receiveRequests.add(request);
+    if (receiveError != null) throw receiveError!;
     final method = request.paymentMethod as ReceivePaymentMethod_CrossChain;
+    // The first order keeps the plain names; later ones are numbered so a
+    // test can tell a regenerated address apart.
+    final n = receiveRequests.length;
+    final address = n == 1 ? 'TDeposit' : 'TDeposit$n';
+    final token = method.destination is SparkAsset_Token;
     return ReceivePaymentResponse(
-      paymentRequest: 'tron:TDeposit?amount=5',
+      paymentRequest: 'tron:$address?amount=5',
       fee: BigInt.zero,
       crossChainInfo:
           receiveWithoutInfo
               ? null
               : CrossChainReceiveInfo(
-                quoteId: 'rq-1',
-                depositAddress: 'TDeposit',
+                quoteId: 'rq-$n',
+                depositAddress: address,
                 depositAmount: method.amount,
-                expectedReceivedAmount: BigInt.from(4800),
-                destinationAsset: 'BTC',
+                expectedReceivedAmount:
+                    token ? BigInt.from(4900000) : BigInt.from(4800),
+                destinationAsset: token ? 'USDB' : 'BTC',
+                tokenIdentifier: token ? fakeUsdbId : null,
                 serviceFeeAmount: BigInt.from(10000),
+                serviceFeeAsset: 'USDT',
+                serviceFeeAssetDecimals: 6,
                 expiresAt: BigInt.from(
-                  now()
-                          .add(const Duration(minutes: 10))
-                          .millisecondsSinceEpoch ~/
-                      1000,
+                  now().add(depositLifetime).millisecondsSinceEpoch ~/ 1000,
                 ),
               ),
     );

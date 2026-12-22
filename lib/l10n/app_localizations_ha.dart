@@ -784,4 +784,166 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get sendUsdtDone => 'An gama';
+
+  @override
+  String get receiveUsdtTitle => 'Karɓi USDT';
+
+  @override
+  String get receiveUsdtOptionTitle => 'USDT daga wata hanyar sadarwa';
+
+  @override
+  String get receiveUsdtOptionSubtitle => 'Tron, Ethereum, Solana da sauransu';
+
+  @override
+  String get receiveUsdtChainTitle =>
+      'Daga wace hanyar sadarwa USDT ɗin ke zuwa?';
+
+  @override
+  String get receiveUsdtChainHelp =>
+      'Zaɓi hanyar sadarwar da mai aikawa zai yi amfani da ita. Kowace hanya tana da mafi ƙarancinta.';
+
+  @override
+  String get receiveUsdtChainWarning =>
+      'Dole mai aikawa ya yi amfani da hanyar da ka zaɓa a nan. USDT da aka aika ta wata hanya zai ɓace.';
+
+  @override
+  String get receiveUsdtNoRoutes =>
+      'Babu hanyar da za ta iya karɓar USDT cikin wannan walat a yanzu. Sake gwadawa daga baya.';
+
+  @override
+  String get receiveUsdtRetry => 'Sake gwadawa';
+
+  @override
+  String receiveUsdtLimits(String min, String max) {
+    return 'Mafi ƙaranci $min · Mafi yawa $max';
+  }
+
+  @override
+  String receiveUsdtLimitsMin(String min) {
+    return 'Mafi ƙaranci $min';
+  }
+
+  @override
+  String get receiveUsdtLandingTitle => 'Karɓa zuwa';
+
+  @override
+  String get receiveUsdtLandingHelp => 'Za a canza USDT ɗin idan ya iso.';
+
+  @override
+  String get receiveUsdtLandingBitcoin => 'Bitcoin';
+
+  @override
+  String get receiveUsdtLandingBitcoinHint =>
+      'Za a saka a cikin ma\'aunin Bitcoin ɗinka a matsayin sats';
+
+  @override
+  String get receiveUsdtLandingUsdb => 'USDB (dala)';
+
+  @override
+  String get receiveUsdtLandingUsdbHint =>
+      'Za a saka a cikin ma\'aunin dala mai tsayayye';
+
+  @override
+  String get receiveUsdtContinue => 'Ci gaba';
+
+  @override
+  String get receiveUsdtAmountTitle => 'Nawa ne USDT za ka karɓa?';
+
+  @override
+  String get receiveUsdtAmountHint => 'Adadi a USDT';
+
+  @override
+  String get receiveUsdtAmountHelp =>
+      'Wannan shi ne abin da mai aikawa zai aika. Ana cire kuɗin sabis daga ciki, don haka za ka karɓi ɗan ƙasa.';
+
+  @override
+  String get receiveUsdtAmountInvalid => 'Shigar da adadin da ya fi sifili.';
+
+  @override
+  String receiveUsdtAmountTooSmall(String min) {
+    return 'Mafi ƙaranci a wannan hanya shi ne $min. Shigar da adadi mafi girma.';
+  }
+
+  @override
+  String receiveUsdtAmountTooLarge(String max) {
+    return 'Mafi yawa a wannan hanya shi ne $max. Shigar da ƙaramin adadi.';
+  }
+
+  @override
+  String get receiveUsdtGenerate => 'Samo adireshin ajiya';
+
+  @override
+  String get receiveUsdtGenerating => 'Ana ƙirƙirar adireshinka...';
+
+  @override
+  String receiveUsdtWarning(String network, String amount, String time) {
+    return 'Aika USDT kawai ta $network zuwa wannan adireshin, kuma aika daidai $amount. Wannan adireshin zai ƙare cikin $time.';
+  }
+
+  @override
+  String get receiveUsdtExpiredBody =>
+      'Wannan adireshin ya ƙare. Kar a aika zuwa gare shi. Samar da sabon adireshi.';
+
+  @override
+  String get receiveUsdtSendExactly => 'Mai aikawa ya aika daidai';
+
+  @override
+  String receiveUsdtOnNetwork(String asset, String network) {
+    return '$asset ta $network';
+  }
+
+  @override
+  String get receiveUsdtTapToCopy => 'Taɓa don kwafi adireshi';
+
+  @override
+  String receiveUsdtExpiresIn(String time) {
+    return 'Adireshi zai ƙare cikin $time';
+  }
+
+  @override
+  String get receiveUsdtExpired => 'Adireshi ya ƙare';
+
+  @override
+  String get receiveUsdtDepositAddress => 'Adireshin ajiya';
+
+  @override
+  String get receiveUsdtNetwork => 'Hanyar sadarwa';
+
+  @override
+  String get receiveUsdtYouReceive => 'Za ka karɓi kusan';
+
+  @override
+  String get receiveUsdtServiceFee => 'Kuɗin sabis';
+
+  @override
+  String get receiveUsdtRegenerate => 'Samar da sabon adireshi';
+
+  @override
+  String get receiveUsdtCopyAddress => 'Kwafi adireshi';
+
+  @override
+  String get receiveUsdtShare => 'Raba';
+
+  @override
+  String get receiveUsdtAddressCopied => 'An kwafi adireshi';
+
+  @override
+  String get receiveUsdtAmountCopied => 'An kwafi adadi';
+
+  @override
+  String receiveUsdtShareText(String amount, String network, String address) {
+    return 'Aika daidai $amount USDT ta $network zuwa $address';
+  }
+
+  @override
+  String get receiveUsdtNotReady =>
+      'Walat ɗinka yana kan lodi. Jira kaɗan ka sake gwadawa.';
+
+  @override
+  String get receiveUsdtNetworkError =>
+      'Ba a iya haɗawa ba. Duba intanet ɗinka ka sake gwadawa.';
+
+  @override
+  String get receiveUsdtFailed =>
+      'Ba a iya ƙirƙirar adireshin ajiya ba. Sake gwadawa.';
 }

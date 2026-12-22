@@ -1557,6 +1557,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get sendUsdtDone;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Receive USDT'**
+  String get receiveUsdtTitle;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'USDT from another network'**
+  String get receiveUsdtOptionTitle;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Tron, Ethereum, Solana and more'**
+  String get receiveUsdtOptionSubtitle;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Which network is the USDT coming from?'**
+  String get receiveUsdtChainTitle;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the network the sender will use. Each network has its own minimum.'**
+  String get receiveUsdtChainHelp;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The sender must use the network you pick here. USDT sent on another network is lost.'**
+  String get receiveUsdtChainWarning;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'No network can receive USDT into this wallet right now. Try again later.'**
+  String get receiveUsdtNoRoutes;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get receiveUsdtRetry;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Min {min} · Max {max}'**
+  String receiveUsdtLimits(String min, String max);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum {min}'**
+  String receiveUsdtLimitsMin(String min);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Receive into'**
+  String get receiveUsdtLandingTitle;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The USDT is converted when it arrives.'**
+  String get receiveUsdtLandingHelp;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Bitcoin'**
+  String get receiveUsdtLandingBitcoin;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Credited to your Bitcoin balance as sats'**
+  String get receiveUsdtLandingBitcoinHint;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'USDB (dollars)'**
+  String get receiveUsdtLandingUsdb;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Credited to your stable balance in dollars'**
+  String get receiveUsdtLandingUsdbHint;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get receiveUsdtContinue;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'How much USDT will you receive?'**
+  String get receiveUsdtAmountTitle;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Amount in USDT'**
+  String get receiveUsdtAmountHint;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'This is what the sender sends. Fees come out of it, so you receive a little less.'**
+  String get receiveUsdtAmountHelp;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero.'**
+  String get receiveUsdtAmountInvalid;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The minimum on this network is {min}. Enter a larger amount.'**
+  String receiveUsdtAmountTooSmall(String min);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'The maximum on this network is {max}. Enter a smaller amount.'**
+  String receiveUsdtAmountTooLarge(String max);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Get deposit address'**
+  String get receiveUsdtGenerate;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Creating your address...'**
+  String get receiveUsdtGenerating;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Send only USDT on {network} to this address, and send exactly {amount}. This address expires in {time}.'**
+  String receiveUsdtWarning(String network, String amount, String time);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'This address has expired. Don\'t send to it. Generate a new address.'**
+  String get receiveUsdtExpiredBody;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Sender sends exactly'**
+  String get receiveUsdtSendExactly;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'{asset} on {network}'**
+  String receiveUsdtOnNetwork(String asset, String network);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to copy address'**
+  String get receiveUsdtTapToCopy;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Address expires in {time}'**
+  String receiveUsdtExpiresIn(String time);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Address expired'**
+  String get receiveUsdtExpired;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit address'**
+  String get receiveUsdtDepositAddress;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get receiveUsdtNetwork;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'You receive about'**
+  String get receiveUsdtYouReceive;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Service fee'**
+  String get receiveUsdtServiceFee;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Generate new address'**
+  String get receiveUsdtRegenerate;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Copy address'**
+  String get receiveUsdtCopyAddress;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get receiveUsdtShare;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied'**
+  String get receiveUsdtAddressCopied;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Amount copied'**
+  String get receiveUsdtAmountCopied;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Send exactly {amount} USDT on {network} to {address}'**
+  String receiveUsdtShareText(String amount, String network, String address);
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet is still loading. Wait a moment and try again.'**
+  String get receiveUsdtNotReady;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect. Check your internet connection and try again.'**
+  String get receiveUsdtNetworkError;
+
+  /// Receive USDT flow
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create a deposit address. Try again.'**
+  String get receiveUsdtFailed;
 }
 
 class _AppLocalizationsDelegate
