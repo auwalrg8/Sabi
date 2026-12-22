@@ -38,6 +38,9 @@ class CrossChainService {
   /// How long a send call may take before its outcome is reported as unknown.
   final Duration sendTimeout;
 
+  /// The service's clock (tests set it); quote countdowns use this.
+  DateTime get now => _now();
+
   /// SDK limits for slippage and target overpay, in basis points.
   static const minSlippageBps = 10;
   static const maxSlippageBps = 500;
@@ -363,6 +366,18 @@ class CrossChainService {
       request: GetPaymentRequest(paymentId: paymentId),
     );
     return crossChainOrderOf(response.payment);
+  }
+
+  /// The cross-chain orders among the newest [limit] payments, by payment
+  /// id, for the history rows. Empty while the SDK is not connected, so
+  /// history still renders its ordinary rows.
+  Future<Map<String, CrossChainOrder>> listOrders({int limit = 100}) async {
+    final sdk = _sdk();
+    if (sdk == null) return const {};
+    final response = await sdk.listPayments(
+      request: ListPaymentsRequest(limit: limit),
+    );
+    return crossChainOrdersOf(response.payments);
   }
 
   void _validateBps(int? value, {required int min, required int max}) {

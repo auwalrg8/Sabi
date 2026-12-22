@@ -310,6 +310,683 @@
   "@crossChainQuoteExpired": {
     "description": "Error: the USDT quote lapsed before it was confirmed"
   },
+  "sendUsdtTitle": "Send USDT",
+  "@sendUsdtTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAddressTitle": "Who gets the USDT?",
+  "@sendUsdtAddressTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAddressHelp": "Paste or scan the wallet address that will receive the USDT.",
+  "@sendUsdtAddressHelp": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAddressHint": "USDT wallet address",
+  "@sendUsdtAddressHint": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtPaste": "Paste",
+  "@sendUsdtPaste": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtScan": "Scan",
+  "@sendUsdtScan": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAddressInvalid": "That doesn't look like a USDT address on a supported network.",
+  "@sendUsdtAddressInvalid": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtCheckingAddress": "Checking the address...",
+  "@sendUsdtCheckingAddress": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtContinue": "Continue",
+  "@sendUsdtContinue": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtChainTitle": "Choose the network",
+  "@sendUsdtChainTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtChainWarning": "Pick the network your recipient's wallet uses. USDT sent on the wrong network is lost.",
+  "@sendUsdtChainWarning": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtNoRoutes": "No supported network for this address right now. Try again later.",
+  "@sendUsdtNoRoutes": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtLimits": "Min {min} · Max {max}",
+  "@sendUsdtLimits": {
+    "description": "Send USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sendUsdtLimitsMin": "Minimum {min}",
+  "@sendUsdtLimitsMin": {
+    "description": "Send USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "sendUsdtSourceTitle": "Pay from",
+  "@sendUsdtSourceTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtSourceBitcoin": "Bitcoin",
+  "@sendUsdtSourceBitcoin": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtSourceUsdb": "USDB (dollars)",
+  "@sendUsdtSourceUsdb": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtSourceBalance": "Balance: {balance}",
+  "@sendUsdtSourceBalance": {
+    "description": "Send USDT flow",
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "sendUsdtSourceUnavailable": "Not available for this network",
+  "@sendUsdtSourceUnavailable": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAmountTitle": "How much USDT?",
+  "@sendUsdtAmountTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAmountHint": "Amount in dollars",
+  "@sendUsdtAmountHint": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAmountInvalid": "Enter an amount greater than zero.",
+  "@sendUsdtAmountInvalid": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtAmountInsufficient": "You don't have enough in this balance.",
+  "@sendUsdtAmountInsufficient": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtRateUnavailable": "Couldn't get the Bitcoin price. Try again or pay from USDB.",
+  "@sendUsdtRateUnavailable": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtGetQuote": "Get quote",
+  "@sendUsdtGetQuote": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtGettingQuote": "Getting your quote...",
+  "@sendUsdtGettingQuote": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtReviewTitle": "Review and send",
+  "@sendUsdtReviewTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtYouSend": "You send",
+  "@sendUsdtYouSend": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtRecipientGets": "Recipient gets about",
+  "@sendUsdtRecipientGets": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtNetwork": "Network",
+  "@sendUsdtNetwork": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtToAddress": "To address",
+  "@sendUsdtToAddress": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtFee": "Fee",
+  "@sendUsdtFee": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtTransferFee": "Transfer fee",
+  "@sendUsdtTransferFee": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtExpiresIn": "Quote expires in {time}",
+  "@sendUsdtExpiresIn": {
+    "description": "Send USDT flow",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sendUsdtRefreshing": "Getting a fresh quote...",
+  "@sendUsdtRefreshing": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtQuoteUpdated": "The quote was updated. Check the new amount before you send.",
+  "@sendUsdtQuoteUpdated": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtIrreversible": "Crypto sends can't be undone. Check the address and the network. If either is wrong, the money is lost for good.",
+  "@sendUsdtIrreversible": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtConfirmButton": "Send USDT",
+  "@sendUsdtConfirmButton": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtSending": "Sending...",
+  "@sendUsdtSending": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtPinMessage": "Confirm your PIN to send USDT.",
+  "@sendUsdtPinMessage": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtNewQuote": "Get a new quote",
+  "@sendUsdtNewQuote": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtPendingTitle": "USDT is on its way",
+  "@sendUsdtPendingTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtPendingBody": "Your payment was sent. The recipient usually gets it within a few minutes.",
+  "@sendUsdtPendingBody": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtDeliveredTitle": "USDT delivered",
+  "@sendUsdtDeliveredTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtDeliveredBody": "{amount} USDT reached {network}.",
+  "@sendUsdtDeliveredBody": {
+    "description": "Send USDT flow",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "sendUsdtRefundingTitle": "Your money is coming back",
+  "@sendUsdtRefundingTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtRefundingBody": "The order couldn't be completed. It is being returned to your wallet.",
+  "@sendUsdtRefundingBody": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtRefundedTitle": "Payment returned",
+  "@sendUsdtRefundedTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtRefundedBody": "The order couldn't be completed and your money is back in your wallet.",
+  "@sendUsdtRefundedBody": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtFailedTitle": "Payment failed",
+  "@sendUsdtFailedTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtFailedBody": "The USDT was not delivered. Check Activity, and contact support if your balance looks wrong.",
+  "@sendUsdtFailedBody": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtUnknownTitle": "We're not sure it went through",
+  "@sendUsdtUnknownTitle": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtUnknownBody": "Check your Activity before you try again. Sending again could pay twice.",
+  "@sendUsdtUnknownBody": {
+    "description": "Send USDT flow"
+  },
+  "sendUsdtDone": "Done",
+  "@sendUsdtDone": {
+    "description": "Send USDT flow"
+  },
+  "receiveUsdtTitle": "Receive USDT",
+  "@receiveUsdtTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtOptionTitle": "USDT from another network",
+  "@receiveUsdtOptionTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtOptionSubtitle": "Tron, Ethereum, Solana and more",
+  "@receiveUsdtOptionSubtitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtChainTitle": "Which network is the USDT coming from?",
+  "@receiveUsdtChainTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtChainHelp": "Pick the network the sender will use. Each network has its own minimum.",
+  "@receiveUsdtChainHelp": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtChainWarning": "The sender must use the network you pick here. USDT sent on another network is lost.",
+  "@receiveUsdtChainWarning": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtNoRoutes": "No network can receive USDT into this wallet right now. Try again later.",
+  "@receiveUsdtNoRoutes": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtRetry": "Try again",
+  "@receiveUsdtRetry": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLimits": "Min {min} · Max {max}",
+  "@receiveUsdtLimits": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtLimitsMin": "Minimum {min}",
+  "@receiveUsdtLimitsMin": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtLandingTitle": "Receive into",
+  "@receiveUsdtLandingTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingHelp": "The USDT is converted when it arrives.",
+  "@receiveUsdtLandingHelp": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingBitcoin": "Bitcoin",
+  "@receiveUsdtLandingBitcoin": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingBitcoinHint": "Credited to your Bitcoin balance as sats",
+  "@receiveUsdtLandingBitcoinHint": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingUsdb": "USDB (dollars)",
+  "@receiveUsdtLandingUsdb": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtLandingUsdbHint": "Credited to your stable balance in dollars",
+  "@receiveUsdtLandingUsdbHint": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtContinue": "Continue",
+  "@receiveUsdtContinue": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountTitle": "How much USDT will you receive?",
+  "@receiveUsdtAmountTitle": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountHint": "Amount in USDT",
+  "@receiveUsdtAmountHint": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountHelp": "This is what the sender sends. Fees come out of it, so you receive a little less.",
+  "@receiveUsdtAmountHelp": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountInvalid": "Enter an amount greater than zero.",
+  "@receiveUsdtAmountInvalid": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountTooSmall": "The minimum on this network is {min}. Enter a larger amount.",
+  "@receiveUsdtAmountTooSmall": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtAmountTooLarge": "The maximum on this network is {max}. Enter a smaller amount.",
+  "@receiveUsdtAmountTooLarge": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtGenerate": "Get deposit address",
+  "@receiveUsdtGenerate": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtGenerating": "Creating your address...",
+  "@receiveUsdtGenerating": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtWarning": "Send only USDT on {network} to this address, and send exactly {amount}. This address expires in {time}.",
+  "@receiveUsdtWarning": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtExpiredBody": "This address has expired. Don't send to it. Generate a new address.",
+  "@receiveUsdtExpiredBody": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtSendExactly": "Sender sends exactly",
+  "@receiveUsdtSendExactly": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtOnNetwork": "{asset} on {network}",
+  "@receiveUsdtOnNetwork": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtTapToCopy": "Tap to copy address",
+  "@receiveUsdtTapToCopy": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtExpiresIn": "Address expires in {time}",
+  "@receiveUsdtExpiresIn": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtExpired": "Address expired",
+  "@receiveUsdtExpired": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtDepositAddress": "Deposit address",
+  "@receiveUsdtDepositAddress": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtNetwork": "Network",
+  "@receiveUsdtNetwork": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtYouReceive": "You receive about",
+  "@receiveUsdtYouReceive": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtServiceFee": "Service fee",
+  "@receiveUsdtServiceFee": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtRegenerate": "Generate new address",
+  "@receiveUsdtRegenerate": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtCopyAddress": "Copy address",
+  "@receiveUsdtCopyAddress": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtShare": "Share",
+  "@receiveUsdtShare": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAddressCopied": "Address copied",
+  "@receiveUsdtAddressCopied": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtAmountCopied": "Amount copied",
+  "@receiveUsdtAmountCopied": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtShareText": "Send exactly {amount} USDT on {network} to {address}",
+  "@receiveUsdtShareText": {
+    "description": "Receive USDT flow",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveUsdtNotReady": "Your wallet is still loading. Wait a moment and try again.",
+  "@receiveUsdtNotReady": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtNetworkError": "Couldn't connect. Check your internet connection and try again.",
+  "@receiveUsdtNetworkError": {
+    "description": "Receive USDT flow"
+  },
+  "receiveUsdtFailed": "Couldn't create a deposit address. Try again.",
+  "@receiveUsdtFailed": {
+    "description": "Receive USDT flow"
+  },
+  "crossChainHistorySent": "Sent {asset}",
+  "@crossChainHistorySent": {
+    "description": "History row title: a cross-chain send",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryReceived": "Received {asset}",
+  "@crossChainHistoryReceived": {
+    "description": "History row title: a cross-chain receive",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryMeta": "{network} · {time}",
+  "@crossChainHistoryMeta": {
+    "description": "History row subtitle: network name, then the payment time",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainHistoryStatusConverting": "Converting",
+  "@crossChainHistoryStatusConverting": {
+    "description": "Status badge: the cross-chain transfer is in progress"
+  },
+  "crossChainHistoryStatusCompleted": "Completed",
+  "@crossChainHistoryStatusCompleted": {
+    "description": "Status badge: the cross-chain transfer completed"
+  },
+  "crossChainHistoryStatusRefundPending": "Refund pending",
+  "@crossChainHistoryStatusRefundPending": {
+    "description": "Status badge: the transfer failed and the money is on its way back"
+  },
+  "crossChainHistoryStatusRefunded": "Refunded",
+  "@crossChainHistoryStatusRefunded": {
+    "description": "Status badge: the money went back to the payer"
+  },
+  "crossChainHistoryStatusFailed": "Failed",
+  "@crossChainHistoryStatusFailed": {
+    "description": "Status badge: the cross-chain transfer failed"
+  },
+  "crossChainDetailTitle": "Cross-chain transfer",
+  "@crossChainDetailTitle": {
+    "description": "Payment details: title of the conversion card"
+  },
+  "crossChainDetailType": "Type",
+  "@crossChainDetailType": {
+    "description": "Payment details row label: what kind of transfer"
+  },
+  "crossChainDetailSentTo": "{asset} sent to {network}",
+  "@crossChainDetailSentTo": {
+    "description": "Payment details: a send to another network",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailReceivedFrom": "{asset} received from {network}",
+  "@crossChainDetailReceivedFrom": {
+    "description": "Payment details: a receive from another network",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailStatus": "Transfer status",
+  "@crossChainDetailStatus": {
+    "description": "Payment details row label: cross-chain status"
+  },
+  "crossChainDetailYouSent": "You sent",
+  "@crossChainDetailYouSent": {
+    "description": "Payment details row label: wallet amount that left on a send"
+  },
+  "crossChainDetailRecipientGets": "Recipient gets",
+  "@crossChainDetailRecipientGets": {
+    "description": "Payment details row label: amount delivered on the other network"
+  },
+  "crossChainDetailEstimate": "{amount} (estimate)",
+  "@crossChainDetailEstimate": {
+    "description": "Payment details value: an amount that is still an estimate",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailSenderDeposited": "Sender deposited",
+  "@crossChainDetailSenderDeposited": {
+    "description": "Payment details row label: amount the sender paid on the other network"
+  },
+  "crossChainDetailYouReceived": "You received",
+  "@crossChainDetailYouReceived": {
+    "description": "Payment details row label: amount credited to the wallet"
+  },
+  "crossChainDetailYouGet": "You get",
+  "@crossChainDetailYouGet": {
+    "description": "Payment details row label: amount expected to be credited to the wallet"
+  },
+  "crossChainDetailNetwork": "Network",
+  "@crossChainDetailNetwork": {
+    "description": "Payment details row label: the other network"
+  },
+  "crossChainDetailRecipientAddress": "Recipient address",
+  "@crossChainDetailRecipientAddress": {
+    "description": "Payment details row label: address on the other network"
+  },
+  "crossChainDetailCreditedTo": "Credited to",
+  "@crossChainDetailCreditedTo": {
+    "description": "Payment details row label: the wallet address that was credited"
+  },
+  "crossChainDetailConversionFee": "Conversion fee",
+  "@crossChainDetailConversionFee": {
+    "description": "Payment details row label: total conversion fee"
+  },
+  "crossChainDetailServiceFee": "Service fee",
+  "@crossChainDetailServiceFee": {
+    "description": "Payment details row label: provider service fee"
+  },
+  "crossChainDetailDeliveryTx": "Delivery transaction",
+  "@crossChainDetailDeliveryTx": {
+    "description": "Payment details row label: transaction hash on the other network for a send"
+  },
+  "crossChainDetailDepositTx": "Deposit transaction",
+  "@crossChainDetailDepositTx": {
+    "description": "Payment details row label: the sender's deposit transaction hash"
+  },
+  "crossChainDetailRefundTx": "Refund transaction",
+  "@crossChainDetailRefundTx": {
+    "description": "Payment details row label: refund transaction hash"
+  },
+  "crossChainDetailOrderId": "Order ID",
+  "@crossChainDetailOrderId": {
+    "description": "Payment details row label: provider order id"
+  },
+  "crossChainDetailQuoteId": "Quote ID",
+  "@crossChainDetailQuoteId": {
+    "description": "Payment details row label: provider quote id"
+  },
+  "crossChainDetailStep": "Step {number}",
+  "@crossChainDetailStep": {
+    "description": "Payment details row label: one conversion leg",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "crossChainDetailStepValue": "{from} to {to}",
+  "@crossChainDetailStepValue": {
+    "description": "Payment details row value: what one conversion leg converted",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "crossChainDetailConvertingNote": "Your transfer is being converted. This page updates on its own.",
+  "@crossChainDetailConvertingNote": {
+    "description": "Payment details note while the transfer is in progress"
+  },
+  "crossChainDetailRefundPendingNote": "The transfer didn't go through. Your money is on its way back.",
+  "@crossChainDetailRefundPendingNote": {
+    "description": "Payment details note: refund pending"
+  },
+  "crossChainDetailRefundedNote": "The transfer didn't go through. Your money was returned.",
+  "@crossChainDetailRefundedNote": {
+    "description": "Payment details note: refunded"
+  },
+  "crossChainDetailFailedNote": "The transfer didn't complete.",
+  "@crossChainDetailFailedNote": {
+    "description": "Payment details note: failed"
+  },
   "onchainSendHintTitle": "Sending to another Sabi wallet?",
   "@onchainSendHintTitle": {
     "description": "Title of the hint shown when sending to a Bitcoin address"

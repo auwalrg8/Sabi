@@ -8,11 +8,15 @@ import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/features/profile/presentation/screens/settings_screen.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/recent_transactions_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_rails_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/onchain_deposits_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/receive_screen.dart';
+import 'package:sabi_wallet/features/crosschain/domain/cross_chain_models.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/screens/receive_usdt_screen.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/screens/send_usdt_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/send_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/activity_widgets.dart';
 import 'package:sabi_wallet/features/wallet/presentation/widgets/receive_options_sheet.dart';
@@ -23,9 +27,9 @@ import 'package:sabi_wallet/features/wallet/presentation/widgets/wallet_cards.da
 void openWalletRail(BuildContext context, WidgetRef ref, WalletRail rail) {
   if (rail == WalletRail.ecash) {
     if (ref.read(ecashAvailableProvider)) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const EcashBetaScreen()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const EcashBetaScreen()));
     } else {
       showSabiBottomSheet<void>(
         context: context,
@@ -54,9 +58,9 @@ void openWalletRail(BuildContext context, WidgetRef ref, WalletRail rail) {
     }
     return;
   }
-  Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => WalletRailScreen(rail: rail)),
-  );
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => WalletRailScreen(rail: rail)));
 }
 
 /// Focused view of one wallet (Bitcoin & Lightning or USDB): its balance,
@@ -116,16 +120,16 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
                         if (view.loading)
                           SabiSkeleton(width: 160.w, height: 34.h)
                         else
-                        Text(
-                          view.primary,
-                          style: AppText.display(
-                            view.isSetup ? 24.sp : 34.sp,
-                            color:
-                                view.isSetup
-                                    ? AppColors.textSecondary
-                                    : AppColors.textPrimary,
+                          Text(
+                            view.primary,
+                            style: AppText.display(
+                              view.isSetup ? 24.sp : 34.sp,
+                              color:
+                                  view.isSetup
+                                      ? AppColors.textSecondary
+                                      : AppColors.textPrimary,
+                            ),
                           ),
-                        ),
                         if (view.secondary != null) ...[
                           SizedBox(height: 6.h),
                           Text(view.secondary!, style: AppText.label),
@@ -169,6 +173,20 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
             ),
           ),
         ],
+      ),
+      SizedBox(height: 10.h),
+      SabiSecondaryButton(
+        key: const ValueKey('send_usdt_entry_bitcoin'),
+        label: AppLocalizations.of(context)!.sendUsdtTitle,
+        icon: Iconsax.send_2,
+        onPressed: () => _push(const SendUsdtScreen()),
+      ),
+      SizedBox(height: 10.h),
+      SabiSecondaryButton(
+        key: const ValueKey('receive_usdt_entry_bitcoin'),
+        label: AppLocalizations.of(context)!.receiveUsdtTitle,
+        icon: Iconsax.receive_square_2,
+        onPressed: () => _push(const ReceiveUsdtScreen()),
       ),
       SizedBox(height: 10.h),
       SabiCard(
@@ -227,6 +245,23 @@ class _WalletRailScreenState extends ConsumerState<WalletRailScreen> {
           icon: Iconsax.arrow_down,
           onPressed:
               () => _push(const ReceiveScreen(initialUnit: ReceiveUnit.usdb)),
+        ),
+        SizedBox(height: 10.h),
+        SabiSecondaryButton(
+          key: const ValueKey('send_usdt_entry_usdb'),
+          label: AppLocalizations.of(context)!.sendUsdtTitle,
+          icon: Iconsax.send_2,
+          onPressed: () => _push(const SendUsdtScreen()),
+        ),
+        SizedBox(height: 10.h),
+        SabiSecondaryButton(
+          key: const ValueKey('receive_usdt_entry_usdb'),
+          label: AppLocalizations.of(context)!.receiveUsdtTitle,
+          icon: Iconsax.receive_square_2,
+          onPressed:
+              () => _push(
+                const ReceiveUsdtScreen(initialLanding: CrossChainFunding.usdb),
+              ),
         ),
         SizedBox(height: 10.h),
         SabiSecondaryButton(
