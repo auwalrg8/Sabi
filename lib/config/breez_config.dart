@@ -7,7 +7,7 @@ import 'breez_api_key.local.dart' as breez_local; // Local, gitignored
 class BreezConfig {
   // Cloudflare Worker URL (100% safe to commit - key encrypted in Cloudflare)
   static const String _configUrl =
-      "https://sabi-breez-config.sabibwalet.workers.dev";
+      "https://sabi-breez-config.sabibwallet.workers.dev";
   static const String _cacheKey = 'breez_api_key_cached';
   static const _secureStorage = FlutterSecureStorage();
 
