@@ -534,8 +534,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               label: l10n.navHome,
             ),
             SabiTabItem(
-              icon: Iconsax.wallet_2,
-              activeIcon: Iconsax.wallet_25,
+              // Not wallet_2/wallet_25: iconsax 0.0.8 maps wallet_25 to
+              // U+0653 (an Arabic combining mark), so the shaper draws it
+              // half an icon-width left of the label.
+              icon: Iconsax.empty_wallet,
+              activeIcon: Iconsax.empty_wallet5,
               label: l10n.navWallet,
             ),
             SabiTabItem(
