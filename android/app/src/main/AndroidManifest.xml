@@ -22,9 +22,8 @@
     <uses-feature
         android:name="android.hardware.camera.autofocus"
         android:required="false"/>
-    <!-- Contacts permission for importing contacts -->
-    <uses-permission
-        android:name="android.permission.READ_CONTACTS"/>
+    <!-- No READ_CONTACTS: contacts are chosen in the system picker
+         (ACTION_PICK), which grants access to the one number picked. -->
     <!-- Firebase Cloud Messaging permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>

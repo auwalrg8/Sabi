@@ -63,8 +63,6 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   String _amountText = '0';
 
   List<ContactInfo> _recent = [];
-  List<ContactInfo> _contacts = [];
-  bool _loadingContacts = false;
 
   // Bitcoin address payment state
   bool _isBitcoinAddress = false;
@@ -147,16 +145,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     } catch (_) {}
   }
 
-  Future<void> _importContacts() async {
-    setState(() => _loadingContacts = true);
-    try {
-      final list = await ContactService.importPhoneContacts();
-      if (mounted) setState(() => _contacts = list);
-    } catch (_) {
-      _showSnack('Failed to import contacts');
-    } finally {
-      if (mounted) setState(() => _loadingContacts = false);
-    }
+  /// Opens the phone's contact picker; the chosen number goes straight to
+  /// the amount step, like tapping a recent recipient.
+  Future<void> _pickContact() async {
+    final picked = await ContactService.pickPhoneContact();
+    if (picked != null && mounted) _selectRecipient(picked);
   }
 
   @override
@@ -1020,7 +1013,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                     child: _chipButton(
                       'Contacts',
                       Iconsax.profile_2user,
-                      _importContacts,
+                      _pickContact,
                     ),
                   ),
                   SizedBox(width: 8.w),
@@ -1036,25 +1029,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 ],
               ),
               SizedBox(height: 24.h),
-              if (_loadingContacts)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20.h),
-                  child: const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
-                  ),
-                ),
               if (_recent.isNotEmpty) ...[
                 const SabiSectionHeader(title: 'Recent'),
                 SizedBox(height: 10.h),
                 ..._recent.take(5).map(_contactTile),
                 SizedBox(height: 14.h),
               ],
-              if (_contacts.isNotEmpty) ...[
-                const SabiSectionHeader(title: 'Contacts'),
-                SizedBox(height: 10.h),
-                ..._contacts.take(5).map(_contactTile),
-              ],
-              if (!_loadingContacts && _contacts.isEmpty && _recent.isEmpty)
+              if (_recent.isEmpty)
                 Padding(
                   padding: EdgeInsets.only(top: 28.h),
                   child: Column(

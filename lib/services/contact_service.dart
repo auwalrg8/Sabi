@@ -1,6 +1,7 @@
-import 'package:flutter_contacts/flutter_contacts.dart';
+import 'dart:io' show Platform;
+
+import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
 class ContactInfo {
@@ -40,85 +41,32 @@ class ContactService {
     }
   }
 
-  /// Request contact permission
-  static Future<bool> requestContactPermission() async {
+  static const _channel = MethodChannel('com.sabiwallet.app/contacts');
+
+  /// Opens the phone's own contact picker and returns the one number the
+  /// person chose, or null if they backed out or no picker is available.
+  ///
+  /// Uses the system picker (Android ACTION_PICK), which needs no contacts
+  /// permission: Sabi only ever sees the single number picked, never the
+  /// address book.
+  static Future<ContactInfo?> pickPhoneContact() async {
+    if (!Platform.isAndroid) return null;
     try {
-      final status = await Permission.contacts.request();
-      LoggerService.debug('Contact permission status: $status');
-      return status.isGranted;
-    } catch (e) {
-      LoggerService.error('Contact permission error: $e');
-      return false;
-    }
-  }
-
-  /// Import all phone contacts
-  static Future<List<ContactInfo>> importPhoneContacts() async {
-    try {
-      // Use flutter_contacts package
-      final hasPermission = await FlutterContacts.requestPermission();
-      if (!hasPermission) {
-        LoggerService.warn('Contact permission denied');
-        return [];
-      }
-
-      // Fetch all contacts with phone properties
-      final List<Contact> contacts = await FlutterContacts.getContacts(
-        withProperties: true,
-        withPhoto: false,
+      final res = await _channel.invokeMapMethod<String, String>('pickPhone');
+      if (res == null) return null;
+      final number = (res['number'] ?? '').replaceAll(RegExp(r'[^\d+]'), '');
+      if (number.isEmpty) return null;
+      final name = (res['name'] ?? '').trim();
+      return ContactInfo(
+        displayName: name.isEmpty ? number : name,
+        identifier: number,
+        type: 'phone',
       );
-
-      final List<ContactInfo> contactsList = [];
-
-      for (final contact in contacts) {
-        final name =
-            contact.displayName.isNotEmpty ? contact.displayName : 'Unknown';
-
-        // Extract phone numbers
-        if (contact.phones.isNotEmpty) {
-          for (final phone in contact.phones) {
-            final number =
-                phone.number.replaceAll(RegExp(r'[^\d+]'), '').trim();
-            if (number.isNotEmpty) {
-              contactsList.add(
-                ContactInfo(
-                  displayName: name,
-                  identifier: number,
-                  type: 'phone',
-                ),
-              );
-            }
-          }
-        }
-
-        // Extract emails
-        if (contact.emails.isNotEmpty) {
-          for (final email in contact.emails) {
-            final value = email.address.trim();
-            if (value.isNotEmpty) {
-              contactsList.add(
-                ContactInfo(
-                  displayName: name,
-                  identifier: value,
-                  type: 'email',
-                ),
-              );
-            }
-          }
-        }
-      }
-
-      LoggerService.info(
-        'Imported ${contactsList.length} contacts from ${contacts.length} device contacts',
-      );
-      return contactsList;
-    } catch (e, stackTrace) {
-      LoggerService.error(
-        'Contact import error',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return [];
+    } on PlatformException catch (e) {
+      LoggerService.warn('Contact picker unavailable: ${e.message}');
+      return null;
+    } on MissingPluginException {
+      return null;
     }
   }
 
@@ -162,28 +110,6 @@ class ContactService {
       return contacts.take(limit).toList();
     } catch (e) {
       LoggerService.error('Get recent contacts error: $e');
-      return [];
-    }
-  }
-
-  /// Search contacts by name or identifier
-  static Future<List<ContactInfo>> searchContacts(
-    String query, {
-    required List<ContactInfo> allContacts,
-  }) async {
-    try {
-      if (query.isEmpty) return [];
-
-      final lowerQuery = query.toLowerCase();
-      return allContacts
-          .where(
-            (contact) =>
-                contact.displayName.toLowerCase().contains(lowerQuery) ||
-                contact.identifier.contains(query),
-          )
-          .toList();
-    } catch (e) {
-      LoggerService.error('Search contacts error: $e');
       return [];
     }
   }
