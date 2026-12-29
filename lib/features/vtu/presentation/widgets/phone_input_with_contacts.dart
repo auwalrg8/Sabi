@@ -9,7 +9,7 @@ import 'package:sabi_wallet/services/contact_service.dart';
 
 import 'bill_widgets.dart';
 
-/// Phone number field with recent numbers and a device-contacts picker.
+/// Phone number field with recent numbers and the phone's contact picker.
 class PhoneInputWithContacts extends StatefulWidget {
   final TextEditingController controller;
   final String? detectedNetwork;
@@ -71,11 +71,8 @@ class _PhoneInputWithContactsState extends State<PhoneInputWithContacts> {
 
   Future<void> _openPicker() async {
     FocusScope.of(context).unfocus();
-    final picked = await showModalBottomSheet<ContactInfo>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _ContactPickerSheet(),
-    );
+    // The phone's own picker: no contacts permission, one number shared.
+    final picked = await ContactService.pickPhoneContact();
     if (picked != null && mounted) _selectContact(picked);
   }
 
@@ -172,141 +169,6 @@ class _RecentChip extends StatelessWidget {
                   fontSize: 13.sp,
                   fontWeight: FontWeight.w500,
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Searchable list of device contacts. Pops with the chosen [ContactInfo].
-class _ContactPickerSheet extends StatefulWidget {
-  const _ContactPickerSheet();
-
-  @override
-  State<_ContactPickerSheet> createState() => _ContactPickerSheetState();
-}
-
-class _ContactPickerSheetState extends State<_ContactPickerSheet> {
-  final _search = TextEditingController();
-  List<ContactInfo>? _contacts;
-  String _query = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    final contacts = await ContactService.importPhoneContacts();
-    if (!mounted) return;
-    setState(() {
-      _contacts = contacts.where((c) => c.type == 'phone').toList();
-    });
-  }
-
-  List<ContactInfo> get _visible {
-    final all = _contacts ?? const <ContactInfo>[];
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return all;
-    final digits = q.replaceAll(RegExp(r'[^\d]'), '');
-    return all
-        .where(
-          (c) =>
-              c.displayName.toLowerCase().contains(q) ||
-              (digits.isNotEmpty &&
-                  c.identifier
-                      .replaceAll(RegExp(r'[^\d]'), '')
-                      .contains(digits)),
-        )
-        .toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = _visible;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.7,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 12.h),
-                child: Text('Choose a contact', style: AppText.h2),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.w),
-                child: SabiTextField(
-                  controller: _search,
-                  hint: 'Search name or number',
-                  icon: Iconsax.search_normal_1,
-                  onChanged: (v) => setState(() => _query = v),
-                ),
-              ),
-              SizedBox(height: 8.h),
-              Expanded(
-                child:
-                    _contacts == null
-                        ? const BillLoading('Loading contacts…')
-                        : visible.isEmpty
-                        ? Padding(
-                          padding: EdgeInsets.all(20.w),
-                          child: Text(
-                            _query.isNotEmpty
-                                ? 'No contacts match "$_query".'
-                                : 'No contacts found. Allow contacts access in your phone settings to pick a number.',
-                            style: AppText.body,
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                        : ListView.builder(
-                          padding: EdgeInsets.symmetric(horizontal: 12.w),
-                          itemCount: visible.length,
-                          itemBuilder: (context, i) {
-                            final c = visible[i];
-                            return ListTile(
-                              onTap: () => Navigator.pop(context, c),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.sm,
-                                ),
-                              ),
-                              leading: SabiInitialAvatar(
-                                name:
-                                    c.displayName.isEmpty
-                                        ? c.identifier
-                                        : c.displayName,
-                                size: 38.w,
-                              ),
-                              title: Text(
-                                c.displayName.isEmpty
-                                    ? c.identifier
-                                    : c.displayName,
-                                style: AppText.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                c.identifier,
-                                style: AppText.caption,
-                              ),
-                            );
-                          },
-                        ),
               ),
             ],
           ),

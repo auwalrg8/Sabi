@@ -1,5 +1,8 @@
 package com.sabiwallet.app
 
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -9,6 +12,43 @@ class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.sabiwallet.app/background"
     private val SAKO_CHANNEL = "com.sabiwallet.app/sako_inbound"
     private val SENSITIVE_CLIP_LABEL = "sabi_sensitive"
+    private val CONTACTS_CHANNEL = "com.sabiwallet.app/contacts"
+
+    // Contact picker: the system's own picker (ACTION_PICK on phone
+    // numbers). The person chooses one number there; Android grants Sabi a
+    // one-time read of only that row, so no READ_CONTACTS permission is
+    // needed and the address book is never read.
+    private var pendingPick: MethodChannel.Result? = null
+    private val pickPhoneLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            val result = pendingPick ?: return@registerForActivityResult
+            pendingPick = null
+            val uri = res.data?.data
+            if (res.resultCode != RESULT_OK || uri == null) {
+                result.success(null)
+                return@registerForActivityResult
+            }
+            try {
+                val projection = arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                )
+                contentResolver.query(uri, projection, null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        result.success(
+                            mapOf(
+                                "name" to (c.getString(0) ?: ""),
+                                "number" to (c.getString(1) ?: "")
+                            )
+                        )
+                    } else {
+                        result.success(null)
+                    }
+                } ?: result.success(null)
+            } catch (e: Exception) {
+                result.error("contacts", e.javaClass.simpleName, null)
+            }
+        }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         // Set up working directory for Breez SDK before Flutter initializes
@@ -86,6 +126,30 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CONTACTS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "pickPhone") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (pendingPick != null) {
+                    result.error("contacts", "busy", null)
+                    return@setMethodCallHandler
+                }
+                val intent = Intent(
+                    Intent.ACTION_PICK,
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+                )
+                try {
+                    pendingPick = result
+                    pickPhoneLauncher.launch(intent)
+                } catch (e: Exception) {
+                    // No contacts app on the device.
+                    pendingPick = null
+                    result.error("contacts", "no_picker", null)
+                }
+            }
 
         // Sako (docs/SAKO_SPEC.md 8.2). Dart only uses this channel when
         // SABI_SAKO_BETA is on; with it off Dart only calls
