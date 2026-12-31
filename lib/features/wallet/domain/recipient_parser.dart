@@ -245,14 +245,15 @@ String? _queryParam(Map<String, String> params, String name) {
   return null;
 }
 
-/// Same loose prefix heuristic the Send screen used before this helper.
-bool _looksLikeBitcoinAddress(String input) {
-  final lower = input.toLowerCase();
-  return lower.startsWith('bc1') ||
-      lower.startsWith('tb1') ||
-      lower.startsWith('1') ||
-      lower.startsWith('3') ||
-      lower.startsWith('m') ||
-      lower.startsWith('n') ||
-      lower.startsWith('2');
-}
+/// Shape check for a Bitcoin address: bech32/bech32m (bc1, tb1, bcrt1) or
+/// base58 legacy/P2SH (1, 3, m, n, 2). The old prefix-only check also matched
+/// any word starting with m, n, 1, 2 or 3. The SDK validates the checksum
+/// when the payment is prepared.
+final RegExp _bech32Address = RegExp(
+  r'^(bc1|tb1|bcrt1)[02-9ac-hj-np-z]{8,87}$',
+  caseSensitive: false,
+);
+final RegExp _base58Address = RegExp(r'^[13mn2][a-km-zA-HJ-NP-Z1-9]{25,34}$');
+
+bool _looksLikeBitcoinAddress(String input) =>
+    _bech32Address.hasMatch(input) || _base58Address.hasMatch(input);

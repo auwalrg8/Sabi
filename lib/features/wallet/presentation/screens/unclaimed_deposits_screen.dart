@@ -8,6 +8,8 @@ import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/wallet/presentation/widgets/mempool_link_button.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
@@ -175,6 +177,7 @@ class _UnclaimedDepositsScreenState
   Future<void> _refundDeposit(DepositInfo deposit) async {
     // The sheet owns its text controller and resolves to the trimmed
     // address, or null when cancelled.
+    final l10n = AppLocalizations.of(context)!;
     final address = await showSabiBottomSheet<String>(
       context: context,
       scrollable: true,
@@ -182,8 +185,46 @@ class _UnclaimedDepositsScreenState
     );
 
     if (address != null && address.isNotEmpty) {
+      // Check the address before money moves: a typo here loses the deposit.
+      final isAddress = await _isBitcoinAddress(address);
+      if (!mounted) return;
+      if (!isAddress) {
+        _showSnack(l10n.invalidBitcoinAddress, isError: true);
+        return;
+      }
+      final feeSatPerVbyte = _recommendedFees?.halfHourFee.toInt() ?? 5;
+      final confirmed = await showSabiBottomSheet<bool>(
+        context: context,
+        scrollable: true,
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.depositRefundConfirmTitle, style: AppText.h2),
+            SizedBox(height: 8.h),
+            Text(
+              l10n.depositRefundConfirmBody(
+                '${deposit.amountSats}',
+                address,
+                '$feeSatPerVbyte',
+              ),
+              style: AppText.body,
+            ),
+            SizedBox(height: 24.h),
+            SabiPrimaryButton(
+              label: l10n.confirm,
+              onPressed: () => Navigator.pop(sheetContext, true),
+            ),
+            SizedBox(height: 10.h),
+            SabiSecondaryButton(
+              label: l10n.cancel,
+              onPressed: () => Navigator.pop(sheetContext, false),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
       try {
-        final feeSatPerVbyte = _recommendedFees?.halfHourFee.toInt() ?? 5;
         await BreezSparkService.refundDeposit(
           txid: deposit.txid,
           vout: deposit.vout,
@@ -198,6 +239,15 @@ class _UnclaimedDepositsScreenState
           isError: true,
         );
       }
+    }
+  }
+
+  Future<bool> _isBitcoinAddress(String address) async {
+    try {
+      return await BreezSparkService.parseInput(address)
+          is InputType_BitcoinAddress;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -313,8 +363,9 @@ class _UnclaimedDepositsScreenState
       }
     }
 
+    final l10n = AppLocalizations.of(context)!;
     if (meta == null && !deposit.isMature && deposit.claimError == null) {
-      statusText = 'Waiting for confirmations - tap Claim to see options';
+      statusText = l10n.depositWaitingConfirmations;
       statusColor = AppColors.textSecondary;
     }
 
@@ -329,6 +380,17 @@ class _UnclaimedDepositsScreenState
         statusText = 'Claim failed';
         statusColor = AppColors.statusDanger;
       }
+    }
+
+    // A refund was made: show it instead of offering claim/refund again.
+    final refundPending = deposit.refundState is RefundState_BroadcastPending;
+    final refunded = deposit.refundTxId != null && !refundPending;
+    if (refunded) {
+      statusText = l10n.depositRefundSent;
+      statusColor = AppColors.accentYellow;
+    } else if (refundPending) {
+      statusText = l10n.depositRefundNotBroadcast;
+      statusColor = AppColors.statusDanger;
     }
 
     return Padding(
@@ -411,23 +473,30 @@ class _UnclaimedDepositsScreenState
               ),
             ),
             SizedBox(height: 16.h),
-            Row(
-              children: [
-                Expanded(
-                  child: SabiSecondaryButton(
-                    label: 'Refund',
-                    onPressed: () => _refundDeposit(deposit),
+            if (refunded)
+              MempoolLinkButton(txid: deposit.refundTxId)
+            else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: SabiSecondaryButton(
+                      label: 'Refund',
+                      onPressed: () => _refundDeposit(deposit),
+                    ),
                   ),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: SabiPrimaryButton(
-                    label: 'Claim',
-                    onPressed: () => _claimDeposit(deposit),
+                  SizedBox(width: 12.w),
+                  Expanded(
+                    child: SabiPrimaryButton(
+                      label: 'Claim',
+                      onPressed: () => _claimDeposit(deposit),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+              SizedBox(height: 10.h),
+              // Confirmations live on the explorer; DepositInfo has no count.
+              MempoolLinkButton(txid: deposit.txid),
+            ],
           ],
         ),
       ),

@@ -202,7 +202,7 @@ void main() {
   });
 
   group('ReceiveOptionsSheet', () {
-    testWidgets('offers four ways to receive', (tester) async {
+    testWidgets('offers five ways to receive', (tester) async {
       final picked = <ReceiveOption>[];
       await _pump(
         tester,
@@ -216,6 +216,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Lightning'), findsOneWidget);
       expect(find.text('On-chain Bitcoin'), findsOneWidget);
+      expect(find.text('USDT from another network'), findsOneWidget);
       expect(find.text('Cashu Ecash'), findsOneWidget);
       expect(find.text('Your Lightning Address'), findsOneWidget);
 

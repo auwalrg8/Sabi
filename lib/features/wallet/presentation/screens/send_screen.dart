@@ -16,6 +16,7 @@ import 'package:sabi_wallet/features/send/presentation/payee_verification_widget
 import 'package:sabi_wallet/features/send/services/branta_verification_service.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/recipient.dart';
 import 'package:sabi_wallet/features/wallet/domain/models/send_transaction.dart';
+import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart';
 import 'package:sabi_wallet/features/wallet/domain/recipient_parser.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/rate_provider.dart';
 import 'package:sabi_wallet/services/breez_spark_service.dart';
@@ -27,6 +28,9 @@ import 'package:sabi_wallet/services/ln_address_service.dart';
 import 'qr_scanner_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/payment_success_screen.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
+import 'package:sabi_wallet/features/crosschain/domain/cross_chain_format.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/providers/cross_chain_providers.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/screens/send_usdt_screen.dart';
 
 class SendScreen extends ConsumerStatefulWidget {
   final String? initialAddress;
@@ -173,6 +177,43 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       return;
     }
 
+    final parsed = parseRecipient(input);
+    // An address on another chain (EVM, Solana, Tron) goes to the Send USDT
+    // flow, but only once the SDK confirms it is one.
+    if (parsed.kind == ParsedRecipientKind.unknown &&
+        looksLikeCrossChainAddress(input)) {
+      _openCrossChainIfAddress(input).then((opened) {
+        if (!opened && mounted) {
+          _continueWithRecipient(input, displayName: displayName);
+        }
+      });
+      return;
+    }
+    _continueWithRecipient(input, displayName: displayName);
+  }
+
+  /// Opens the Send USDT flow when the SDK says [input] is an address on
+  /// another chain. False (and no screen) when it is not, or when the check
+  /// cannot run.
+  Future<bool> _openCrossChainIfAddress(String input) async {
+    try {
+      final details = await ref
+          .read(crossChainServiceProvider)
+          .parseAddress(input);
+      if (details == null || !mounted) return false;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => SendUsdtScreen(initialDetails: details),
+        ),
+      );
+      return true;
+    } catch (e) {
+      LoggerService.warn('Cross-chain address check failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  void _continueWithRecipient(String input, {String? displayName}) {
     final parsed = parseRecipient(input);
     final isBtcAddress = parsed.isBitcoinAddress;
     final type = switch (parsed.kind) {
@@ -679,6 +720,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       // Use Bitcoin-specific payment flow if it's a Bitcoin address
       if (_isBitcoinAddress && _bitcoinPrepareResponse != null) {
         final prepared = _bitcoinPrepareResponse!;
+        // A stale fee quote fails at the SDK. Get a fresh one and let the
+        // user review it instead of sending with fees they did not see.
+        if (prepared.paymentMethod
+                case SendPaymentMethod_BitcoinAddress(:final feeQuote)
+            when isOnchainFeeQuoteExpired(feeQuote.expiresAt, DateTime.now())) {
+          _showSnack(AppLocalizations.of(context)!.onchainFeesUpdated);
+          await _prepareBitcoinPayment(sats);
+          return;
+        }
         final paidAddress = switch (prepared.paymentMethod) {
           SendPaymentMethod_BitcoinAddress(:final address) => address.address,
           _ => _recipient!.identifier,
@@ -1366,9 +1416,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 ],
               ),
               SizedBox(height: 12.h),
-              if (_isBitcoinAddress)
-                _buildBitcoinFeeSelector()
-              else
+              if (_isBitcoinAddress) ...[
+                const OnchainSendHint(),
+                SizedBox(height: 12.h),
+                _buildBitcoinFeeSelector(),
+              ] else
                 SabiTextField(
                   controller: _memoController,
                   hint: 'Add a note (optional)',
@@ -1541,6 +1593,37 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shown on the confirm step of an on-chain send. Most "sent but not
+/// received" reports come from paying another Sabi wallet on-chain, where the
+/// receiver has to wait for confirmations and open Sabi to claim.
+class OnchainSendHint extends StatelessWidget {
+  const OnchainSendHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SabiCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SabiToneIcon(icon: Iconsax.info_circle, tone: SabiTone.orange),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.onchainSendHintTitle, style: AppText.title),
+                SizedBox(height: 4.h),
+                Text(l10n.onchainSendHint, style: AppText.caption),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
