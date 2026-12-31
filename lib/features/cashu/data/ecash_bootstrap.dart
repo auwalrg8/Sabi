@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/one_recovery_phrase.dart';
@@ -163,16 +164,18 @@ Future<void> _settleSeedChanges(
         await CdkEcashWalletRestorer(dir).deleteWallet(legacy.walletId);
       }
     }
-  } catch (_) {
+  } catch (e) {
     // Offline or a mint is down: the next start tries again.
+    LoggerService.warn('Ecash move from old words: ${e.runtimeType}');
   }
   try {
     if (await state.readNeedsRestore()) {
       await service.restoreAll();
       await state.writeNeedsRestore(false);
     }
-  } catch (_) {
+  } catch (e) {
     // Try again next start.
+    LoggerService.warn('Ecash restore: ${e.runtimeType}');
   }
 }
 

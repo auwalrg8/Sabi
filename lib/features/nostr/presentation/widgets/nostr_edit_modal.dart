@@ -79,8 +79,11 @@ class _NostrEditModalState extends State<NostrEditModal> {
           throw Exception('Could not derive public key from private key');
         }
 
-        // If user provided both, verify they match
-        if (npub.isNotEmpty && npub != derivedNpub) {
+        // If the user typed both, verify they match. The npub filled in for
+        // the current identity doesn't count: pasting another nsec replaces
+        // that identity, and its npub comes from the nsec.
+        final typedNpub = npub != (widget.initialNpub ?? '').trim();
+        if (typedNpub && npub.isNotEmpty && npub != derivedNpub) {
           throw Exception('nsec and npub do not match');
         }
 

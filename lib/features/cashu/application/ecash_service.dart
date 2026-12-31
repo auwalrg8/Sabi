@@ -143,8 +143,15 @@ abstract class EcashService {
   /// in the list, otherwise the first real mint. Null when there is none.
   String? get lightningAddressMintUrl;
 
+  /// Fires after anything that can change the balance or the history
+  /// (mint, send, receive, withdraw, move, restore, Lightning address
+  /// claim), including work that finished in the background. Screens and
+  /// balance providers re-read when it fires.
+  Stream<void> get changes;
+
   /// Recover this seed's ecash at every mint in the list (NUT-09), after the
-  /// key was set from the recovery phrase. Records what was found in
+  /// key was set from the recovery phrase. A mint added later is restored
+  /// when it is added (see [addMint]). Records what was found in
   /// history. Returns the sats found. Throws when a mint can't be reached
   /// (nothing is lost; call again).
   Future<int> restoreAll();
@@ -338,38 +345,47 @@ class EcashServiceImpl implements EcashService {
 
   Future<RecoveryReport>? _recovering;
 
+  final _changes = StreamController<void>.broadcast();
+
   @override
+  Stream<void> get changes => _changes.stream;
+
   @override
   Future<int> restoreAll() async {
     var found = 0;
     Object? error;
     for (final m in _mints.mints) {
       try {
-        final wallet = await _walletFor(m.url);
-        final before = await wallet.balance();
-        final after = await _locked(m.url, wallet.restore);
-        final added = after - before;
-        if (added > 0) {
-          found += added;
-          await _upsert(
-            EcashHistoryEntry(
-              id: _newId(),
-              type: EcashTxType.receive,
-              amountSats: added,
-              time: _now(),
-              status: EcashTxStatus.completed,
-              testMint: m.profile.isTestMint,
-              mintUrl: m.url,
-              note: 'Recovered with your recovery phrase',
-            ),
-          );
-        }
+        found += await _restoreAt(m);
       } catch (e) {
         error ??= e;
       }
     }
     if (error != null) throw error;
     return found;
+  }
+
+  /// NUT-09 restore of this seed's ecash at [m]; records what was found.
+  Future<int> _restoreAt(EcashMint m) async {
+    final wallet = await _walletFor(m.url);
+    final before = await wallet.balance();
+    final after = await _locked(m.url, wallet.restore);
+    final added = after - before;
+    if (added > 0) {
+      await _upsert(
+        EcashHistoryEntry(
+          id: _newId(),
+          type: EcashTxType.receive,
+          amountSats: added,
+          time: _now(),
+          status: EcashTxStatus.completed,
+          testMint: m.profile.isTestMint,
+          mintUrl: m.url,
+          note: 'Recovered with your recovery phrase',
+        ),
+      );
+    }
+    return added;
   }
 
   @override
@@ -592,6 +608,13 @@ class EcashServiceImpl implements EcashService {
       rethrow;
     }
     await _saveMints();
+    // The key may already hold ecash at this mint (a wallet restored from
+    // the recovery phrase, or one used on another phone): bring it back.
+    // Quick when there is none; in the background so adding stays fast.
+    final added = _mints.find(parsed.url!);
+    if (added != null) {
+      unawaited(_restoreAt(added).then((_) {}, onError: (_) {}));
+    }
   }
 
   @override
@@ -1088,6 +1111,7 @@ class EcashServiceImpl implements EcashService {
     final list = await _store.load();
     list.removeWhere((e) => e.id == id);
     await _store.save(list);
+    _changes.add(null);
   }
 
   Future<void> _upsert(EcashHistoryEntry entry) async {
@@ -1099,6 +1123,7 @@ class EcashServiceImpl implements EcashService {
       list.insert(0, entry);
     }
     await _store.save(list);
+    _changes.add(null);
   }
 }
 

@@ -89,3 +89,8 @@ If %ERRORLEVEL% equ 253 (
     "%DART%" compile kernel bin/build_tool_runner.dart
     "%DART%" "%PRECOMPILED%" %*
 )
+
+REM Pass the build tool's result on. Without this the script ends on the IF
+REM above, cmd reports exit code 0, and Gradle packages the previous (stale)
+REM Rust library after a failed build (seen with a full disk).
+exit /b %ERRORLEVEL%

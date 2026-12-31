@@ -23,6 +23,7 @@ import 'package:sabi_wallet/features/sako/presentation/sako_send_screen.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_sent_screen.dart';
 import 'package:sabi_wallet/l10n/app_localizations.dart';
 import 'package:sabi_wallet/features/sako/presentation/sako_providers.dart';
+import 'package:sabi_wallet/features/profile/presentation/screens/backup_recovery_screen.dart';
 
 /// Label required on every ecash screen.
 const ecashBetaLabel =
@@ -174,6 +175,7 @@ class _EcashBetaScreenState extends ConsumerState<EcashBetaScreen> {
                       service: s,
                       recovery: recovery?.valueOrNull,
                       onWalletReplaced: walletReplaced,
+                      fromMainPhrase: phrase?.ecashDerived ?? false,
                       onePhraseNotice:
                           phrase == null
                               ? null
@@ -243,6 +245,7 @@ class EcashHome extends StatefulWidget {
     this.recovery,
     this.onWalletReplaced,
     this.onePhraseNotice,
+    this.fromMainPhrase = false,
   });
 
   final EcashService service;
@@ -256,6 +259,10 @@ class EcashHome extends StatefulWidget {
 
   /// "Use one recovery phrase" card, or the notice while the move runs.
   final Widget? onePhraseNotice;
+
+  /// The ecash key comes from the main recovery phrase: there are no
+  /// separate ecash words to back up, and the menu says so.
+  final bool fromMainPhrase;
 
   @override
   State<EcashHome> createState() => _EcashHomeState();
@@ -277,16 +284,39 @@ class _EcashHomeState extends State<EcashHome> {
 
   EcashService get _service => widget.service;
 
+  /// Reloads when the service reports a change, also from background work
+  /// (the move to the recovery phrase, a restore, a Lightning address
+  /// claim), so the balance never waits for an app restart.
+  StreamSubscription<void>? _changes;
+
+  void _listen() {
+    _changes?.cancel();
+    _changes = _service.changes.listen((_) {
+      if (mounted) _load();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _listen();
     _load(resume: true);
   }
 
   @override
   void didUpdateWidget(EcashHome old) {
     super.didUpdateWidget(old);
+    if (old.service != widget.service) {
+      _listen();
+      _load(resume: true);
+    }
     if (old.recovery != widget.recovery) _loadBackup();
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadBackup() async {
@@ -342,23 +372,50 @@ class _EcashHomeState extends State<EcashHome> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Ecash recovery words', style: AppText.h2),
-                  SizedBox(height: 16.h),
-                  _MenuOption(
-                    key: const Key('ecash-menu-backup'),
-                    icon: Iconsax.shield_tick,
-                    label: 'Back up recovery words',
-                    onTap: () => Navigator.pop(ctx, 'backup'),
-                  ),
-                  SizedBox(height: 10.h),
-                  _MenuOption(
-                    key: const Key('ecash-menu-restore'),
-                    icon: Iconsax.refresh,
-                    label: 'Restore from recovery words',
-                    onTap: () => Navigator.pop(ctx, 'restore'),
-                  ),
-                ],
+                children:
+                    widget.fromMainPhrase
+                        ? [
+                          Text('Ecash recovery', style: AppText.h2),
+                          SizedBox(height: 8.h),
+                          Text(
+                            'Your Ecash comes from your main recovery '
+                            'phrase, so there are no separate Ecash words to '
+                            'write down. Back up that phrase and it brings '
+                            'your Ecash back.',
+                            style: AppText.body,
+                          ),
+                          SizedBox(height: 16.h),
+                          _MenuOption(
+                            key: const Key('ecash-menu-main-phrase'),
+                            icon: Iconsax.shield_tick,
+                            label: 'Back up recovery phrase',
+                            onTap: () => Navigator.pop(ctx, 'main'),
+                          ),
+                          SizedBox(height: 10.h),
+                          _MenuOption(
+                            key: const Key('ecash-menu-restore'),
+                            icon: Iconsax.refresh,
+                            label: 'Restore old Ecash words',
+                            onTap: () => Navigator.pop(ctx, 'restore'),
+                          ),
+                        ]
+                        : [
+                          Text('Ecash recovery words', style: AppText.h2),
+                          SizedBox(height: 16.h),
+                          _MenuOption(
+                            key: const Key('ecash-menu-backup'),
+                            icon: Iconsax.shield_tick,
+                            label: 'Back up recovery words',
+                            onTap: () => Navigator.pop(ctx, 'backup'),
+                          ),
+                          SizedBox(height: 10.h),
+                          _MenuOption(
+                            key: const Key('ecash-menu-restore'),
+                            icon: Iconsax.refresh,
+                            label: 'Restore from recovery words',
+                            onTap: () => Navigator.pop(ctx, 'restore'),
+                          ),
+                        ],
               ),
             ),
           ),
@@ -367,6 +424,10 @@ class _EcashHomeState extends State<EcashHome> {
     switch (choice) {
       case 'backup':
         await _openBackup();
+      case 'main':
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const BackupRecoveryScreen()),
+        );
       case 'restore':
         await _openRestore();
     }
@@ -434,7 +495,11 @@ class _EcashHomeState extends State<EcashHome> {
             SizedBox(height: 12.h),
             widget.onePhraseNotice!,
           ],
-          if (widget.recovery != null && _backedUp == false) ...[
+          // Not while the move card shows: moving is the better fix than
+          // writing down a second set of words.
+          if (widget.recovery != null &&
+              _backedUp == false &&
+              widget.onePhraseNotice == null) ...[
             SizedBox(height: 12.h),
             EcashNotBackedUpBanner(onTap: _openBackup),
           ],
