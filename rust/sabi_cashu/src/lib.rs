@@ -378,6 +378,11 @@ impl SabiCashu {
     /// State of melt quote `quote_id` (one this wallet created). If a melt
     /// for it was interrupted, CDK tries to settle it first; otherwise it
     /// asks the mint. Fails with `quoteNotFound` for an unknown quote.
+    ///
+    /// While CDK still holds an unfinished melt for the quote (its ecash is
+    /// pending, neither spent nor returned), this reports `Pending`, whatever
+    /// the wallet's stored copy of the quote says: that copy can still read
+    /// "unpaid" for a payment the mint is routing.
     pub async fn melt_status(&self, quote_id: &str) -> Result<MeltStatus, CashuError> {
         let quote_id = require_quote_id(quote_id)?;
         let quote = self
@@ -385,17 +390,36 @@ impl SabiCashu {
             .check_melt_quote_status(quote_id)
             .await
             .map_err(|e| map_cdk_error(e, Op::Melt))?;
+        let mut state = match quote.state {
+            MeltQuoteState::Unpaid => MeltState::Unpaid,
+            MeltQuoteState::Pending => MeltState::Pending,
+            MeltQuoteState::Paid => MeltState::Paid,
+            MeltQuoteState::Failed => MeltState::Failed,
+            MeltQuoteState::Unknown => MeltState::Unknown,
+        };
+        if state != MeltState::Paid && self.has_unfinished_melt(quote_id).await? {
+            state = MeltState::Pending;
+        }
         Ok(MeltStatus {
-            state: match quote.state {
-                MeltQuoteState::Unpaid => MeltState::Unpaid,
-                MeltQuoteState::Pending => MeltState::Pending,
-                MeltQuoteState::Paid => MeltState::Paid,
-                MeltQuoteState::Failed => MeltState::Failed,
-                MeltQuoteState::Unknown => MeltState::Unknown,
-            },
+            state,
             amount_sats: u64::from(quote.amount),
             preimage: quote.payment_proof,
         })
+    }
+
+    /// Whether CDK still has an unfinished melt saga for `quote_id`.
+    async fn has_unfinished_melt(&self, quote_id: &str) -> Result<bool, CashuError> {
+        let sagas = self
+            .wallet
+            .localstore
+            .get_incomplete_sagas()
+            .await
+            .map_err(|e| map_cdk_error(cdk::Error::Database(e), Op::Melt))?;
+        Ok(sagas.iter().any(|saga| {
+            saga.kind == cdk::wallet::types::OperationKind::Melt
+                && saga.quote_id.as_deref() == Some(quote_id)
+                && saga.mint_url == self.wallet.mint_url
+        }))
     }
 
     /// Ask the mint for a Lightning invoice that, once paid, funds

@@ -791,6 +791,12 @@ async fn recover_settles_a_pending_melt_as_paid_or_failed() {
         let report = alice.recover().await.expect("recover while routing");
         assert_eq!(report.failed, 0, "{report:?}");
         assert!(alice.balances().await.unwrap().unsettled_sats() >= 50);
+        // The local quote still says "unpaid", but the melt is in flight:
+        // it must be reported as pending, never as not paid.
+        assert_eq!(
+            alice.melt_status(&quote.id).await.unwrap().state,
+            MeltState::Pending
+        );
         drop(alice);
 
         // Next start, payment settled: recovery asks the mint and settles it.

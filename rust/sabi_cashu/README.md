@@ -112,7 +112,7 @@ All methods are `async` (Tokio runtime). Amounts are sats (CDK unit `sat`).
 | `receive_token(token) -> u64` | `receiveToken` | `receive` | 00, 03 |
 | `melt_quote(bolt11) -> MeltQuote` | `meltQuote` | `melt_quote(BOLT11, ..)` | 05, 23 |
 | `melt(quote_id) -> MeltResult` (waits up to `MELT_WAIT`, 15 s) | `melt` | `prepare_melt` + `confirm_prefer_async` | 05, 08 |
-| `melt_status(quote_id) -> MeltStatus` | `meltStatus` | `check_melt_quote_status` | 05 |
+| `melt_status(quote_id) -> MeltStatus` (`Pending` while CDK holds an unfinished melt saga for it) | `meltStatus` | `check_melt_quote_status` + incomplete sagas | 05 |
 | `restore() -> u64` (unspent sats recovered) | (not in Dart yet) | `restore` | 09, 13 |
 
 Return types:
