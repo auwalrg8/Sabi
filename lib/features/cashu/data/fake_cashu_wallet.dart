@@ -109,6 +109,34 @@ class FakeCashuWallet implements CashuWallet {
     reservedSats: reservedSats,
   );
 
+  /// Fake Lightning address (one per fake mint URL).
+  @override
+  String lightningAddress() =>
+      'npub1fake${mintUrl.hashCode.abs()}@npubx.cash';
+
+  /// Sats paid to [lightningAddress] and not yet claimed. Tests set this.
+  int lightningAddressInbox = 0;
+
+  /// When true, [claimLightningAddress] throws a network error.
+  bool failLightningAddressClaim = false;
+
+  int lightningAddressClaims = 0;
+
+  @override
+  Future<int> claimLightningAddress() async {
+    lightningAddressClaims++;
+    if (failLightningAddressClaim) {
+      throw const CashuException(
+        CashuErrorCode.network,
+        'npubx.cash unreachable',
+      );
+    }
+    final sats = lightningAddressInbox;
+    lightningAddressInbox = 0;
+    _balance += sats;
+    return sats;
+  }
+
   @override
   Future<RecoveryReport> recover() async {
     recoverCalls++;

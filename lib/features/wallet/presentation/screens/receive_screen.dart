@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +14,10 @@ import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:sabi_wallet/services/profile_service.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/onchain_deposits_screen.dart';
-import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
+import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
+import 'package:sabi_wallet/features/cashu/domain/ecash_mint_profile.dart';
+import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
+import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
 /// Receive method tab
@@ -64,9 +69,14 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   String? _bolt11;
   String? _invoiceLabel;
   bool _creating = false;
-  bool _isSyncingLightningAddress = false;
   UserProfile? _userProfile;
-  bool _profileLoaded = false;
+
+  // Lightning address: the ecash wallet's <npub>@npubx.cash.
+  String? _lnAddress;
+  String? _lnAddressMint;
+  bool _addressLoaded = false;
+  bool _ecashHidden = false;
+  Timer? _claimTimer;
 
   // Bitcoin state
   String? _bitcoinAddress;
@@ -88,7 +98,52 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     );
     _tabController.addListener(_onTabChanged);
     _loadUserProfile();
+    _loadLightningAddress();
     if (bitcoin) _loadBitcoinAddress();
+  }
+
+  /// Loads the Lightning address and claims what was paid to it, then keeps
+  /// claiming while this screen is open, so a payment shows up here.
+  Future<void> _loadLightningAddress() async {
+    final hidden = !ref.read(settingsNotifierProvider).showEcash;
+    String? address;
+    String? mint;
+    if (!hidden) {
+      try {
+        final service = await ref.read(ecashServiceProvider.future);
+        address = service.lightningAddress;
+        mint = service.lightningAddressMintUrl;
+        if (address != null && mounted) {
+          unawaited(_claim(service));
+          _claimTimer = Timer.periodic(
+            const Duration(seconds: 20),
+            (_) => _claim(service),
+          );
+        }
+      } catch (e) {
+        LoggerService.warn('Receive: ecash wallet unavailable: ${e.runtimeType}');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _ecashHidden = hidden;
+      _lnAddress = address;
+      _lnAddressMint = mint;
+      _addressLoaded = true;
+    });
+  }
+
+  Future<void> _claim(EcashService service) async {
+    final sats = await claimLightningAddressQuietly(service);
+    if (sats <= 0 || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Received ${sabiGroup(sats)} sats to your Lightning address '
+          '(in Ecash)',
+        ),
+      ),
+    );
   }
 
   void _onTabChanged() {
@@ -110,12 +165,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     } catch (e) {
       LoggerService.warn('Receive: could not load profile: $e');
     }
-    if (mounted) {
-      setState(() {
-        _userProfile = profile;
-        _profileLoaded = true;
-      });
-    }
+    if (mounted) setState(() => _userProfile = profile);
   }
 
   Future<void> _loadBitcoinAddress() async {
@@ -143,66 +193,16 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     }
   }
 
-  // Ignored: referenced via UI callbacks in other builds or by future features
-  // ignore: unused_element
-  Future<void> _refreshLightningAddress() async {
-    if (_isSyncingLightningAddress) return;
-    setState(() => _isSyncingLightningAddress = true);
-    try {
-      await BreezSparkService.fetchLightningAddress();
-      await _loadUserProfile();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lightning address refreshed')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Failed to refresh: ${e.toString().replaceAll('Exception: ', '')}',
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isSyncingLightningAddress = false);
-    }
-  }
-
-  // Ignored: referenced via UI callbacks in other builds or by future features
-  // ignore: unused_element
-  Future<void> _showEditLightningAddressModal() async {
-    final currentUsername =
-        _userProfile?.lightningAddress?.username ??
-        _userProfile?.username ??
-        '';
-    final hasExisting = _userProfile?.hasLightningAddress ?? false;
-
-    final result = await showEditLightningAddressModal(
-      context: context,
-      currentUsername: currentUsername,
-      hasExistingAddress: hasExisting,
-    );
-
-    if (result == true) {
-      await _loadUserProfile();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lightning address updated!')),
-        );
-      }
-    }
-  }
-
   @override
   void dispose() {
+    _claimTimer?.cancel();
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
 
-  String? get _lightningAddress => _userProfile?.sabiUsername;
+  String? get _lightningAddress => _lnAddress;
 
   /// What the Lightning QR shows: the invoice if one was created, otherwise
   /// the reusable Lightning address.
@@ -291,7 +291,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
         caption: data == null ? null : 'Tap to copy',
         onTap: data == null ? null : () => sabiCopy(context, data, copyLabel),
         placeholder:
-            _profileLoaded
+            _addressLoaded
                 ? SabiQrPlaceholder(message: emptyMessage)
                 : const SabiQrPlaceholder(
                   message: 'Loading your Lightning address…',
@@ -311,13 +311,20 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
         _qrCard(
           address,
           'Lightning address',
-          'No Lightning address yet. Set one up in Profile.',
+          _ecashHidden
+              ? 'Your Lightning address receives into Ecash. Turn on '
+                  '"Show Ecash" in Settings to use it.'
+              : 'Your Lightning address is not available right now.',
         ),
         SizedBox(height: 18.h),
         if (address != null)
           _ShareBlock(
             title: address,
-            subtitle: 'Your Lightning address. Reuse it as often as you like.',
+            subtitle:
+                'Your Lightning address. Reuse it as often as you like. '
+                'Payments arrive in your Ecash balance at '
+                '${_lnAddressMint == null ? 'the mint' : EcashMintProfile.forUrl(_lnAddressMint!).host}. '
+                'Ecash is custodial: the mint holds the bitcoin.',
             onCopy: () => sabiCopy(context, address, 'Lightning address'),
             onShare: () => _share(address),
           ),
@@ -557,7 +564,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     }
     setState(() => _creating = true);
     try {
-      final username = _userProfile?.sabiUsername ?? '@sabi/user';
+      final username = _userProfile?.username ?? 'Sabi Wallet';
       final memo =
           _descriptionController.text.isEmpty
               ? 'Payment to $username'

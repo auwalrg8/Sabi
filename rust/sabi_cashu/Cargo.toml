@@ -17,7 +17,11 @@ crate-type = ["rlib"]
 [workspace]
 
 [dependencies]
-cdk = { version = "=0.18.7", default-features = false, features = ["wallet"] }
+# `npubcash`: the npubx.cash Lightning address (NUT-20 locked quotes, claim).
+cdk = { version = "=0.18.7", default-features = false, features = ["wallet", "npubcash"] }
+# Same version CDK's npubcash feature uses; only for the npub (bech32) of the
+# NpubCash key.
+nostr-sdk = { version = "0.44.1", default-features = false }
 cdk-sqlite = { version = "=0.18.7", default-features = false, features = ["wallet"] }
 zeroize = "1"
 # Same version CDK's own tree already locks. English word list only; the
@@ -39,7 +43,7 @@ name = "in_process_mint"
 required-features = ["unlisted-mints"]
 
 [dev-dependencies]
-cdk = { version = "=0.18.7", default-features = false, features = ["wallet", "mint"] }
+cdk = { version = "=0.18.7", default-features = false, features = ["wallet", "mint", "npubcash"] }
 cdk-sqlite = { version = "=0.18.7", default-features = false, features = ["wallet", "mint"] }
 cdk-fake-wallet = "=0.18.7"
 cdk-axum = { version = "=0.18.7", default-features = false }

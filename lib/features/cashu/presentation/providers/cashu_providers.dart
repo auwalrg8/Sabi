@@ -19,10 +19,14 @@ import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 final ecashServiceProvider = FutureProvider<EcashService>((ref) async {
   final service = await createEcashService();
   unawaited(service.recoverIncomplete());
+  unawaited(claimLightningAddressQuietly(service));
   final sub = Connectivity().onConnectivityChanged.listen((results) {
     final online =
         results.isNotEmpty && !results.contains(ConnectivityResult.none);
-    if (online) unawaited(service.recoverIncomplete());
+    if (online) {
+      unawaited(service.recoverIncomplete());
+      unawaited(claimLightningAddressQuietly(service));
+    }
   }, onError: (_) {});
   ref.onDispose(sub.cancel);
   return service;
@@ -39,3 +43,13 @@ final ecashRecoveryProvider = FutureProvider<EcashRecovery>((ref) async {
 final ecashIntroStoreProvider = Provider<EcashIntroStore>(
   (ref) => SecureEcashIntroStore(),
 );
+
+/// Claims payments to the Lightning address, ignoring failures (offline,
+/// npubx.cash down): the next start, reconnect or Receive screen retries.
+Future<int> claimLightningAddressQuietly(EcashService service) async {
+  try {
+    return await service.claimLightningAddress();
+  } catch (_) {
+    return 0;
+  }
+}

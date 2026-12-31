@@ -139,6 +139,7 @@ pub(crate) enum Op {
     Melt,
     Restore,
     Recover,
+    LightningAddress,
 }
 
 /// Map a CDK error to the public error type.
@@ -209,6 +210,9 @@ pub(crate) fn map_cdk_error(err: CdkError, op: Op) -> CashuError {
         | CdkError::HttpError(Some(500..=599), _)
         | CdkError::Timeout
         | CdkError::CouldNotGetMintInfo => CashuError::Network { message },
+        // CDK reports every NpubCash server failure (unreachable, refused,
+        // locking not confirmed) as a custom error. The app retries later.
+        CdkError::Custom(_) if op == Op::LightningAddress => CashuError::Network { message },
         _ => CashuError::Internal { message },
     }
 }
