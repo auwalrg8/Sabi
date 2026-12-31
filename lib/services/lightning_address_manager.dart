@@ -14,8 +14,6 @@ class LightningAddressManager {
   static const _lightningAddressKey = 'registered_lightning_address';
   static const _lightningUsernameKey = 'registered_lightning_username';
 
-  /// Default domain for Sabi wallet lightning addresses
-  static const String domain = 'sabiwallet.xyz';
 
   // Word lists for generating memorable usernames
   static const List<String> _adjectives = [
@@ -119,11 +117,6 @@ class LightningAddressManager {
     }
 
     return alternatives;
-  }
-
-  /// Format a username into a full lightning address.
-  static String formatAddress(String username) {
-    return '$username@$domain';
   }
 
   /// Validate username format.

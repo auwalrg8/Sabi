@@ -6,6 +6,8 @@ import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
+import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
+import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// The ecash service: CDK via flutter_rust_bridge, over Sabi's built-in
 /// mints plus any mint the user added. Read only when Ecash is shown (see
@@ -19,10 +21,20 @@ import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 final ecashServiceProvider = FutureProvider<EcashService>((ref) async {
   final service = await createEcashService();
   unawaited(service.recoverIncomplete());
+  unawaited(claimLightningAddressQuietly(service));
+  final address = service.lightningAddress;
+  if (address != null && ref.read(settingsNotifierProvider).showEcash) {
+    // Put the address on the Nostr profile (replacing a dead
+    // @sabiwallet.xyz one), so zaps reach it.
+    unawaited(NostrProfileService().adoptLightningAddress(address));
+  }
   final sub = Connectivity().onConnectivityChanged.listen((results) {
     final online =
         results.isNotEmpty && !results.contains(ConnectivityResult.none);
-    if (online) unawaited(service.recoverIncomplete());
+    if (online) {
+      unawaited(service.recoverIncomplete());
+      unawaited(claimLightningAddressQuietly(service));
+    }
   }, onError: (_) {});
   ref.onDispose(sub.cancel);
   return service;
@@ -39,3 +51,13 @@ final ecashRecoveryProvider = FutureProvider<EcashRecovery>((ref) async {
 final ecashIntroStoreProvider = Provider<EcashIntroStore>(
   (ref) => SecureEcashIntroStore(),
 );
+
+/// Claims payments to the Lightning address, ignoring failures (offline,
+/// npubx.cash down): the next start, reconnect or Receive screen retries.
+Future<int> claimLightningAddressQuietly(EcashService service) async {
+  try {
+    return await service.claimLightningAddress();
+  } catch (_) {
+    return 0;
+  }
+}

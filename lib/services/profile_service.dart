@@ -1,6 +1,5 @@
 import 'package:hive_flutter/hive_flutter.dart';
 
-import '../core/constants/lightning_address.dart';
 import 'lightning_address_manager.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
@@ -67,19 +66,13 @@ class UserProfile {
   /// Get first letter of name for avatar display.
   String get initial => fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U';
 
-  /// Get formatted lightning address (fallback to generated one).
-  String get lightningUsername => formatLightningAddress(username);
-
-  /// Get the actual registered lightning address, or fallback.
-  String get sabiUsername => lightningAddress?.address ?? lightningUsername;
-
   /// Check if user has a registered lightning address.
   bool get hasLightningAddress => lightningAddress != null;
 
   /// Get description for lightning address.
   String get lightningAddressDescription =>
       lightningAddress?.description ??
-      'Receive sats directly via $lightningUsername';
+      'Receive sats with your Lightning address';
 
   Map<String, dynamic> toMap() => {
     'fullName': fullName,

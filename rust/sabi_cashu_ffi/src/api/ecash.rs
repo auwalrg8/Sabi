@@ -341,6 +341,20 @@ impl EcashWallet {
     pub async fn restore(&self) -> Result<u64, EcashError> {
         Ok(self.inner.restore().await?)
     }
+
+    /// The wallet's Lightning address, `<npub>@npubx.cash`. Derived from the
+    /// ecash seed; the same on every mint. Does not contact anything.
+    #[frb(sync)]
+    pub fn lightning_address(&self) -> Result<String, EcashError> {
+        Ok(self.inner.lightning_address()?)
+    }
+
+    /// Mint the ecash paid to the Lightning address into this wallet's mint
+    /// and return the sats added (0 if none). The first call also points
+    /// npubx.cash at this mint and turns on NUT-20 quote locking.
+    pub async fn claim_lightning_address(&self) -> Result<u64, EcashError> {
+        Ok(self.inner.claim_lightning_address().await?)
+    }
 }
 
 /// Called once by the generated Dart `RustLib.init()`.

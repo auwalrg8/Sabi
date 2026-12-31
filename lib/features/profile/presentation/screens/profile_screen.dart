@@ -20,9 +20,9 @@ import 'package:sabi_wallet/features/profile/presentation/widgets/security_statu
 import 'package:sabi_wallet/features/profile/presentation/widgets/stable_balance.dart';
 import 'package:sabi_wallet/features/settings/presentation/screens/notification_settings_screen.dart';
 import 'package:sabi_wallet/features/shorguard/presentation/screens/quantum_exposure_screen.dart';
-import 'package:sabi_wallet/features/wallet/presentation/widgets/edit_lightning_address_modal.dart';
+import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
+import 'package:sabi_wallet/features/wallet/presentation/screens/receive_screen.dart';
 import 'package:sabi_wallet/l10n/language_provider.dart';
-import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/nostr/nostr_service.dart' as nostr_v2;
 import 'package:sabi_wallet/services/rate_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,15 +48,19 @@ void _copy(BuildContext context, String text, String message) {
 Future<void> _push(BuildContext context, Widget screen) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
-/// Opens the claim / edit Lightning address sheet.
-Future<bool> _editLightningAddress(BuildContext context) async {
-  final details = BreezSparkService.lightningAddressDetails;
-  final result = await showEditLightningAddressModal(
-    context: context,
-    currentUsername: details?.username ?? '',
-    hasExistingAddress: details != null,
-  );
-  return result == true;
+/// Opens Receive on the Lightning address (QR, copy, share).
+Future<void> _openLightningAddress(BuildContext context) => _push(
+  context,
+  const ReceiveScreen(initialEntry: ReceiveEntry.lightningAddress),
+);
+
+/// The Lightning address (`<npub>@npubx.cash`, received into Ecash), or
+/// null while Ecash is hidden or not loaded yet.
+String? _watchLightningAddress(WidgetRef ref) {
+  if (!ref.watch(settingsNotifierProvider.select((s) => s.showEcash))) {
+    return null;
+  }
+  return ref.watch(ecashServiceProvider).valueOrNull?.lightningAddress;
 }
 
 /// Profile tab: who you are (identity card), how safe the wallet is
@@ -108,10 +112,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (mounted) await _load();
   }
 
-  Future<void> _claimAddress() async {
-    final saved = await _editLightningAddress(context);
-    if (saved && mounted) setState(() {});
-  }
+  Future<void> _claimAddress() => _openLightningAddress(context);
 
   Future<void> _openStep(SecurityStep step) async {
     final screen = switch (step) {
@@ -133,8 +134,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         nostr_v2.NostrProfileService.cachedDisplayName;
     final picture =
         _profile?.picture ?? nostr_v2.NostrProfileService.cachedPicture;
-    final address =
-        BreezSparkService.lightningAddressDetails?.address ?? _profile?.lud16;
+    final address = _watchLightningAddress(ref);
 
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
@@ -293,7 +293,7 @@ class ProfileIdentityCard extends StatelessWidget {
           else
             SabiPillButton(
               key: const ValueKey('claim_lightning_address'),
-              label: 'Claim your Lightning address',
+              label: 'Get your Lightning address',
               icon: Iconsax.flash_1,
               expand: false,
               background: AppColors.surfaceElevated,
@@ -509,7 +509,7 @@ class ProfileMenuSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsNotifierProvider);
-    final address = BreezSparkService.lightningAddressDetails?.address;
+    final address = _watchLightningAddress(ref);
     final relays = nostr_v2.RelayPoolManager().connectedCount;
     final gap = SizedBox(height: 20.h);
 
@@ -540,11 +540,8 @@ class ProfileMenuSection extends ConsumerWidget {
               key: const ValueKey('profile_row_lightning'),
               icon: Iconsax.flash_1,
               title: 'Lightning address',
-              subtitle: address ?? 'Claim your address',
-              onTap: () async {
-                final saved = await _editLightningAddress(context);
-                if (saved) onChanged?.call();
-              },
+              subtitle: address ?? 'Receive into Ecash',
+              onTap: () => _openLightningAddress(context),
             ),
           ],
         ),
