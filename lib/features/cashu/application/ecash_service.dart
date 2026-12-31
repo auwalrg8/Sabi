@@ -143,6 +143,18 @@ abstract class EcashService {
   /// in the list, otherwise the first real mint. Null when there is none.
   String? get lightningAddressMintUrl;
 
+  /// Recover this seed's ecash at every mint in the list (NUT-09), after the
+  /// key was set from the recovery phrase. Records what was found in
+  /// history. Returns the sats found. Throws when a mint can't be reached
+  /// (nothing is lost; call again).
+  Future<int> restoreAll();
+
+  /// Move the ecash of the old (random) ecash words, opened by [legacy], into
+  /// this wallet at every mint in the list, after claiming what was paid to
+  /// the old Lightning address. Records the move in history. [legacyEmpty]
+  /// is true when the old wallet holds nothing more at any mint.
+  Future<({int moved, bool legacyEmpty})> moveFrom(EcashWalletOpener legacy);
+
   /// Claim the ecash paid to [lightningAddress] and record it in history.
   /// Returns the sats added (0 when nothing was waiting, or when there is
   /// no address). Concurrent calls share one run. Throws when npubx.cash or
@@ -327,6 +339,87 @@ class EcashServiceImpl implements EcashService {
   Future<RecoveryReport>? _recovering;
 
   @override
+  @override
+  Future<int> restoreAll() async {
+    var found = 0;
+    Object? error;
+    for (final m in _mints.mints) {
+      try {
+        final wallet = await _walletFor(m.url);
+        final before = await wallet.balance();
+        final after = await _locked(m.url, wallet.restore);
+        final added = after - before;
+        if (added > 0) {
+          found += added;
+          await _upsert(
+            EcashHistoryEntry(
+              id: _newId(),
+              type: EcashTxType.receive,
+              amountSats: added,
+              time: _now(),
+              status: EcashTxStatus.completed,
+              testMint: m.profile.isTestMint,
+              mintUrl: m.url,
+              note: 'Recovered with your recovery phrase',
+            ),
+          );
+        }
+      } catch (e) {
+        error ??= e;
+      }
+    }
+    if (error != null) throw error;
+    return found;
+  }
+
+  @override
+  Future<({int moved, bool legacyEmpty})> moveFrom(
+    EcashWalletOpener legacy,
+  ) async {
+    var moved = 0;
+    var empty = true;
+    final allow = _mints.allowList;
+    // Payments still arriving at the old Lightning address: claim them into
+    // the old wallet first, so they move too.
+    final lnMint = lightningAddressMintUrl;
+    if (lnMint != null) {
+      try {
+        await (await legacy.open(lnMint, allow)).claimLightningAddress();
+      } catch (_) {
+        // npubx.cash unreachable: next start tries again.
+      }
+    }
+    for (final m in _mints.mints) {
+      try {
+        final from = await legacy.open(m.url, allow);
+        final to = await _walletFor(m.url);
+        final sats = await _locked(m.url, () => from.moveAllTo(to));
+        if (sats > 0) {
+          moved += sats;
+          await _upsert(
+            EcashHistoryEntry(
+              id: _newId(),
+              type: EcashTxType.receive,
+              amountSats: sats,
+              time: _now(),
+              status: EcashTxStatus.completed,
+              testMint: m.profile.isTestMint,
+              mintUrl: m.url,
+              note: 'Moved from your old Ecash words',
+            ),
+          );
+        }
+        final left = await from.balances();
+        if (left.spendableSats + left.pendingSats + left.reservedSats > 0) {
+          empty = false;
+        }
+      } catch (_) {
+        empty = false; // Mint unreachable: try again next start.
+      }
+    }
+    return (moved: moved, legacyEmpty: empty);
+  }
+
   @override
   String? get lightningAddressMintUrl {
     final preferred = _mints.find(EcashMintList.defaultMintUrl);

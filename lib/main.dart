@@ -1,3 +1,4 @@
+import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
@@ -255,6 +256,10 @@ Future<void> _initializeBackgroundPaymentSync() async {
 
 /// Nostr services initialization (fully deferred, non-critical for startup)
 Future<void> _initializeNostrServices() async {
+  // A wallet with no Nostr identity gets the one derived from its recovery
+  // phrase (also its Lightning address key). An existing one is kept.
+  await ensureDerivedNostrIdentity();
+
   // Legacy NostrService
   try {
     await NostrService.init();
@@ -389,6 +394,8 @@ class SabiWalletApp extends ConsumerWidget {
               ? const BiometricAuthScreen() // Wallet exists → PIN/biometrics → Home
               : const SplashScreen(), // No wallet → show onboarding
       routes: {
+
+
         '/home': (context) => const HomeScreen(),
         '/splash': (context) => const EntryScreen(),
         '/entry': (context) => const EntryScreen(),

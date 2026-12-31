@@ -1,10 +1,12 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Where the ecash beta mnemonic lives.
+/// Where the ecash mnemonic lives.
 ///
-/// The ecash wallet has its **own** 12-word mnemonic, generated for the beta
-/// and never derived from (or equal to) the main Breez wallet mnemonic
-/// (docs/SAKO_SPEC.md A4). Never log it.
+/// New wallets derive it one-way from the main wallet phrase (BIP-85, see
+/// docs/ONE_RECOVERY_PHRASE.md), so the main phrase is the only backup.
+/// Wallets made before that have a random phrase until they move to the
+/// derived one ([EcashLegacyStore]). It is never the main phrase itself.
+/// Never log it.
 abstract class EcashSeedStore {
   Future<String?> read();
   Future<void> write(String mnemonic);
@@ -58,6 +60,12 @@ abstract class EcashWalletStateStore {
   /// created before restore existed (`wallet.sqlite`, `history.json`).
   Future<String?> readWalletId();
   Future<void> writeWalletId(String? id);
+
+  /// True after the key was set from the recovery phrase (new key, restore
+  /// or move): the next start runs a NUT-09 restore at every mint, then
+  /// clears it.
+  Future<bool> readNeedsRestore();
+  Future<void> writeNeedsRestore(bool value);
 }
 
 class SecureEcashWalletStateStore implements EcashWalletStateStore {
@@ -66,6 +74,7 @@ class SecureEcashWalletStateStore implements EcashWalletStateStore {
 
   static const backedUpAtKey = 'sabi_ecash_beta_backed_up_at_v1';
   static const walletIdKey = 'sabi_ecash_beta_wallet_id_v1';
+  static const needsRestoreKey = 'sabi_ecash_needs_restore_v1';
 
   final FlutterSecureStorage _storage;
 
@@ -92,6 +101,102 @@ class SecureEcashWalletStateStore implements EcashWalletStateStore {
       id == null
           ? _storage.delete(key: walletIdKey)
           : _storage.write(key: walletIdKey, value: id);
+
+  @override
+  Future<bool> readNeedsRestore() async =>
+      await _storage.read(key: needsRestoreKey) == 'true';
+
+  @override
+  Future<void> writeNeedsRestore(bool value) =>
+      value
+          ? _storage.write(key: needsRestoreKey, value: 'true')
+          : _storage.delete(key: needsRestoreKey);
+}
+
+/// The random ecash phrase of a wallet made before one recovery phrase,
+/// kept after it switched to the derived phrase until its ecash has moved
+/// (and its old Lightning address has had time to stop receiving).
+class EcashLegacySeed {
+  const EcashLegacySeed({
+    required this.mnemonic,
+    required this.walletId,
+    required this.movedAt,
+  });
+
+  final String mnemonic;
+
+  /// Wallet id of the old files (see [ecashWalletFileNames]).
+  final String? walletId;
+
+  /// When the switch happened.
+  final DateTime movedAt;
+}
+
+abstract class EcashLegacyStore {
+  Future<EcashLegacySeed?> read();
+  Future<void> write(EcashLegacySeed seed);
+  Future<void> clear();
+}
+
+class SecureEcashLegacyStore implements EcashLegacyStore {
+  SecureEcashLegacyStore([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const mnemonicSlot = 'sabi_ecash_legacy_mnemonic_v1';
+  static const walletIdSlot = 'sabi_ecash_legacy_wallet_id_v1';
+  static const movedAtSlot = 'sabi_ecash_legacy_moved_at_v1';
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<EcashLegacySeed?> read() async {
+    final m = await _storage.read(key: mnemonicSlot);
+    if (m == null || m.trim().isEmpty) return null;
+    final at = DateTime.tryParse(await _storage.read(key: movedAtSlot) ?? '');
+    return EcashLegacySeed(
+      mnemonic: m,
+      walletId: await _storage.read(key: walletIdSlot),
+      movedAt: at ?? DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<void> write(EcashLegacySeed seed) async {
+    // Id and time first: the mnemonic's presence is what marks a legacy seed.
+    if (seed.walletId == null) {
+      await _storage.delete(key: walletIdSlot);
+    } else {
+      await _storage.write(key: walletIdSlot, value: seed.walletId);
+    }
+    await _storage.write(
+      key: movedAtSlot,
+      value: seed.movedAt.toUtc().toIso8601String(),
+    );
+    await _storage.write(key: mnemonicSlot, value: seed.mnemonic);
+    if (await _storage.read(key: mnemonicSlot) != seed.mnemonic) {
+      throw StateError('Could not save the old ecash key');
+    }
+  }
+
+  @override
+  Future<void> clear() async {
+    await _storage.delete(key: mnemonicSlot);
+    await _storage.delete(key: walletIdSlot);
+    await _storage.delete(key: movedAtSlot);
+  }
+}
+
+class InMemoryEcashLegacyStore implements EcashLegacyStore {
+  EcashLegacySeed? value;
+
+  @override
+  Future<EcashLegacySeed?> read() async => value;
+
+  @override
+  Future<void> write(EcashLegacySeed seed) async => value = seed;
+
+  @override
+  Future<void> clear() async => value = null;
 }
 
 /// In-memory stores for tests.
@@ -122,6 +227,14 @@ class InMemoryEcashWalletStateStore implements EcashWalletStateStore {
 
   @override
   Future<void> writeWalletId(String? id) async => walletId = id;
+
+  bool needsRestore = false;
+
+  @override
+  Future<bool> readNeedsRestore() async => needsRestore;
+
+  @override
+  Future<void> writeNeedsRestore(bool value) async => needsRestore = value;
 }
 
 /// File names of the ecash wallet with id [walletId] (see

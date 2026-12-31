@@ -22,6 +22,9 @@ cdk = { version = "=0.18.7", default-features = false, features = ["wallet", "np
 # Same version CDK's npubcash feature uses; only for the npub (bech32) of the
 # NpubCash key.
 nostr-sdk = { version = "0.44.1", default-features = false }
+# Already in CDK's tree (same version); BIP-32 and HMAC-SHA512 for the BIP-85
+# ecash phrase (src/derive.rs).
+bitcoin = { version = "0.32", default-features = false, features = ["std"] }
 cdk-sqlite = { version = "=0.18.7", default-features = false, features = ["wallet"] }
 zeroize = "1"
 # Same version CDK's own tree already locks. English word list only; the

@@ -2405,6 +2405,7 @@ name = "sabi_cashu"
 version = "0.1.0"
 dependencies = [
  "bip39",
+ "bitcoin",
  "cdk",
  "cdk-sqlite",
  "getrandom 0.2.17",

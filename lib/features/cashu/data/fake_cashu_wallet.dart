@@ -109,6 +109,40 @@ class FakeCashuWallet implements CashuWallet {
     reservedSats: reservedSats,
   );
 
+  /// Sats a fresh wallet with this seed would find at the mint (tests set it).
+  int restorableSats = 0;
+  int restoreCalls = 0;
+
+  @override
+  Future<int> restore() async {
+    restoreCalls++;
+    _balance += restorableSats;
+    final found = _balance;
+    restorableSats = 0;
+    return found;
+  }
+
+  /// Fee the fake mint takes on [moveAllTo].
+  int moveFeeSats = 0;
+
+  /// When true, [moveAllTo] throws a network error.
+  bool failMove = false;
+
+  @override
+  Future<int> moveAllTo(CashuWallet target) async {
+    if (failMove) {
+      throw const CashuException(CashuErrorCode.network, 'mint unreachable');
+    }
+    if (target is! FakeCashuWallet || target.mintUrl != mintUrl) {
+      throw ArgumentError.value(target, 'target', 'not the same fake mint');
+    }
+    if (_balance == 0) return 0;
+    final moved = _balance - moveFeeSats;
+    _balance = 0;
+    target._balance += moved;
+    return moved;
+  }
+
   /// Fake Lightning address (one per fake mint URL).
   @override
   String lightningAddress() =>

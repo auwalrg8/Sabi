@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
+import 'package:sabi_wallet/features/cashu/application/one_recovery_phrase.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
@@ -50,6 +51,19 @@ final ecashRecoveryProvider = FutureProvider<EcashRecovery>((ref) async {
 /// The one-time ecash note flag. Tests override this.
 final ecashIntroStoreProvider = Provider<EcashIntroStore>(
   (ref) => SecureEcashIntroStore(),
+);
+
+/// One recovery phrase (docs/ONE_RECOVERY_PHRASE.md): derivation of the
+/// ecash words and Nostr identity from the main phrase, and the move of
+/// older wallets onto it.
+final oneRecoveryPhraseProvider = FutureProvider<OneRecoveryPhrase>(
+  (ref) => createOneRecoveryPhrase(),
+);
+
+/// Where this wallet stands on one recovery phrase. Invalidate after a
+/// switch or an identity change.
+final oneRecoveryPhraseStatusProvider = FutureProvider<OneRecoveryPhraseStatus>(
+  (ref) async => (await ref.watch(oneRecoveryPhraseProvider.future)).status(),
 );
 
 /// Claims payments to the Lightning address, ignoring failures (offline,

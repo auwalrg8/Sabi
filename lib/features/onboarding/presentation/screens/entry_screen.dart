@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +35,8 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     setState(() => _isLoading = true);
     try {
       await BreezSparkService.initializeSparkSDK();
+      // Nostr identity and Lightning address from the same recovery phrase.
+      unawaited(ensureDerivedNostrIdentity());
       await BreezSparkService.setOnboardingComplete();
       BreezWebhookBridgeService().startListening();
       FCMTokenRegistrationService().registerToken();

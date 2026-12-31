@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:bip39/bip39.dart' as bip39;
 // The English word list is not exported from the package's public API.
 // ignore: implementation_imports
@@ -219,6 +222,9 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
       final storage = ref.read(secureStorageServiceProvider);
       await storage.saveWalletSeed(mnemonic);
       await storage.saveBackupStatus('seed');
+      // The phrase also brings back the Nostr identity (and, when Ecash
+      // opens, the ecash: docs/ONE_RECOVERY_PHRASE.md).
+      unawaited(ensureDerivedNostrIdentity());
 
       // Don't leave a pasted recovery phrase sitting on the clipboard.
       if (_usePasteMode || _pastedFromClipboard) {

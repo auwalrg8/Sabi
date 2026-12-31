@@ -1,8 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
+import 'package:sabi_wallet/features/cashu/application/one_recovery_phrase.dart';
+import 'package:sabi_wallet/features/nostr/services/nostr_service.dart';
+import 'package:sabi_wallet/services/breez_spark_service.dart';
+import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/bridge/generated/api/ecash.dart'
     as ffi;
@@ -23,11 +29,68 @@ Future<void>? _rustInit;
 /// Loads the native `sabi_cashu_ffi` library once.
 Future<void> initEcashRust() => _rustInit ??= RustLib.init();
 
+/// The main wallet phrase, from secure storage or the encrypted Hive box
+/// (older create paths only wrote the latter). Null before a wallet exists.
+/// A secret: never log it.
+Future<String?> readMainMnemonic() async {
+  try {
+    final s = await SecureStorageService().getMnemonic();
+    if (s != null && s.trim().isNotEmpty) return s;
+  } catch (_) {}
+  try {
+    final h = await BreezSparkService.getMnemonic();
+    if (h != null && h.trim().isNotEmpty) return h;
+  } catch (_) {
+    // Hive box not open yet.
+  }
+  return null;
+}
+
+/// New ecash wallet id: `<ms>-<8 hex>`.
+String newEcashWalletId() => CdkEcashWalletRestorer._newId();
+
+/// [OneRecoveryPhrase] over secure storage, the Rust derivation and the
+/// Nostr key store.
+Future<OneRecoveryPhrase> createOneRecoveryPhrase() async {
+  await initEcashRust();
+  final dir = await ecashDataDir();
+  return OneRecoveryPhrase(
+    readMainPhrase: readMainMnemonic,
+    deriveEcash: (main) => ffi.deriveEcashMnemonic(mainMnemonic: main),
+    deriveNostrHex: (ecash) => ffi.deriveNostrSecretHex(ecashMnemonic: ecash),
+    seeds: SecureEcashSeedStore(),
+    state: SecureEcashWalletStateStore(),
+    legacy: SecureEcashLegacyStore(),
+    readNostrHex: NostrProfileService.readStoredPrivateKey,
+    importNostrHex: NostrService.importHexKey,
+    newWalletId: newEcashWalletId,
+    copyHistory: (from, to) async {
+      final src = File('${dir.path}/${ecashWalletFileNames(from).history}');
+      if (await src.exists()) {
+        await src.copy('${dir.path}/${ecashWalletFileNames(to).history}');
+      }
+    },
+  );
+}
+
+/// Creates the Nostr identity from the recovery phrase when the phone has
+/// none (docs/ONE_RECOVERY_PHRASE.md). Keeps an existing one. Returns true
+/// when it created one; never throws.
+Future<bool> ensureDerivedNostrIdentity() async {
+  try {
+    return await (await createOneRecoveryPhrase()).ensureNostrIdentity();
+  } catch (e) {
+    return false;
+  }
+}
+
 /// Opens the real (CDK) ecash wallet for every mint in the user's list.
 ///
-/// The wallet key is a separate 12-word mnemonic generated on first use and
-/// kept in secure storage ([SecureEcashSeedStore]); it is never the main
-/// wallet's mnemonic and is never logged. Data lives in
+/// The wallet key is a 12-word mnemonic in secure storage
+/// ([SecureEcashSeedStore]). A new key is derived from the main wallet
+/// phrase (BIP-85, docs/ONE_RECOVERY_PHRASE.md); wallets made before that
+/// keep their random key until they switch. Never the main phrase itself,
+/// never logged. Data lives in
 /// `<app support>/ecash/` (one CDK SQLite file shared by all mints +
 /// activity JSON). The mint list (test mint + user-added mints, active
 /// mint) is in secure storage ([SecureEcashMintStore]) and is the
@@ -38,12 +101,20 @@ Future<EcashService> createEcashService() async {
   final state = SecureEcashWalletStateStore();
   final mintStore = SecureEcashMintStore();
   final hadKey = (await seeds.read())?.trim().isNotEmpty ?? false;
+  final main = hadKey ? null : await readMainMnemonic();
+  final derived =
+      main == null ? null : ffi.deriveEcashMnemonic(mainMnemonic: main);
   final mnemonic = await loadOrCreateEcashMnemonic(
     seeds,
-    () => ffi.generateMnemonic(),
+    () => derived ?? ffi.generateMnemonic(),
   );
-  // A fresh key has never been backed up, whatever an old flag says.
-  if (!hadKey) await state.writeBackedUpAt(null);
+  if (!hadKey) {
+    // A derived key is covered by the main recovery phrase, and may hold
+    // ecash from before (restored wallet): look for it. A random key has
+    // never been backed up, whatever an old flag says.
+    await state.writeBackedUpAt(derived != null ? DateTime.now() : null);
+    if (derived != null) await state.writeNeedsRestore(true);
+  }
   final dir = await ecashDataDir();
   final files = ecashWalletFileNames(await state.readWalletId());
   final stored = await mintStore.read();
@@ -61,14 +132,48 @@ Future<EcashService> createEcashService() async {
     allowList: mints.allowList,
     currentAllowList: () => service.mintList.allowList,
   );
-  return service = _service(
-    opener.root,
-    mints,
-    opener,
-    mintStore,
-    dir,
-    files.history,
-  );
+  service = _service(opener.root, mints, opener, mintStore, dir, files.history);
+  unawaited(_settleSeedChanges(service, state, dir));
+  return service;
+}
+
+/// After the key changed: move ecash from old random words (kept in
+/// [SecureEcashLegacyStore]) and restore the recovery-phrase key's ecash at
+/// every mint. Runs at every start until done; never throws.
+Future<void> _settleSeedChanges(
+  EcashServiceImpl service,
+  EcashWalletStateStore state,
+  Directory dir,
+) async {
+  final legacyStore = SecureEcashLegacyStore();
+  try {
+    final legacy = await legacyStore.read();
+    if (legacy != null) {
+      final opener = await CdkEcashWalletOpener.create(
+        dbPath: '${dir.path}/${ecashWalletFileNames(legacy.walletId).db}',
+        mnemonic: legacy.mnemonic,
+        rootUrl: service.mintList.activeUrl,
+        allowList: service.mintList.allowList,
+        currentAllowList: () => service.mintList.allowList,
+      );
+      final result = await service.moveFrom(opener);
+      final phrase = await createOneRecoveryPhrase();
+      if (phrase.canForgetLegacy(legacy, legacyEmpty: result.legacyEmpty)) {
+        await legacyStore.clear();
+        await CdkEcashWalletRestorer(dir).deleteWallet(legacy.walletId);
+      }
+    }
+  } catch (_) {
+    // Offline or a mint is down: the next start tries again.
+  }
+  try {
+    if (await state.readNeedsRestore()) {
+      await service.restoreAll();
+      await state.writeNeedsRestore(false);
+    }
+  } catch (_) {
+    // Try again next start.
+  }
 }
 
 EcashServiceImpl _service(
