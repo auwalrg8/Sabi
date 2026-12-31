@@ -380,6 +380,36 @@ class NostrProfileService {
     });
   }
 
+  /// Whether a profile whose Lightning address (lud16) is [current] should
+  /// switch to [address]: only when it has none or still uses the lapsed
+  /// sabiwallet.xyz domain. An address the user chose elsewhere is kept.
+  static bool shouldAdoptLightningAddress(String? current, String address) {
+    final c = (current ?? '').trim().toLowerCase();
+    if (c == address.trim().toLowerCase()) return false;
+    return c.isEmpty || c.endsWith('@sabiwallet.xyz');
+  }
+
+  /// Publishes [address] as the profile's Lightning address when
+  /// [shouldAdoptLightningAddress] says so. Builds only on the profile just
+  /// fetched from relays: offline, or with no published profile yet, it does
+  /// nothing, so a near-empty local profile never overwrites a real one.
+  /// Returns true when it published. Never throws.
+  Future<bool> adoptLightningAddress(String address) async {
+    try {
+      await init();
+      final pubkey = _hexPublicKey;
+      if (_hexPrivateKey == null || pubkey == null) return false;
+      final fetched = await fetchProfile(pubkey);
+      if (fetched == null) return false;
+      if (!shouldAdoptLightningAddress(fetched.lud16, address)) return false;
+      _currentProfile = fetched;
+      return await updateProfile(lud16: address);
+    } catch (e) {
+      LoggerService.warn('Lightning address not published: ${e.runtimeType}');
+      return false;
+    }
+  }
+
   /// Update the current user's profile
   /// Returns true if successful
   Future<bool> updateProfile({

@@ -3,6 +3,7 @@ import 'package:sabi_wallet/features/cashu/domain/cashu_wallet.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_history.dart';
 import 'package:sabi_wallet/features/cashu/domain/ecash_mints.dart';
 import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
+import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 import 'ecash_test_fakes.dart';
 
@@ -80,6 +81,25 @@ void main() {
       // Back online: the payment is still claimable.
       minibits.failLightningAddressClaim = false;
       expect(await h.service.claimLightningAddress(), 300);
+    });
+  });
+
+  group('Nostr profile Lightning address', () {
+    const npubx = 'npub1abc@npubx.cash';
+    bool adopt(String? current) =>
+        NostrProfileService.shouldAdoptLightningAddress(current, npubx);
+
+    test('fills an empty address and replaces the lapsed domain', () {
+      expect(adopt(null), isTrue);
+      expect(adopt(''), isTrue);
+      expect(adopt('swiftfalcon42@sabiwallet.xyz'), isTrue);
+      expect(adopt('Musa@SabiWallet.XYZ '), isTrue);
+    });
+
+    test('keeps an address the user chose, and does not republish', () {
+      expect(adopt('ada@getalby.com'), isFalse);
+      expect(adopt('npub1other@npub.cash'), isFalse);
+      expect(adopt(npubx), isFalse);
     });
   });
 }

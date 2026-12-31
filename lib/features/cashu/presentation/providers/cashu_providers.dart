@@ -6,6 +6,8 @@ import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
+import 'package:sabi_wallet/features/profile/presentation/providers/settings_provider.dart';
+import 'package:sabi_wallet/services/nostr/nostr_profile_service.dart';
 
 /// The ecash service: CDK via flutter_rust_bridge, over Sabi's built-in
 /// mints plus any mint the user added. Read only when Ecash is shown (see
@@ -20,6 +22,12 @@ final ecashServiceProvider = FutureProvider<EcashService>((ref) async {
   final service = await createEcashService();
   unawaited(service.recoverIncomplete());
   unawaited(claimLightningAddressQuietly(service));
+  final address = service.lightningAddress;
+  if (address != null && ref.read(settingsNotifierProvider).showEcash) {
+    // Put the address on the Nostr profile (replacing a dead
+    // @sabiwallet.xyz one), so zaps reach it.
+    unawaited(NostrProfileService().adoptLightningAddress(address));
+  }
   final sub = Connectivity().onConnectivityChanged.listen((results) {
     final online =
         results.isNotEmpty && !results.contains(ConnectivityResult.none);
