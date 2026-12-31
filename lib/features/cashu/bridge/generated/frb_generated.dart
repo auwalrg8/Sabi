@@ -66,7 +66,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1077471898;
+  int get rustContentHash => -267332589;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -79,6 +79,10 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
 abstract class RustLibApi extends BaseApi {
   Future<BigInt> crateApiEcashEcashWalletBalance({required EcashWallet that});
+
+  Future<EcashBalances> crateApiEcashEcashWalletBalances({
+    required EcashWallet that,
+  });
 
   Future<EcashMintQuote> crateApiEcashEcashWalletCheckMintQuote({
     required EcashWallet that,
@@ -99,6 +103,11 @@ abstract class RustLibApi extends BaseApi {
   Future<EcashMeltQuote> crateApiEcashEcashWalletMeltQuote({
     required EcashWallet that,
     required String bolt11Invoice,
+  });
+
+  Future<EcashMeltStatus> crateApiEcashEcashWalletMeltStatus({
+    required EcashWallet that,
+    required String quoteId,
   });
 
   Future<BigInt> crateApiEcashEcashWalletMint({
@@ -123,6 +132,10 @@ abstract class RustLibApi extends BaseApi {
   Future<BigInt> crateApiEcashEcashWalletReceiveToken({
     required EcashWallet that,
     required String token,
+  });
+
+  Future<EcashRecoveryReport> crateApiEcashEcashWalletRecover({
+    required EcashWallet that,
   });
 
   Future<BigInt> crateApiEcashEcashWalletRestore({required EcashWallet that});
@@ -203,6 +216,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "EcashWallet_balance", argNames: ["that"]);
 
   @override
+  Future<EcashBalances> crateApiEcashEcashWalletBalances({
+    required EcashWallet that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 2,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ecash_balances,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletBalancesConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletBalancesConstMeta =>
+      const TaskConstMeta(
+        debugName: "EcashWallet_balances",
+        argNames: ["that"],
+      );
+
+  @override
   Future<EcashMintQuote> crateApiEcashEcashWalletCheckMintQuote({
     required EcashWallet that,
     required String quoteId,
@@ -219,7 +268,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 3,
             port: port_,
           );
         },
@@ -256,7 +305,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(mintUrl, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -293,7 +342,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -331,7 +380,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -353,6 +402,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<EcashMeltStatus> crateApiEcashEcashWalletMeltStatus({
+    required EcashWallet that,
+    required String quoteId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          sse_encode_String(quoteId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ecash_melt_status,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletMeltStatusConstMeta,
+        argValues: [that, quoteId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletMeltStatusConstMeta =>
+      const TaskConstMeta(
+        debugName: "EcashWallet_melt_status",
+        argNames: ["that", "quoteId"],
+      );
+
+  @override
   Future<BigInt> crateApiEcashEcashWalletMint({
     required EcashWallet that,
     required String quoteId,
@@ -369,7 +456,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 8,
             port: port_,
           );
         },
@@ -407,7 +494,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 9,
             port: port_,
           );
         },
@@ -438,7 +525,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -475,7 +562,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -514,7 +601,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 12,
             port: port_,
           );
         },
@@ -536,6 +623,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<EcashRecoveryReport> crateApiEcashEcashWalletRecover({
+    required EcashWallet that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ecash_recovery_report,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletRecoverConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletRecoverConstMeta =>
+      const TaskConstMeta(debugName: "EcashWallet_recover", argNames: ["that"]);
+
+  @override
   Future<BigInt> crateApiEcashEcashWalletRestore({required EcashWallet that}) {
     return handler.executeNormal(
       NormalTask(
@@ -548,7 +668,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 14,
             port: port_,
           );
         },
@@ -583,7 +703,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 15,
             port: port_,
           );
         },
@@ -623,7 +743,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 16,
             port: port_,
           );
         },
@@ -655,7 +775,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(token, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_ecash_token_summary,
@@ -679,7 +799,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -701,7 +821,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -726,7 +846,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 20,
             port: port_,
           );
         },
@@ -755,7 +875,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(mintUrl, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -821,6 +941,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EcashBalances dco_decode_ecash_balances(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return EcashBalances(
+      spendableSats: dco_decode_u_64(arr[0]),
+      pendingSats: dco_decode_u_64(arr[1]),
+      reservedSats: dco_decode_u_64(arr[2]),
+    );
+  }
+
+  @protected
   EcashError dco_decode_ecash_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -862,6 +995,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EcashMeltState dco_decode_ecash_melt_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EcashMeltState.values[raw as int];
+  }
+
+  @protected
+  EcashMeltStatus dco_decode_ecash_melt_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return EcashMeltStatus(
+      state: dco_decode_ecash_melt_state(arr[0]),
+      amountSats: dco_decode_u_64(arr[1]),
+      preimage: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
   EcashMintQuote dco_decode_ecash_mint_quote(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -880,6 +1032,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EcashMintQuoteState dco_decode_ecash_mint_quote_state(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return EcashMintQuoteState.values[raw as int];
+  }
+
+  @protected
+  EcashRecoveryReport dco_decode_ecash_recovery_report(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return EcashRecoveryReport(
+      recovered: dco_decode_u_32(arr[0]),
+      compensated: dco_decode_u_32(arr[1]),
+      skipped: dco_decode_u_32(arr[2]),
+      failed: dco_decode_u_32(arr[3]),
+    );
   }
 
   @protected
@@ -917,6 +1083,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   String? dco_decode_opt_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  int dco_decode_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -993,6 +1165,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EcashBalances sse_decode_ecash_balances(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_spendableSats = sse_decode_u_64(deserializer);
+    var var_pendingSats = sse_decode_u_64(deserializer);
+    var var_reservedSats = sse_decode_u_64(deserializer);
+    return EcashBalances(
+      spendableSats: var_spendableSats,
+      pendingSats: var_pendingSats,
+      reservedSats: var_reservedSats,
+    );
+  }
+
+  @protected
   EcashError sse_decode_ecash_error(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_code = sse_decode_String(deserializer);
@@ -1033,6 +1218,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EcashMeltState sse_decode_ecash_melt_state(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EcashMeltState.values[inner];
+  }
+
+  @protected
+  EcashMeltStatus sse_decode_ecash_melt_status(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_state = sse_decode_ecash_melt_state(deserializer);
+    var var_amountSats = sse_decode_u_64(deserializer);
+    var var_preimage = sse_decode_opt_String(deserializer);
+    return EcashMeltStatus(
+      state: var_state,
+      amountSats: var_amountSats,
+      preimage: var_preimage,
+    );
+  }
+
+  @protected
   EcashMintQuote sse_decode_ecash_mint_quote(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
@@ -1056,6 +1261,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return EcashMintQuoteState.values[inner];
+  }
+
+  @protected
+  EcashRecoveryReport sse_decode_ecash_recovery_report(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_recovered = sse_decode_u_32(deserializer);
+    var var_compensated = sse_decode_u_32(deserializer);
+    var var_skipped = sse_decode_u_32(deserializer);
+    var var_failed = sse_decode_u_32(deserializer);
+    return EcashRecoveryReport(
+      recovered: var_recovered,
+      compensated: var_compensated,
+      skipped: var_skipped,
+      failed: var_failed,
+    );
   }
 
   @protected
@@ -1107,6 +1329,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint32();
   }
 
   @protected
@@ -1184,6 +1412,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_ecash_balances(EcashBalances self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.spendableSats, serializer);
+    sse_encode_u_64(self.pendingSats, serializer);
+    sse_encode_u_64(self.reservedSats, serializer);
+  }
+
+  @protected
   void sse_encode_ecash_error(EcashError self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.code, serializer);
@@ -1216,6 +1452,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_ecash_melt_state(
+    EcashMeltState self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_ecash_melt_status(
+    EcashMeltStatus self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_ecash_melt_state(self.state, serializer);
+    sse_encode_u_64(self.amountSats, serializer);
+    sse_encode_opt_String(self.preimage, serializer);
+  }
+
+  @protected
   void sse_encode_ecash_mint_quote(
     EcashMintQuote self,
     SseSerializer serializer,
@@ -1235,6 +1491,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_ecash_recovery_report(
+    EcashRecoveryReport self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.recovered, serializer);
+    sse_encode_u_32(self.compensated, serializer);
+    sse_encode_u_32(self.skipped, serializer);
+    sse_encode_u_32(self.failed, serializer);
   }
 
   @protected
@@ -1284,6 +1552,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint32(self);
+  }
+
+  @protected
   void sse_encode_u_64(BigInt self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putBigUint64(self);
@@ -1329,6 +1603,10 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
   Future<BigInt> balance() =>
       RustLib.instance.api.crateApiEcashEcashWalletBalance(that: this);
 
+  /// Spendable, pending and reserved ecash at this mint (local only).
+  Future<EcashBalances> balances() =>
+      RustLib.instance.api.crateApiEcashEcashWalletBalances(that: this);
+
   Future<EcashMintQuote> checkMintQuote({required String quoteId}) => RustLib
       .instance
       .api
@@ -1356,6 +1634,13 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
         bolt11Invoice: bolt11Invoice,
       );
 
+  /// State of a melt quote this wallet created; settles an interrupted
+  /// melt for it first if it can.
+  Future<EcashMeltStatus> meltStatus({required String quoteId}) => RustLib
+      .instance
+      .api
+      .crateApiEcashEcashWalletMeltStatus(that: this, quoteId: quoteId);
+
   Future<BigInt> mint({required String quoteId}) => RustLib.instance.api
       .crateApiEcashEcashWalletMint(that: this, quoteId: quoteId);
 
@@ -1369,6 +1654,12 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
 
   Future<BigInt> receiveToken({required String token}) => RustLib.instance.api
       .crateApiEcashEcashWalletReceiveToken(that: this, token: token);
+
+  /// Finish or roll back operations interrupted by a crash or a lost
+  /// connection (CDK `recover_incomplete_sagas`). Needs the mint; run it in
+  /// the background, not alongside another operation on this mint.
+  Future<EcashRecoveryReport> recover() =>
+      RustLib.instance.api.crateApiEcashEcashWalletRecover(that: this);
 
   /// NUT-09 restore from the seed; returns unspent sats recovered.
   Future<BigInt> restore() =>

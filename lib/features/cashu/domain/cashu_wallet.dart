@@ -73,6 +73,77 @@ class MeltResult {
   });
 }
 
+/// Spendable, pending and reserved ecash at one mint, in sats.
+///
+/// Pending and reserved ecash is not spendable: it belongs to an operation
+/// that has not finished (a melt the mint is still paying, a send or receive
+/// interrupted when the app was closed). [CashuWallet.recover] settles it.
+class CashuBalances {
+  final int spendableSats;
+  final int pendingSats;
+  final int reservedSats;
+
+  const CashuBalances({
+    required this.spendableSats,
+    this.pendingSats = 0,
+    this.reservedSats = 0,
+  });
+
+  /// Not spendable yet, but still this wallet's unless the unfinished
+  /// operation completes.
+  int get unsettledSats => pendingSats + reservedSats;
+}
+
+/// What [CashuWallet.recover] did with interrupted operations.
+class RecoveryReport {
+  /// Finished after the interruption.
+  final int recovered;
+
+  /// Rolled back: the ecash is spendable again.
+  final int compensated;
+
+  /// Still waiting (mint unreachable, payment pending): retry later.
+  final int skipped;
+
+  /// Could not be recovered.
+  final int failed;
+
+  const RecoveryReport({
+    this.recovered = 0,
+    this.compensated = 0,
+    this.skipped = 0,
+    this.failed = 0,
+  });
+
+  static const empty = RecoveryReport();
+
+  bool get isEmpty =>
+      recovered == 0 && compensated == 0 && skipped == 0 && failed == 0;
+
+  RecoveryReport operator +(RecoveryReport o) => RecoveryReport(
+    recovered: recovered + o.recovered,
+    compensated: compensated + o.compensated,
+    skipped: skipped + o.skipped,
+    failed: failed + o.failed,
+  );
+}
+
+/// State of a melt quote (NUT-05).
+enum MeltState { unpaid, pending, paid, failed, unknown }
+
+/// Status of a melt quote, from [CashuWallet.meltStatus].
+class MeltStatus {
+  final MeltState state;
+  final int amountSats;
+  final String? preimage;
+
+  const MeltStatus({
+    required this.state,
+    required this.amountSats,
+    this.preimage,
+  });
+}
+
 /// What an encoded token claims, read offline (the mint is not contacted and
 /// the proofs are not verified).
 class TokenInfo {
@@ -136,6 +207,19 @@ abstract class CashuWallet {
   /// Spendable ecash balance in sats.
   Future<int> balance();
 
+  /// Spendable, pending and reserved ecash. Local only.
+  Future<CashuBalances> balances();
+
+  /// Finish or roll back operations interrupted by a crash or a lost
+  /// connection, so their ecash is not left stuck. Needs the mint; run it in
+  /// the background and not alongside another operation on this wallet.
+  Future<RecoveryReport> recover();
+
+  /// State of a melt quote this wallet created. Settles an interrupted melt
+  /// for it first when it can. Throws [CashuErrorCode.quoteNotFound] for an
+  /// unknown quote.
+  Future<MeltStatus> meltStatus(String quoteId);
+
   /// Ask the mint for a Lightning invoice that, once paid, funds [amountSats].
   Future<MintQuote> mintQuote(int amountSats);
 
@@ -166,5 +250,9 @@ abstract class CashuWallet {
   Future<MeltQuote> meltQuote(String bolt11Invoice);
 
   /// Pay the Lightning invoice behind [quoteId] with ecash.
+  ///
+  /// Waits a short while (15 s in the CDK wallet) for the payment to settle.
+  /// If the mint is still routing it after that, returns `paid: false` and
+  /// the ecash stays pending until [meltStatus] or [recover] settles it.
   Future<MeltResult> melt(String quoteId);
 }

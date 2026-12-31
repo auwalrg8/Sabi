@@ -70,3 +70,67 @@ pub struct TokenSummary {
     /// other mints must not be auto-claimed (spec D6).
     pub mint_allowed: bool,
 }
+
+/// Balances of one mint's wallet, in sats. Reads local storage only.
+///
+/// `pending` and `reserved` ecash is not spendable right now: it belongs to
+/// an operation that has not finished (a melt the mint is still paying, a
+/// send or receive interrupted by a crash). [`crate::SabiCashu::recover`]
+/// settles it: back into `spendable`, or spent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Balances {
+    /// Unspent ecash that can be used now (same as `balance()`).
+    pub spendable_sats: u64,
+    /// Ecash in flight at the mint (e.g. a melt still being paid).
+    pub pending_sats: u64,
+    /// Ecash set aside by an operation that has not finished.
+    pub reserved_sats: u64,
+}
+
+impl Balances {
+    /// Ecash that is not spendable yet but still belongs to this wallet
+    /// unless the operation completes: `pending + reserved`.
+    pub fn unsettled_sats(&self) -> u64 {
+        self.pending_sats.saturating_add(self.reserved_sats)
+    }
+}
+
+/// What [`crate::SabiCashu::recover`] did with interrupted operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RecoveryReport {
+    /// Operations completed after the interruption.
+    pub recovered: u32,
+    /// Operations rolled back; their ecash is spendable again.
+    pub compensated: u32,
+    /// Operations still waiting (mint unreachable, payment pending). Call
+    /// `recover` again later.
+    pub skipped: u32,
+    /// Operations that could not be recovered.
+    pub failed: u32,
+}
+
+/// State of a melt quote (NUT-05) as this wallet knows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MeltState {
+    /// Not paid; any ecash reserved for it has been released.
+    Unpaid,
+    /// The mint is still paying the invoice.
+    Pending,
+    /// The invoice was paid.
+    Paid,
+    /// The payment failed; the ecash was returned.
+    Failed,
+    /// The mint reported an unknown state.
+    Unknown,
+}
+
+/// Status of a melt quote, from [`crate::SabiCashu::melt_status`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeltStatus {
+    /// Current state.
+    pub state: MeltState,
+    /// Invoice amount in sats.
+    pub amount_sats: u64,
+    /// Lightning payment preimage (hex), once paid.
+    pub preimage: Option<String>,
+}

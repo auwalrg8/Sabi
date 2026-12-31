@@ -102,14 +102,17 @@ All methods are `async` (Tokio runtime). Amounts are sats (CDK unit `sat`).
 | `new(db_path, mint_url, seed) -> Result<Self>` | (constructor) | `WalletSqliteDatabase::new`, `WalletBuilder` | 13 |
 | `new_unlisted(..)` (feature `unlisted-mints`, tests only) | n/a | as `new`, no allow-list | 13 |
 | `mint_url() -> String` | `mintUrl` | n/a | n/a |
-| `balance() -> u64` | `balance()` | `total_balance` | n/a |
+| `balance() -> u64` (spendable only) | `balance()` | `total_balance` | n/a |
+| `balances() -> Balances` (spendable, pending, reserved) | `balances()` | `total_balance`, `total_pending_balance`, `total_reserved_balance` | n/a |
+| `recover() -> RecoveryReport` | `recover()` | `recover_incomplete_sagas` | 07 |
 | `mint_quote(amount_sats) -> MintQuote` | `mintQuote` | `mint_quote(BOLT11, ..)` | 04, 23 |
 | `check_mint_quote(id) -> MintQuote` | `checkMintQuote` | `check_mint_quote_status` | 04 |
 | `mint(quote_id) -> u64` | `mint` | `mint` | 04 |
 | `send_token(amount_sats) -> String` (`cashuB...`) | `sendToken` | `prepare_send` + `confirm` | 00, 03 |
 | `receive_token(token) -> u64` | `receiveToken` | `receive` | 00, 03 |
 | `melt_quote(bolt11) -> MeltQuote` | `meltQuote` | `melt_quote(BOLT11, ..)` | 05, 23 |
-| `melt(quote_id) -> MeltResult` | `melt` | `prepare_melt` + `confirm` | 05, 08 |
+| `melt(quote_id) -> MeltResult` (waits up to `MELT_WAIT`, 15 s) | `melt` | `prepare_melt` + `confirm_prefer_async` | 05, 08 |
+| `melt_status(quote_id) -> MeltStatus` (`Pending` while CDK holds an unfinished melt saga for it) | `meltStatus` | `check_melt_quote_status` + incomplete sagas | 05 |
 | `restore() -> u64` (unspent sats recovered) | (not in Dart yet) | `restore` | 09, 13 |
 
 Return types:
@@ -232,7 +235,7 @@ What is covered:
   upper-case words, error messages not leaking words, generated phrases valid,
   12 words and unique over 32 draws, redacted `Debug`).
 - **In-process mint integration tests** (`tests/in_process_mint.rs`,
-  4 tests, feature `unlisted-mints`): `SabiCashu::new` refuses the local mint
+  13 tests, feature `unlisted-mints`): `SabiCashu::new` refuses the local mint
   with `MintNotAllowed`; the rest use `new_unlisted` against a real
   `cdk::Mint` with the `cdk-fake-wallet` Lightning backend and in-memory
   SQLite, served over HTTP on `127.0.0.1` by `cdk-axum`. The
@@ -249,7 +252,15 @@ What is covered:
   - `restore` from the same seed into a fresh database recovers exactly the
     remaining balance, and the restored ecash is spendable; the receiving
     wallet restores too;
-  - a token from another mint → `invalidToken`.
+  - a token from another mint → `invalidToken`;
+  - crash recovery (`recover_*`, on-disk SQLite in a temp dir, wallet
+    reopened as after a restart): ecash reserved by a send that was never
+    finished comes back; a melt the mint holds pending stays pending while
+    the payment routes, then `recover` settles it as paid or returns the
+    ecash if it failed; with the mint offline `recover` waits and a later
+    run settles it; a melt cut off mid-request settles either way, never
+    half-way. A test-only wrapper around the fake backend keeps payments
+    pending until the test releases them.
 - **Live test-mint check** (`tests/live_test_mint.rs`, 1 test, Sako week 1
   A3/A7): passes without doing anything unless `SABI_TEST_MINT_URL` is set,
   and refuses any URL other than `https://testnut.cashudevkit.org`. Uses
@@ -273,13 +284,14 @@ What is **not** covered:
   everything instantly and charges no actual Lightning fee. The public test
   mint is covered only by the env-gated live test above, which CI does not
   run.
-- Melt payments that stay **pending** or **fail** at the mint (`paid: false`
-  path), and CDK's crash recovery of in-flight sagas.
+- A receive cut off mid-request. CDK's own tests cover that saga; ours
+  cover interrupted sends and melts (see `recover_*` in
+  `tests/in_process_mint.rs`).
 - Mints with input fees (NUT-02 `input_fee_ppk`) in CI: the in-process mint
   charges none. (The public test mint charges 100 ppk; the live test sees it.)
 - Quote expiry.
-- Persistence across process restarts with an on-disk database (tests use
-  `:memory:`; the file path is just passed through to `cdk-sqlite`).
+- Persistence across restarts beyond the `recover_*` tests, which reopen an
+  on-disk database in a temp dir (the other tests use `:memory:`).
 - Concurrency (two operations on the same wallet at once).
 - The `Network` mapping is only tested against a closed local port and
   synthetic errors, not real timeouts.

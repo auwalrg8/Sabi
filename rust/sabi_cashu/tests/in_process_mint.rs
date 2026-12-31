@@ -15,7 +15,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::{HashMap, HashSet};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cdk::mint::{MintBuilder, MintMeltLimits};
@@ -37,6 +39,98 @@ async fn start_mint() -> String {
 /// Like [`start_mint`], but the fake backend waits `payment_delay_secs`
 /// before reporting an invoice as paid (and before paying outgoing ones).
 async fn start_mint_with_delay(payment_delay_secs: u64) -> String {
+    let (router, _hold) = mint_router(payment_delay_secs).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        axum::serve(listener, router).await.expect("serve");
+    });
+    format!("http://{addr}")
+}
+
+/// The fake Lightning backend, except that while `hold` is set every
+/// outgoing payment it is asked about is reported as still in flight. That
+/// is how a real node looks while a payment is routing, and the stock fake
+/// cannot keep a payment pending: the mint re-checks a pending result at
+/// once and the fake answers with the final state.
+struct HeldPayments {
+    inner: FakeWallet,
+    hold: Arc<AtomicBool>,
+}
+
+#[async_trait::async_trait]
+impl cdk::cdk_payment::MintPayment for HeldPayments {
+    type Err = cdk::cdk_payment::Error;
+
+    async fn get_settings(&self) -> Result<cdk::cdk_payment::SettingsResponse, Self::Err> {
+        self.inner.get_settings().await
+    }
+
+    async fn create_incoming_payment_request(
+        &self,
+        options: cdk::cdk_payment::IncomingPaymentOptions,
+    ) -> Result<cdk::cdk_payment::CreateIncomingPaymentResponse, Self::Err> {
+        self.inner.create_incoming_payment_request(options).await
+    }
+
+    async fn get_payment_quote(
+        &self,
+        unit: &CurrencyUnit,
+        options: cdk::cdk_payment::OutgoingPaymentOptions,
+    ) -> Result<cdk::cdk_payment::PaymentQuoteResponse, Self::Err> {
+        self.inner.get_payment_quote(unit, options).await
+    }
+
+    async fn make_payment(
+        &self,
+        unit: &CurrencyUnit,
+        options: cdk::cdk_payment::OutgoingPaymentOptions,
+    ) -> Result<cdk::cdk_payment::MakePaymentResponse, Self::Err> {
+        let mut response = self.inner.make_payment(unit, options).await?;
+        if self.hold.load(Ordering::SeqCst) {
+            response.status = cdk::nuts::MeltQuoteState::Pending;
+        }
+        Ok(response)
+    }
+
+    async fn wait_payment_event(
+        &self,
+    ) -> Result<Pin<Box<dyn cdk::Stream<Item = cdk::cdk_payment::Event> + Send>>, Self::Err> {
+        self.inner.wait_payment_event().await
+    }
+
+    fn is_payment_event_stream_active(&self) -> bool {
+        self.inner.is_payment_event_stream_active()
+    }
+
+    fn cancel_payment_event_stream(&self) {
+        self.inner.cancel_payment_event_stream()
+    }
+
+    async fn check_incoming_payment_status(
+        &self,
+        id: &cdk::cdk_payment::PaymentIdentifier,
+    ) -> Result<Vec<cdk::cdk_payment::WaitPaymentResponse>, Self::Err> {
+        self.inner.check_incoming_payment_status(id).await
+    }
+
+    async fn check_outgoing_payment(
+        &self,
+        id: &cdk::cdk_payment::PaymentIdentifier,
+    ) -> Result<cdk::cdk_payment::MakePaymentResponse, Self::Err> {
+        let mut response = self.inner.check_outgoing_payment(id).await?;
+        if self.hold.load(Ordering::SeqCst) {
+            response.status = cdk::nuts::MeltQuoteState::Pending;
+        }
+        Ok(response)
+    }
+}
+
+/// Build the mint and its HTTP router (the router keeps the mint alive).
+/// Setting the returned flag holds outgoing payments pending.
+async fn mint_router(payment_delay_secs: u64) -> (axum::Router, Arc<AtomicBool>) {
     let db = Arc::new(cdk_sqlite::mint::memory::empty().await.expect("mint db"));
 
     let mut builder = MintBuilder::new(db.clone());
@@ -50,12 +144,17 @@ async fn start_mint_with_delay(payment_delay_secs: u64) -> String {
         payment_delay_secs,
         CurrencyUnit::Sat,
     );
+    let hold = Arc::new(AtomicBool::new(false));
+    let payments = HeldPayments {
+        inner: fake_ln,
+        hold: hold.clone(),
+    };
     builder
         .add_payment_processor(
             CurrencyUnit::Sat,
             PaymentMethod::BOLT11,
             MintMeltLimits::new(1, 1_000_000),
-            Arc::new(fake_ln),
+            Arc::new(payments),
         )
         .await
         .expect("payment processor");
@@ -68,20 +167,10 @@ async fn start_mint_with_delay(payment_delay_secs: u64) -> String {
     mint.start().await.expect("start mint");
 
     // cdk-axum only mounts quote/mint/melt routes for the methods listed here.
-    let router = cdk_axum::create_mint_router(mint.clone(), vec!["bolt11".to_string()])
+    let router = cdk_axum::create_mint_router(mint, vec!["bolt11".to_string()])
         .await
         .expect("router");
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        // Keep the mint alive for the whole test.
-        let _mint = mint;
-        axum::serve(listener, router).await.expect("serve");
-    });
-
-    format!("http://{addr}")
+    (router, hold)
 }
 
 /// The local mint is not in the allow-list, so open the wallet through the
@@ -533,4 +622,289 @@ async fn write_dleq_vectors_when_asked() {
         cases = cases.join(",")
     ) + "\n";
     std::fs::write(out, json).expect("write vectors");
+}
+
+// ---------------------------------------------------------------------------
+// Crash recovery (issue #121): `recover()` settles operations that were
+// interrupted, so ecash is not left stuck as reserved or pending.
+// ---------------------------------------------------------------------------
+
+/// A mint that can be taken offline and brought back on the same address
+/// (same mint state).
+struct MintServer {
+    url: String,
+    addr: std::net::SocketAddr,
+    router: axum::Router,
+    /// While set, the mint reports outgoing payments as still in flight.
+    hold: Arc<AtomicBool>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl MintServer {
+    async fn start() -> Self {
+        let (router, hold) = mint_router(0).await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let mut server = MintServer {
+            url: format!("http://{addr}"),
+            addr,
+            router,
+            hold,
+            task: None,
+        };
+        server.serve(listener);
+        server
+    }
+
+    fn serve(&mut self, listener: tokio::net::TcpListener) {
+        let router = self.router.clone();
+        self.task = Some(tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        }));
+    }
+
+    fn hold_payments(&self, on: bool) {
+        self.hold.store(on, Ordering::SeqCst);
+    }
+
+    async fn stop(&mut self) {
+        if let Some(task) = self.task.take() {
+            task.abort();
+            let _ = task.await;
+        }
+    }
+
+    async fn restart(&mut self) {
+        let listener = tokio::net::TcpListener::bind(self.addr)
+            .await
+            .expect("rebind");
+        self.serve(listener);
+    }
+}
+
+fn temp_db(name: &str) -> (std::path::PathBuf, String) {
+    let dir = std::env::temp_dir().join(format!(
+        "sabi-cashu-{name}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("wallet.sqlite").to_str().unwrap().to_owned();
+    (dir, db)
+}
+
+/// A plain CDK wallet on the same database and seed as a `SabiCashu`, to
+/// leave an operation half done the way a killed app would.
+async fn raw_cdk_wallet(db: &str, mint_url: &str, seed: [u8; 64]) -> cdk::wallet::Wallet {
+    use std::str::FromStr;
+    let store = cdk_sqlite::WalletSqliteDatabase::new(db).await.expect("db");
+    cdk::wallet::WalletBuilder::new()
+        .mint_url(cdk::mint_url::MintUrl::from_str(mint_url).unwrap())
+        .unit(CurrencyUnit::Sat)
+        .localstore(Arc::new(store))
+        .seed(seed)
+        .build()
+        .expect("raw wallet")
+}
+
+/// An invoice the fake Lightning backend settles as `then` (once the mint
+/// stops holding payments, see [`MintServer::hold_payments`]).
+fn invoice_ending(sats: u64, then: cdk::nuts::MeltQuoteState) -> String {
+    let desc = cdk_fake_wallet::FakeInvoiceDescription {
+        pay_invoice_state: then,
+        check_payment_state: then,
+        pay_err: false,
+        check_err: false,
+    };
+    cdk_fake_wallet::create_fake_invoice(sats * 1000, serde_json::to_string(&desc).unwrap())
+        .to_string()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recover_releases_ecash_reserved_by_an_interrupted_send() {
+    let url = start_mint().await;
+    let (dir, db) = temp_db("send");
+    let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+    assert_eq!(fund(&alice, 100).await, 100);
+
+    // The app is killed after the proofs are reserved, before the token is
+    // made: the prepared send is never confirmed or cancelled.
+    let raw = raw_cdk_wallet(&db, &url, ALICE_SEED).await;
+    let prepared = raw
+        .prepare_send(cdk::Amount::from(40), cdk::wallet::SendOptions::default())
+        .await
+        .expect("prepare send");
+    drop(prepared);
+    drop(raw);
+    drop(alice);
+
+    // Next start: the reserved ecash is not spendable, and is not lost.
+    let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+    let before = alice.balances().await.unwrap();
+    assert!(before.reserved_sats > 0, "{before:?}");
+    assert!(before.spendable_sats < 100, "{before:?}");
+    assert_eq!(before.spendable_sats + before.unsettled_sats(), 100);
+
+    let report = alice.recover().await.expect("recover");
+    assert!(report.compensated >= 1, "{report:?}");
+    let after = alice.balances().await.unwrap();
+    assert_eq!(after.spendable_sats, 100, "{after:?}");
+    assert_eq!(after.unsettled_sats(), 0, "{after:?}");
+    // Nothing left to do on a second run.
+    assert_eq!(
+        alice.recover().await.unwrap(),
+        sabi_cashu::RecoveryReport::default()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recover_settles_a_pending_melt_as_paid_or_failed() {
+    use cdk::nuts::MeltQuoteState as S;
+    use sabi_cashu::MeltState;
+
+    for (then, paid) in [(S::Paid, true), (S::Failed, false)] {
+        let mint = MintServer::start().await;
+        let url = mint.url.clone();
+        let (dir, db) = temp_db("melt");
+        let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+        assert_eq!(fund(&alice, 100).await, 100);
+
+        let quote = alice
+            .melt_quote(&invoice_ending(50, then))
+            .await
+            .expect("melt quote");
+        mint.hold_payments(true);
+        let result = alice.melt(&quote.id).await.expect("melt");
+        assert!(!result.paid, "mint reports the payment as pending");
+        let pending = alice.balances().await.unwrap();
+        assert!(pending.unsettled_sats() >= 50, "{pending:?}");
+        drop(alice);
+
+        // While the payment is still routing, recovery leaves it alone.
+        let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+        let report = alice.recover().await.expect("recover while routing");
+        assert_eq!(report.failed, 0, "{report:?}");
+        assert!(alice.balances().await.unwrap().unsettled_sats() >= 50);
+        // The local quote still says "unpaid", but the melt is in flight:
+        // it must be reported as pending, never as not paid.
+        assert_eq!(
+            alice.melt_status(&quote.id).await.unwrap().state,
+            MeltState::Pending
+        );
+        drop(alice);
+
+        // Next start, payment settled: recovery asks the mint and settles it.
+        mint.hold_payments(false);
+        let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+        let report = alice.recover().await.expect("recover");
+        assert_eq!(report.failed, 0, "{report:?}");
+        let after = alice.balances().await.unwrap();
+        assert_eq!(after.unsettled_sats(), 0, "{after:?}");
+        let status = alice.melt_status(&quote.id).await.expect("status");
+        if paid {
+            assert_eq!(status.state, MeltState::Paid);
+            assert!(report.recovered >= 1, "{report:?}");
+            assert!(after.spendable_sats <= 50, "{after:?}");
+            assert!(
+                after.spendable_sats >= 50 - quote.fee_reserve_sats,
+                "{after:?}"
+            );
+        } else {
+            assert!(
+                matches!(status.state, MeltState::Failed | MeltState::Unpaid),
+                "{status:?}"
+            );
+            assert!(report.compensated >= 1, "{report:?}");
+            assert_eq!(after.spendable_sats, 100, "ecash returned: {after:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recover_with_the_mint_offline_waits_and_succeeds_later() {
+    let mut mint = MintServer::start().await;
+    let url = mint.url.clone();
+    let (dir, db) = temp_db("offline");
+    let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+    assert_eq!(fund(&alice, 100).await, 100);
+    let quote = alice
+        .melt_quote(&invoice_ending(30, cdk::nuts::MeltQuoteState::Paid))
+        .await
+        .unwrap();
+    mint.hold_payments(true);
+    assert!(!alice.melt(&quote.id).await.unwrap().paid);
+    drop(alice);
+
+    // Offline: opening still works (it never contacts the mint) and the
+    // pending ecash stays pending instead of being guessed.
+    mint.stop().await;
+    let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+    match alice.recover().await {
+        Ok(r) => assert!(r.skipped + r.failed >= 1, "{r:?}"),
+        Err(e) => assert!(matches!(e, CashuError::Network { .. }), "{e:?}"),
+    }
+    let offline = alice.balances().await.unwrap();
+    assert!(offline.unsettled_sats() >= 30, "{offline:?}");
+
+    // Back online, payment done: the next run settles it.
+    mint.hold_payments(false);
+    mint.restart().await;
+    alice.recover().await.expect("recover online");
+    let after = alice.balances().await.unwrap();
+    assert_eq!(after.unsettled_sats(), 0, "{after:?}");
+    assert_eq!(
+        alice.melt_status(&quote.id).await.unwrap().state,
+        sabi_cashu::MeltState::Paid
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recover_settles_a_melt_cut_off_mid_request() {
+    let url = start_mint_with_delay(2).await;
+    let (dir, db) = temp_db("cutoff");
+    let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+    assert_eq!(fund(&alice, 100).await, 100);
+    let invoice = cdk_fake_wallet::create_fake_invoice(40_000, "cut off".to_string());
+    let quote = alice.melt_quote(&invoice.to_string()).await.unwrap();
+
+    // The app dies while the mint is still paying (the fake backend waits
+    // 2 s): the melt call is dropped half way.
+    // The mint may answer "pending" before the cut (async melt); then the
+    // payment is still in flight when the app dies, which is the same case.
+    let cut = tokio::time::timeout(Duration::from_millis(300), alice.melt(&quote.id)).await;
+    if let Ok(result) = cut {
+        assert!(!result.unwrap().paid, "the fake backend takes 2 s to pay");
+    }
+    drop(alice);
+
+    let alice = wallet_at(&db, &url, &ALICE_SEED).await;
+    let mut settled = false;
+    for _ in 0..30 {
+        let _ = alice.recover().await;
+        if alice.balances().await.unwrap().unsettled_sats() == 0 {
+            settled = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    assert!(settled, "ecash still stuck: {:?}", alice.balances().await);
+    // Either the mint paid (balance down by 40 + fee) or it never took the
+    // melt (all 100 back). Never in between, never silently lost.
+    let spendable = alice.balance().await.unwrap();
+    let state = alice.melt_status(&quote.id).await.map(|s| s.state);
+    match state {
+        Ok(sabi_cashu::MeltState::Paid) => {
+            assert!(spendable <= 60 && spendable >= 60 - quote.fee_reserve_sats);
+        }
+        _ => assert_eq!(spendable, 100, "{state:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

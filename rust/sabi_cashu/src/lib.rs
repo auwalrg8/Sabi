@@ -69,19 +69,23 @@ mod types;
 
 use std::collections::HashMap;
 use std::fmt;
+use std::future::IntoFuture;
 use std::str::FromStr;
 use std::sync::Arc;
 
 use cdk::Amount;
 use cdk::mint_url::MintUrl;
 use cdk::nuts::{CurrencyUnit, MeltQuoteState, MintQuoteState as CdkMintQuoteState, PaymentMethod};
-use cdk::wallet::{ReceiveOptions, SendOptions, Wallet, WalletBuilder};
+use cdk::wallet::{MeltOutcome, ReceiveOptions, SendOptions, Wallet, WalletBuilder};
 use cdk_sqlite::WalletSqliteDatabase;
 use zeroize::Zeroizing;
 
 pub use error::{CashuError, CashuErrorCode};
 pub use mnemonic::{BETA_MNEMONIC_WORDS, BetaMnemonic, generate_beta_mnemonic};
-pub use types::{MeltQuote, MeltResult, MintQuote, MintQuoteState, TokenSummary};
+pub use types::{
+    Balances, MeltQuote, MeltResult, MeltState, MeltStatus, MintQuote, MintQuoteState,
+    RecoveryReport, TokenSummary,
+};
 
 use error::{Op, map_cdk_error};
 
@@ -175,6 +179,10 @@ impl fmt::Debug for SabiCashu {
             .finish_non_exhaustive()
     }
 }
+
+/// How long [`SabiCashu::melt`] waits for a payment the mint is still
+/// routing before it returns `paid: false` and leaves it to `recover`.
+pub const MELT_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
 
 impl SabiCashu {
     /// Open (or create) a wallet stored in the SQLite file at `db_path` for
@@ -323,6 +331,95 @@ impl SabiCashu {
             .await
             .map_err(|e| map_cdk_error(e, Op::Balance))?;
         Ok(u64::from(amount))
+    }
+
+    /// Spendable, pending and reserved ecash at this mint. Reads local
+    /// storage only. Pending and reserved ecash is not counted by
+    /// [`SabiCashu::balance`]; it belongs to an unfinished operation (see
+    /// [`SabiCashu::recover`]).
+    pub async fn balances(&self) -> Result<Balances, CashuError> {
+        let map = |e| map_cdk_error(e, Op::Balance);
+        let spendable = self.wallet.total_balance().await.map_err(map)?;
+        let pending = self.wallet.total_pending_balance().await.map_err(map)?;
+        let reserved = self.wallet.total_reserved_balance().await.map_err(map)?;
+        Ok(Balances {
+            spendable_sats: u64::from(spendable),
+            pending_sats: u64::from(pending),
+            reserved_sats: u64::from(reserved),
+        })
+    }
+
+    /// Finish or roll back operations (swap, send, receive, melt) that were
+    /// interrupted by a crash or a lost connection, so their ecash is not
+    /// left stuck as reserved or pending. CDK requires this after opening a
+    /// wallet (`Wallet::recover_incomplete_sagas`).
+    ///
+    /// Needs the mint: run it in the background after opening, never on the
+    /// path that opens the wallet, and not at the same time as another
+    /// operation on this mint. Operations it cannot settle yet (mint
+    /// unreachable, payment still pending) are counted as `skipped` and are
+    /// retried by the next call. Only this wallet's mint is covered; call it
+    /// on each mint's wallet.
+    pub async fn recover(&self) -> Result<RecoveryReport, CashuError> {
+        let r = self
+            .wallet
+            .recover_incomplete_sagas()
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Recover))?;
+        let n = |v: usize| u32::try_from(v).unwrap_or(u32::MAX);
+        Ok(RecoveryReport {
+            recovered: n(r.recovered),
+            compensated: n(r.compensated),
+            skipped: n(r.skipped),
+            failed: n(r.failed),
+        })
+    }
+
+    /// State of melt quote `quote_id` (one this wallet created). If a melt
+    /// for it was interrupted, CDK tries to settle it first; otherwise it
+    /// asks the mint. Fails with `quoteNotFound` for an unknown quote.
+    ///
+    /// While CDK still holds an unfinished melt for the quote (its ecash is
+    /// pending, neither spent nor returned), this reports `Pending`, whatever
+    /// the wallet's stored copy of the quote says: that copy can still read
+    /// "unpaid" for a payment the mint is routing.
+    pub async fn melt_status(&self, quote_id: &str) -> Result<MeltStatus, CashuError> {
+        let quote_id = require_quote_id(quote_id)?;
+        let quote = self
+            .wallet
+            .check_melt_quote_status(quote_id)
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Melt))?;
+        let mut state = match quote.state {
+            MeltQuoteState::Unpaid => MeltState::Unpaid,
+            MeltQuoteState::Pending => MeltState::Pending,
+            MeltQuoteState::Paid => MeltState::Paid,
+            MeltQuoteState::Failed => MeltState::Failed,
+            MeltQuoteState::Unknown => MeltState::Unknown,
+        };
+        if state != MeltState::Paid && self.has_unfinished_melt(quote_id).await? {
+            state = MeltState::Pending;
+        }
+        Ok(MeltStatus {
+            state,
+            amount_sats: u64::from(quote.amount),
+            preimage: quote.payment_proof,
+        })
+    }
+
+    /// Whether CDK still has an unfinished melt saga for `quote_id`.
+    async fn has_unfinished_melt(&self, quote_id: &str) -> Result<bool, CashuError> {
+        let sagas = self
+            .wallet
+            .localstore
+            .get_incomplete_sagas()
+            .await
+            .map_err(|e| map_cdk_error(cdk::Error::Database(e), Op::Melt))?;
+        Ok(sagas.iter().any(|saga| {
+            saga.kind == cdk::wallet::types::OperationKind::Melt
+                && saga.quote_id.as_deref() == Some(quote_id)
+                && saga.mint_url == self.wallet.mint_url
+        }))
     }
 
     /// Ask the mint for a Lightning invoice that, once paid, funds
@@ -520,9 +617,14 @@ impl SabiCashu {
 
     /// Pay the Lightning invoice behind melt quote `quote_id` with ecash.
     ///
-    /// Waits for the mint to report a final state. If the payment is still
-    /// pending at the mint, returns `paid: false`; CDK keeps the proofs
-    /// reserved and reconciles the outcome later.
+    /// Asks the mint to answer at once (NUT-05 `Prefer: respond-async`)
+    /// instead of holding the request open while the payment routes, then
+    /// waits up to [`MELT_WAIT`] for the final state. If the payment is still
+    /// in flight after that, returns `paid: false` and the ecash stays
+    /// pending; nothing keeps waiting on it. Call
+    /// [`SabiCashu::melt_status`] for this quote, or [`SabiCashu::recover`],
+    /// later to settle it. If the app is killed or loses its connection
+    /// during the melt, `recover` finishes or rolls it back on the next start.
     pub async fn melt(&self, quote_id: &str) -> Result<MeltResult, CashuError> {
         let quote_id = require_quote_id(quote_id)?;
         let prepared = self
@@ -530,16 +632,40 @@ impl SabiCashu {
             .prepare_melt(quote_id, HashMap::new())
             .await
             .map_err(|e| map_cdk_error(e, Op::Melt))?;
-        let finalized = prepared
-            .confirm()
+        let amount_sats = u64::from(prepared.quote().amount);
+        let outcome = prepared
+            .confirm_prefer_async()
             .await
             .map_err(|e| map_cdk_error(e, Op::Melt))?;
-        Ok(MeltResult {
-            paid: finalized.state() == MeltQuoteState::Paid,
-            amount_sats: u64::from(finalized.amount()),
-            fee_paid_sats: u64::from(finalized.fee_paid()),
-            preimage: finalized.payment_proof().map(str::to_owned),
-        })
+        match outcome {
+            MeltOutcome::Paid(finalized) => Ok(MeltResult {
+                paid: finalized.state() == MeltQuoteState::Paid,
+                amount_sats: u64::from(finalized.amount()),
+                fee_paid_sats: u64::from(finalized.fee_paid()),
+                preimage: finalized.payment_proof().map(str::to_owned),
+            }),
+            MeltOutcome::Pending(pending) => {
+                match tokio::time::timeout(MELT_WAIT, pending.into_future()).await {
+                    Ok(finalized) => {
+                        let finalized = finalized.map_err(|e| map_cdk_error(e, Op::Melt))?;
+                        Ok(MeltResult {
+                            paid: finalized.state() == MeltQuoteState::Paid,
+                            amount_sats: u64::from(finalized.amount()),
+                            fee_paid_sats: u64::from(finalized.fee_paid()),
+                            preimage: finalized.payment_proof().map(str::to_owned),
+                        })
+                    }
+                    // Giving up the wait keeps the melt's saga in the
+                    // database, which `melt_status` and `recover` pick up.
+                    Err(_) => Ok(MeltResult {
+                        paid: false,
+                        amount_sats,
+                        fee_paid_sats: 0,
+                        preimage: None,
+                    }),
+                }
+            }
+        }
     }
 
     /// Recover ecash from the mint using the seed (NUT-09 restore over NUT-13

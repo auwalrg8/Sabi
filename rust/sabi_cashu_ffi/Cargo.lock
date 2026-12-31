@@ -2099,6 +2099,7 @@ dependencies = [
  "cdk",
  "cdk-sqlite",
  "getrandom 0.2.17",
+ "tokio",
  "zeroize",
 ]
 

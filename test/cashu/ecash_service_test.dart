@@ -464,11 +464,136 @@ void main() {
     test('melting more than the balance fails without history', () async {
       final h = EcashHarness();
       final quote = await h.service.meltQuote('lnbc10u1x');
-      expect(
+      await expectLater(
         h.service.melt(quote),
         throwsCode(CashuErrorCode.insufficientBalance),
       );
       expect(await h.service.history(), isEmpty);
+    });
+  });
+
+  group('crash recovery (#121)', () {
+    Future<(EcashHarness, MeltQuote)> funded() async {
+      final h = EcashHarness();
+      await h.service.mintFromLightning(5000);
+      final invoice = await h.service.withdrawInvoice(1000);
+      return (h, await h.service.meltQuote(invoice));
+    }
+
+    test('a melt is recorded with its quote id before paying', () async {
+      final (h, quote) = await funded();
+      h.wallet.interruptNextMelt = true;
+      await expectLater(
+        h.service.melt(quote),
+        throwsCode(CashuErrorCode.network),
+      );
+      final entry = (await h.service.history()).first;
+      expect(entry.type, EcashTxType.melt);
+      expect(entry.status, EcashTxStatus.pending);
+      expect(entry.quoteId, quote.id);
+      expect(entry.note, contains('Outcome unknown'));
+      expect(await h.service.unsettledBalance(), 1000);
+    });
+
+    test('recovery settles an interrupted melt that was paid', () async {
+      final (h, quote) = await funded();
+      h.wallet.interruptNextMelt = true;
+      await expectLater(h.service.melt(quote), throwsA(anything));
+      h.wallet.pendingMeltsResolveTo = MeltState.paid;
+
+      final report = await h.service.recoverIncomplete();
+      expect(report.recovered, 1);
+      final entry = (await h.service.history()).first;
+      expect(entry.status, EcashTxStatus.completed);
+      expect(await h.service.balance(), 4000);
+      expect(await h.service.unsettledBalance(), 0);
+    });
+
+    test('a melt that failed is marked failed and the ecash returns', () async {
+      final (h, quote) = await funded();
+      h.wallet.interruptNextMelt = true;
+      await expectLater(h.service.melt(quote), throwsA(anything));
+      h.wallet.pendingMeltsResolveTo = MeltState.failed;
+
+      await h.service.recoverIncomplete();
+      final entry = (await h.service.history()).first;
+      expect(entry.status, EcashTxStatus.failed);
+      expect(entry.note, contains('returned'));
+      expect(await h.service.balance(), 5000);
+    });
+
+    test('a melt the mint is still paying stays pending', () async {
+      final (h, quote) = await funded();
+      h.wallet.nextMeltPending = true;
+      final result = await h.service.melt(quote);
+      expect(result.paid, isFalse);
+      expect(await h.service.unsettledBalance(), 1000);
+
+      final report = await h.service.recoverIncomplete();
+      expect(report.skipped, 1);
+      expect((await h.service.history()).first.status, EcashTxStatus.pending);
+
+      h.wallet.pendingMeltsResolveTo = MeltState.paid;
+      await h.service.recoverIncomplete();
+      expect((await h.service.history()).first.status, EcashTxStatus.completed);
+    });
+
+    test('recovery runs at every mint in the list', () async {
+      final h = EcashHarness();
+      final other = h.opener.walletFor(testMintUrl)..reservedSats = 50;
+      expect(await h.service.unsettledBalance(), 50);
+
+      final report = await h.service.recoverIncomplete();
+      expect(report.compensated, 1);
+      expect(h.wallet.recoverCalls, 1);
+      expect(other.recoverCalls, 1);
+      expect(await other.balance(), 50);
+      expect(await h.service.unsettledBalance(), 0);
+    });
+
+    test('an unreachable mint does not throw and is retried', () async {
+      final h = EcashHarness();
+      h.wallet
+        ..reservedSats = 30
+        ..failRecover = true;
+      final report = await h.service.recoverIncomplete();
+      expect(report.compensated, 0);
+      expect(await h.service.unsettledBalance(), 30);
+
+      h.wallet.failRecover = false;
+      await h.service.recoverIncomplete();
+      expect(await h.service.unsettledBalance(), 0);
+      expect(await h.service.balance(), 30);
+    });
+
+    test('concurrent calls share one run', () async {
+      final h = EcashHarness();
+      await Future.wait([
+        h.service.recoverIncomplete(),
+        h.service.recoverIncomplete(),
+      ]);
+      expect(h.wallet.recoverCalls, 1);
+      await h.service.recoverIncomplete();
+      expect(h.wallet.recoverCalls, 2);
+    });
+
+    test('a mint with ecash still being settled cannot be removed', () async {
+      final h = EcashHarness();
+      h.opener.walletFor(testMintUrl).reservedSats = 20;
+      await expectLater(
+        h.service.removeMint(testMintUrl, confirmed: true),
+        throwsA(
+          isA<EcashUserException>().having(
+            (e) => e.message,
+            'message',
+            contains('still being settled'),
+          ),
+        ),
+      );
+      expect(h.service.mintList.contains(testMintUrl), isTrue);
+      final balances = await h.service.mintBalances();
+      final test = balances.firstWhere((b) => b.mint.url == testMintUrl);
+      expect(test.unsettledSats, 20);
     });
   });
 
