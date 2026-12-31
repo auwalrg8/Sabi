@@ -389,18 +389,54 @@ class NostrProfileService {
     return c.isEmpty || c.endsWith('@sabiwallet.xyz');
   }
 
+  /// Relays that must confirm (EOSE, no event) that a key has no profile
+  /// before a first profile is published for it.
+  static const int minRelaysConfirmingNoProfile = 3;
+
+  /// Whether a key with this many relays confirming "no profile" out of
+  /// [asked] may get a first profile published.
+  static bool noProfileConfirmed(int responded, int asked) =>
+      asked > 0 && responded >= minRelaysConfirmingNoProfile;
+
+  /// True only when enough relays answered (EOSE) and none has a profile
+  /// for [pubkey]. False when relays are unreachable or slow: then we don't
+  /// know, and must not publish over a profile we could not see.
+  Future<bool> _confirmedNoProfile(String pubkey) async {
+    var responded = 0;
+    var asked = 0;
+    final events = await _relayPool.fetch(
+      filter: {
+        'kinds': [0],
+        'authors': [pubkey],
+        'limit': 1,
+      },
+      timeoutSeconds: 8,
+      maxEvents: 1,
+      waitForEose: true,
+      onDone: (r, a) {
+        responded = r;
+        asked = a;
+      },
+    );
+    return events.isEmpty && noProfileConfirmed(responded, asked);
+  }
+
   /// Publishes [address] as the profile's Lightning address when
-  /// [shouldAdoptLightningAddress] says so. Builds only on the profile just
-  /// fetched from relays: offline, or with no published profile yet, it does
-  /// nothing, so a near-empty local profile never overwrites a real one.
-  /// Returns true when it published. Never throws.
+  /// [shouldAdoptLightningAddress] says so. Builds on the profile just
+  /// fetched from relays. A key with no profile yet (a new identity) gets a
+  /// first profile with the address, but only when several relays confirm
+  /// there is none, so a profile we failed to fetch is never overwritten.
+  /// Offline it does nothing. Returns true when it published. Never throws.
   Future<bool> adoptLightningAddress(String address) async {
     try {
       await init();
       final pubkey = _hexPublicKey;
       if (_hexPrivateKey == null || pubkey == null) return false;
       final fetched = await fetchProfile(pubkey);
-      if (fetched == null) return false;
+      if (fetched == null) {
+        if (!await _confirmedNoProfile(pubkey)) return false;
+        return await updateProfile(lud16: address);
+      }
       if (!shouldAdoptLightningAddress(fetched.lud16, address)) return false;
       _currentProfile = fetched;
       return await updateProfile(lud16: address);

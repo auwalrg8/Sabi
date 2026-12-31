@@ -33,7 +33,9 @@ class _BackupRecoveryScreenState extends ConsumerState<BackupRecoveryScreen> {
   }
 
   /// Re-read the status after returning from the backup flow.
-  void _refresh() => setState(() => _status = _storage.getBackupStatus());
+  void _refresh() => setState(() {
+    _status = _storage.getBackupStatus();
+  });
 
   Future<void> _startBackup() async {
     await Navigator.push(

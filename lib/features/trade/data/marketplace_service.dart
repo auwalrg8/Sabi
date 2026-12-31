@@ -14,7 +14,7 @@ const List<String> kMarketplaceRelays = [
   'wss://relay.damus.io',
   'wss://nos.lol',
   'wss://relay.primal.net',
-  'wss://relay.nostr.band',
+  'wss://relay.snort.social', // replaced relay.nostr.band (down, Dec 2026)
 ];
 
 /// NIP-09 deletion request kind.

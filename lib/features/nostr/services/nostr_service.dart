@@ -43,17 +43,15 @@ class NostrService {
     'wss://relay.damus.io', // Most popular, high traffic
     'wss://nos.lol', // Best overall - fast, broad coverage
     'wss://relay.primal.net', // High traffic, reliable, good for discovery
-    'wss://relay.nostr.band', // Excellent for search and discovery
     'wss://nostr.wine', // Premium, low spam, fast
     // Tier 2: High-quality international relays
     'wss://relay.snort.social', // Great for discovery, Snort app
     'wss://nostr.mom', // Fast, excellent for global feed
-    'wss://relay.nostr.bg', // Solid international coverage
     'wss://eden.nostr.land', // Clean, active
     'wss://purplepag.es', // Good for profile discovery
     // Tier 3: Specialized/backup relays
-    'wss://relay.nostriches.org', // Good for bitcoiners
-    'wss://relay.f7z.io', // High uptime backup
+    // relay.nostr.band, relay.nostr.bg, relay.nostriches.org and
+    // relay.f7z.io were removed (down when checked, 31 Dec 2026).
   ];
 
   // Key for storing cached follows
@@ -2174,7 +2172,6 @@ class NostrService {
       // Use multiple NIP-50 capable relays with shorter timeout
       final rawEvents = await NostrRelayClient.fetchEvents(
         relayUrls: [
-          'wss://relay.nostr.band',
           'wss://search.nos.today',
           'wss://nostr.wine',
         ],
@@ -2310,7 +2307,6 @@ class NostrService {
 
       final rawEvents = await NostrRelayClient.fetchEvents(
         relayUrls: [
-          'wss://relay.nostr.band',
           'wss://search.nos.today',
           'wss://nostr.wine',
         ],

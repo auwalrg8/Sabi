@@ -36,6 +36,10 @@ final ecashBalanceProvider = FutureProvider<int?>((ref) async {
   if (!ref.watch(ecashAvailableProvider)) return null;
   try {
     final service = await ref.watch(ecashServiceProvider.future);
+    // Re-read after anything changes the balance, also work that finished
+    // in the background (a move to the recovery phrase, a restore).
+    final sub = service.changes.listen((_) => ref.invalidateSelf());
+    ref.onDispose(sub.cancel);
     return await service.totalBalance();
   } catch (e) {
     LoggerService.warn('Ecash balance unavailable: ${e.runtimeType}');

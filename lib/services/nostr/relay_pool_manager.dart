@@ -617,7 +617,11 @@ class RelayPoolManager {
   /// Comprehensive relay list (55+ relays) for maximum DM coverage
   /// Organized by tier for intelligent connection management
   /// Curated list of reliable, high-performance relays
-  /// Reduced from 55+ to 20 to avoid rate limiting
+  /// Reduced from 55+ to 20 to avoid rate limiting. Checked 31 Dec 2026
+  /// from two networks: relay.nostr.band, nostr.fmt.wiz.biz,
+  /// nostr-pub.wellorder.net, relay.nostr.ch and nostr.swiss were down (no
+  /// DNS, 503 or timeout) and are removed: retrying them every 30 s only
+  /// cost battery and log noise.
   static const List<String> primalRelays = [
     // ========== TIER 1: Core High-Performance Relays ==========
     'wss://relay.primal.net', // Primal's main relay - excellent uptime
@@ -625,21 +629,16 @@ class RelayPoolManager {
     'wss://relay.snort.social', // Snort relay - high performance
     'wss://nos.lol', // Fast and reliable
     'wss://nostr.wine', // Premium relay
-    'wss://relay.nostr.band', // Good for discovery
     'wss://purplepag.es', // NIP-65 discovery relay
     // ========== TIER 2: Popular Relays ==========
     'wss://nostr.oxtr.dev', // Reliable community relay
     'wss://eden.nostr.land', // Good performance
     'wss://nostr.bitcoiner.social', // Bitcoin-focused
     'wss://offchain.pub', // Reliable
-    'wss://nostr.fmt.wiz.biz', // Long-running relay
     // ========== TIER 3: DM & Inbox Relays ==========
     'wss://inbox.nostr.wine', // DM-focused (requires NIP-42 for some)
     'wss://nostr.land', // Good for DMs
-    'wss://nostr-pub.wellorder.net', // Reliable fallback
     // ========== TIER 4: Regional Diversity ==========
-    'wss://relay.nostr.ch', // Europe
-    'wss://nostr.swiss', // Europe
     'wss://relay.nostr.wirednet.jp', // Asia
     'wss://nostr.einundzwanzig.space', // German community
   ];
@@ -821,6 +820,11 @@ class RelayPoolManager {
   ///
   /// [auth] opts into NIP-42 authentication (see
   /// [RelayConnection.subscribe]), only on the relays in [relayUrls].
+  ///
+  /// [onDone] receives how many relays responded and how many were asked
+  /// (with [waitForEose], "responded" means sent EOSE: a relay that
+  /// confirmed it has nothing more). Lets a caller tell "no such event"
+  /// from "no relay answered".
   Future<List<NostrEvent>> fetch({
     required Map<String, dynamic> filter,
     int timeoutSeconds = 8,
@@ -830,6 +834,7 @@ class RelayPoolManager {
     List<String>? relayUrls,
     bool waitForEose = false,
     RelayAuthSigner? auth,
+    void Function(int responded, int asked)? onDone,
   }) async {
     final events = <String, NostrEvent>{};
     final completer = Completer<List<NostrEvent>>();
@@ -842,6 +847,7 @@ class RelayPoolManager {
 
     if (targetRelays == 0) {
       LoggerService.warn('No connected relays for fetch');
+      onDone?.call(0, 0);
       return [];
     }
 
@@ -921,6 +927,7 @@ class RelayPoolManager {
     // Clean up subscriptions
     unsubscribeAll(subscriptions);
 
+    onDone?.call(relaysResponded, targetRelays);
     return result;
   }
 

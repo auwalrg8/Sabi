@@ -501,7 +501,7 @@ class _NostrKeysCard extends StatelessWidget {
           ],
           SizedBox(height: 14.h),
           SabiButton(
-            label: 'Manage keys',
+            label: 'Manage or import keys',
             icon: Iconsax.key,
             secondary: true,
             onPressed: onManage,
