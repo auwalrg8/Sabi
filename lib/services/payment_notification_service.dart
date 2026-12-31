@@ -66,7 +66,9 @@ class LocalNotificationService {
             importance: Importance.max,
             priority: Priority.high,
             enableVibration: true,
-            sound: RawResourceAndroidNotificationSound('notification'),
+            // System default sound: the app ships no custom sound file, and
+            // naming one that is missing makes Android refuse to show the
+            // notification (PlatformException invalid_sound).
             playSound: true,
           );
 
@@ -74,7 +76,6 @@ class LocalNotificationService {
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
-        sound: 'notification.caf',
       );
 
       const NotificationDetails details = NotificationDetails(
@@ -134,7 +135,7 @@ class PaymentNotificationSync {
       // Subscribe to payment stream
       _paymentStreamSubscription = BreezSparkService.paymentStream.listen(
         (payment) async {
-          await _handlePaymentReceived(payment);
+          await _handlePayment(payment);
         },
         onError: (error) {
           LoggerService.error('Payment stream error: $error');
@@ -157,29 +158,41 @@ class PaymentNotificationSync {
     }
   }
 
-  /// Handle incoming payment
-  static Future<void> _handlePaymentReceived(dynamic payment) async {
-    try {
-      LoggerService.debug('\ud83c\udf89 Payment received');
+  /// The OS push for [payment], or null when there should be none:
+  /// only money coming in raises a push. A payment the user just sent is
+  /// already confirmed on screen, so it only goes to the notification list.
+  @visibleForTesting
+  static ({String title, String body})? pushFor(PaymentRecord payment) {
+    if (!payment.isIncoming) return null;
+    final sats = payment.amountSats;
+    return (
+      title: 'Payment received',
+      body:
+          sats > 0
+              ? 'You received $sats ${sats == 1 ? 'sat' : 'sats'}'
+              : 'You received a payment',
+    );
+  }
 
-      // 1. Add to notification center
+  /// Records [payment] in the notification list (sent or received, with
+  /// its amount) and raises an OS push for incoming payments. This is the
+  /// only place payment notifications are added, so each appears once.
+  static Future<void> _handlePayment(PaymentRecord payment) async {
+    try {
       await NotificationService.addPaymentNotification(
-        isInbound: true,
-        amountSats: 0,
-        description: null,
+        isInbound: payment.isIncoming,
+        amountSats: payment.amountSats,
+        description: payment.description.isEmpty ? null : payment.description,
       );
 
-      // 2. Show local push notification (OS-level)
-      if (true) {
+      final push = pushFor(payment);
+      if (push != null) {
         await LocalNotificationService.showPaymentNotification(
-          title: '\u20a6 Payment Received!',
-          body: 'You received a payment',
-          notificationId: 'payment_notification',
-          payload: null,
+          title: push.title,
+          body: push.body,
+          notificationId: 'payment_${payment.id}',
         );
       }
-
-      LoggerService.info('Payment notification processed');
     } catch (e) {
       LoggerService.error('Error handling payment notification: $e');
     }
