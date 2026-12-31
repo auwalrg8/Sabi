@@ -37,6 +37,24 @@ enum ReceiveEntry {
   bitcoin,
 }
 
+/// Whether [payment] pays the invoice shown on the Receive screen: an
+/// incoming payment for that exact invoice or, when the SDK's record does
+/// not carry the invoice, an incoming payment of the invoice's amount
+/// ([invoiceSats] is null for USDB invoices, which only match by invoice).
+@visibleForTesting
+bool paymentPaysInvoice(
+  PaymentRecord payment, {
+  required String bolt11,
+  required int? invoiceSats,
+}) {
+  if (!payment.isIncoming) return false;
+  final paid = payment.bolt11?.trim().toLowerCase();
+  if (paid != null && paid.isNotEmpty) {
+    return paid == bolt11.trim().toLowerCase();
+  }
+  return invoiceSats != null && payment.amountSats == invoiceSats;
+}
+
 class ReceiveScreen extends ConsumerStatefulWidget {
   const ReceiveScreen({
     super.key,
@@ -68,6 +86,9 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
   final TextEditingController _descriptionController = TextEditingController();
   String? _bolt11;
   String? _invoiceLabel;
+  int? _invoiceSats; // null for USDB invoices
+  bool _invoicePaid = false;
+  StreamSubscription<PaymentRecord>? _paidSub;
   bool _creating = false;
   UserProfile? _userProfile;
 
@@ -97,6 +118,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
       initialIndex: bitcoin ? 1 : 0,
     );
     _tabController.addListener(_onTabChanged);
+    _paidSub = BreezSparkService.paymentStream.listen(_onPayment);
     _loadUserProfile();
     _loadLightningAddress();
     if (bitcoin) _loadBitcoinAddress();
@@ -195,6 +217,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
 
   @override
   void dispose() {
+    _paidSub?.cancel();
     _claimTimer?.cancel();
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
@@ -339,38 +362,94 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
     );
   }
 
-  /// A created invoice: QR, copy / share, and a way to start over.
+  /// Marks the shown invoice paid when its payment arrives, so the screen
+  /// does not keep offering an invoice that can no longer be used.
+  void _onPayment(PaymentRecord payment) {
+    final invoice = _bolt11;
+    if (!mounted || invoice == null || _invoicePaid) return;
+    if (!paymentPaysInvoice(
+      payment,
+      bolt11: invoice,
+      invoiceSats: _invoiceSats,
+    )) {
+      return;
+    }
+    setState(() => _invoicePaid = true);
+  }
+
+  void _clearInvoice() {
+    _bolt11 = null;
+    _invoiceLabel = null;
+    _invoiceSats = null;
+    _invoicePaid = false;
+  }
+
+  /// Shown in place of the QR once the invoice is paid.
+  Widget _paidCard() {
+    return Container(
+      key: const ValueKey('receive_invoice_paid'),
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(vertical: 36.h, horizontal: 20.w),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20.r),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Iconsax.tick_circle5,
+            size: 72.sp,
+            color: AppColors.statusSuccess,
+          ),
+          SizedBox(height: 14.h),
+          Text(
+            'Paid · ${_invoiceLabel ?? ''}',
+            textAlign: TextAlign.center,
+            style: AppText.title.copyWith(fontSize: 18.sp),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            'This invoice has been paid. The sats are in your balance.',
+            textAlign: TextAlign.center,
+            style: AppText.caption,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A created invoice: QR, copy / share, and a way to start over. Once
+  /// paid, the QR and share options give way to a "Paid" card.
   Widget _buildInvoiceView() {
     final invoice = _bolt11!;
     return ListView(
       key: const ValueKey('receive_invoice_view'),
       padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 28.h),
       children: [
-        _qrCard(invoice, 'Invoice', ''),
-        SizedBox(height: 18.h),
-        _ShareBlock(
-          title: 'Invoice · ${_invoiceLabel ?? ''}',
-          subtitle: 'One-time invoice. Expires if unpaid.',
-          value: invoice,
-          onCopy: () => sabiCopy(context, invoice, 'Invoice'),
-          onShare: () => _share(invoice),
-        ),
+        if (_invoicePaid)
+          _paidCard()
+        else ...[
+          _qrCard(invoice, 'Invoice', ''),
+          SizedBox(height: 18.h),
+          _ShareBlock(
+            title: 'Invoice · ${_invoiceLabel ?? ''}',
+            subtitle: 'One-time invoice. Expires if unpaid.',
+            value: invoice,
+            onCopy: () => sabiCopy(context, invoice, 'Invoice'),
+            onShare: () => _share(invoice),
+          ),
+        ],
         SizedBox(height: 18.h),
         SabiSecondaryButton(
           label: 'New amount',
           icon: Iconsax.receipt_add,
-          onPressed:
-              () => setState(() {
-                _bolt11 = null;
-                _invoiceLabel = null;
-              }),
+          onPressed: () => setState(_clearInvoice),
         ),
         SizedBox(height: 6.h),
         TextButton.icon(
           onPressed:
               () => setState(() {
-                _bolt11 = null;
-                _invoiceLabel = null;
+                _clearInvoice();
                 _showAddress = true;
               }),
           icon: Icon(Iconsax.flash_1, size: 16.sp),
@@ -588,6 +667,9 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
       setState(() {
         _bolt11 = result;
         _invoiceLabel = label;
+        _invoiceSats =
+            _receiveUnit == ReceiveUnit.sats ? satsToCreate : null;
+        _invoicePaid = false;
       });
     } catch (e) {
       if (!mounted) return;

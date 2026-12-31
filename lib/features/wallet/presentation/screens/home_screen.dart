@@ -271,12 +271,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Refresh balance to show confetti
         ref.read(balanceNotifierProvider.notifier).refresh();
 
-        // Add to notification service
-        NotificationService.addPaymentNotification(
-          isInbound: true,
-          amountSats: payment.amountSats,
-          description: payment.description,
-        );
+        // The notification list entry and OS push come from
+        // PaymentNotificationSync, so they are not added here too.
 
         // Show payment received screen with animation
         if (mounted) {
@@ -323,12 +319,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Refresh balance to show confetti
         ref.read(balanceNotifierProvider.notifier).refresh();
 
-        // Add to notification service
-        NotificationService.addPaymentNotification(
-          isInbound: payment.inbound,
-          amountSats: payment.amountSats,
-          description: payment.description,
-        );
+        // Notification list entries come from PaymentNotificationSync.
 
         // Show payment received screen with animation
         if (mounted) {
