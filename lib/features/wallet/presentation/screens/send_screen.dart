@@ -1476,7 +1476,21 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           children: [
             const SabiToneIcon(icon: Iconsax.warning_2, tone: SabiTone.red),
             SizedBox(width: 12.w),
-            Expanded(child: Text('Could not load fees', style: AppText.title)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Could not load fees', style: AppText.title),
+                  SizedBox(height: 4.h),
+                  // Why: e.g. not enough balance, or below the minimum.
+                  Text(
+                    _bitcoinFeeError!,
+                    key: const ValueKey('bitcoin_fee_error'),
+                    style: AppText.caption,
+                  ),
+                ],
+              ),
+            ),
             TextButton(
               onPressed: () => _prepareBitcoinPayment(_amountSats()),
               child: const Text('Retry'),

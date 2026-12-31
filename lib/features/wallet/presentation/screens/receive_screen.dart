@@ -761,7 +761,8 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen>
               _infoRow(Iconsax.repeat, 'This address is reusable.'),
               _infoRow(
                 Iconsax.clock,
-                'Deposits need at least 1 confirmation.',
+                'Deposits are claimed after 3 confirmations '
+                    '(about 30 minutes).',
               ),
               _infoRow(
                 Iconsax.wallet_check,
