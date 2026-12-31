@@ -26,6 +26,20 @@ bool isMintAllowed({
 String generateMnemonic() =>
     RustLib.instance.api.crateApiEcashGenerateMnemonic();
 
+/// The ecash phrase for the main wallet phrase (BIP-85, 12 words, index 0):
+/// one-way, the same on every device. Put it straight into secure storage.
+String deriveEcashMnemonic({required String mainMnemonic}) => RustLib
+    .instance
+    .api
+    .crateApiEcashDeriveEcashMnemonic(mainMnemonic: mainMnemonic);
+
+/// The Nostr secret key (64 hex) of an ecash phrase (NIP-06): the key behind
+/// the wallet's Lightning address. Put it straight into secure storage.
+String deriveNostrSecretHex({required String ecashMnemonic}) => RustLib
+    .instance
+    .api
+    .crateApiEcashDeriveNostrSecretHex(ecashMnemonic: ecashMnemonic);
+
 /// Decode a `cashuA`/`cashuB` token offline. `mint_allowed` is checked
 /// against `allowed_mints`. Throws `invalidToken` for garbage or non-sat
 /// tokens.
@@ -46,12 +60,21 @@ abstract class EcashWallet implements RustOpaqueInterface {
 
   Future<EcashMintQuote> checkMintQuote({required String quoteId});
 
+  /// Mint the ecash paid to the Lightning address into this wallet's mint
+  /// and return the sats added (0 if none). The first call also points
+  /// npubx.cash at this mint and turns on NUT-20 quote locking.
+  Future<BigInt> claimLightningAddress();
+
   /// A wallet for another mint sharing this wallet's key and database
   /// (balances stay per mint). Refuses any mint not in `allowed_mints`.
   EcashWallet forMint({
     required String mintUrl,
     required List<String> allowedMints,
   });
+
+  /// The wallet's Lightning address, `<npub>@npubx.cash`. Derived from the
+  /// ecash seed; the same on every mint. Does not contact anything.
+  String lightningAddress();
 
   Future<EcashMeltResult> melt({required String quoteId});
 
@@ -66,6 +89,10 @@ abstract class EcashWallet implements RustOpaqueInterface {
   Future<EcashMintQuote> mintQuote({required BigInt amountSats});
 
   String get mintUrl;
+
+  /// Move all spendable ecash at this mint into `target` (same mint, other
+  /// seed) in one swap. Returns the sats `target` received (0 if none).
+  Future<BigInt> moveAllTo({required EcashWallet target});
 
   /// Open (or create) the wallet in the SQLite file `db_path`. Refuses any
   /// mint not in `allowed_mints` with code `mintNotAllowed`.

@@ -166,6 +166,33 @@ class CdkCashuWallet implements CashuWallet {
     expiry: _expiry(q.expiryUnix),
   );
 
+  @override
+  Future<int> restore() =>
+      _guard(() async => (await _wallet.restore()).toInt());
+
+  @override
+  Future<int> moveAllTo(CashuWallet target) {
+    if (target is! CdkCashuWallet) {
+      throw ArgumentError.value(target, 'target', 'not a CDK wallet');
+    }
+    return _guard(
+      () async => (await _wallet.moveAllTo(target: target._wallet)).toInt(),
+    );
+  }
+
+  @override
+  String lightningAddress() {
+    try {
+      return _wallet.lightningAddress();
+    } on ffi.EcashError catch (e) {
+      throw mapEcashError(e);
+    }
+  }
+
+  @override
+  Future<int> claimLightningAddress() =>
+      _guard(() async => (await _wallet.claimLightningAddress()).toInt());
+
   static Future<T> _guard<T>(Future<T> Function() body) async {
     try {
       return await body();

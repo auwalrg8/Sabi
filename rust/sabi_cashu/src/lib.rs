@@ -43,11 +43,12 @@
 //!
 //! ## Secrets
 //!
-//! The ecash seed comes from a **separate** BIP-39 mnemonic generated for the
-//! beta ([`generate_beta_mnemonic`]) and kept in secure storage, never from
-//! the main Breez wallet mnemonic (spec section 12 point 12, A4). This crate
-//! has, by design, no way to derive a seed from the main wallet seed; that
-//! would need a written security review first. Proof secrets are derived
+//! The ecash seed is a BIP-39 mnemonic kept in secure storage. New wallets
+//! derive it one-way from the main wallet phrase with BIP-85
+//! ([`derive_ecash_mnemonic`]; review in `docs/ONE_RECOVERY_PHRASE.md`), so
+//! the main phrase is the only backup. Wallets made before that keep their
+//! separate random phrase ([`generate_beta_mnemonic`]) until the app moves
+//! their ecash. The main seed itself never reaches CDK. Proof secrets are derived
 //! deterministically from the seed (NUT-13), so [`SabiCashu::restore`]
 //! (NUT-09) can recover ecash into a fresh database.
 //!
@@ -63,6 +64,7 @@
     clippy::indexing_slicing
 )]
 
+mod derive;
 mod error;
 mod mnemonic;
 mod types;
@@ -80,6 +82,7 @@ use cdk::wallet::{MeltOutcome, ReceiveOptions, SendOptions, Wallet, WalletBuilde
 use cdk_sqlite::WalletSqliteDatabase;
 use zeroize::Zeroizing;
 
+pub use derive::{ECASH_BIP85_INDEX, derive_ecash_mnemonic, derive_nostr_secret_hex};
 pub use error::{CashuError, CashuErrorCode};
 pub use mnemonic::{BETA_MNEMONIC_WORDS, BetaMnemonic, generate_beta_mnemonic};
 pub use types::{
@@ -97,6 +100,12 @@ pub const SEED_LEN: usize = 64;
 /// Week 1 of `docs/SAKO_SPEC.md` uses only this mint. Third-party mints for a
 /// real beta are not chosen yet (spec open question 5).
 pub const DEFAULT_MINT_URL: &str = "https://testnut.cashudevkit.org";
+
+/// NpubCash server behind the wallet's Lightning address.
+pub const NPUBCASH_URL: &str = "https://npubx.cash";
+
+/// Domain of the wallet's Lightning address (`<npub>@npubx.cash`).
+pub const NPUBCASH_DOMAIN: &str = "npubx.cash";
 
 /// Normalise a mint URL for allow-list comparison: trim whitespace and
 /// trailing `/`, ignore ASCII case.
@@ -683,6 +692,86 @@ impl SabiCashu {
             .map_err(|e| map_cdk_error(e, Op::Restore))?;
         Ok(u64::from(restored.unspent))
     }
+
+    /// Move all spendable ecash at this mint into `target`: a wallet for the
+    /// same mint with another seed (the old random ecash phrase moving to the
+    /// one derived from the main phrase). One swap at the mint; returns the
+    /// sats `target` received after the mint's fee (0 when there was
+    /// nothing).
+    ///
+    /// The moved proofs are then marked spent here. If a previous attempt
+    /// already swapped them at the mint (crash between the swap and saving),
+    /// this cleans them up and returns 0; `target.restore()` recovers what
+    /// the swap issued, from its seed.
+    pub async fn move_all_to(&self, target: &SabiCashu) -> Result<u64, CashuError> {
+        if normalise_mint_url(&self.mint_url) != normalise_mint_url(&target.mint_url) {
+            return Err(CashuError::internal(
+                "move_all_to needs a wallet for the same mint",
+            ));
+        }
+        let proofs = self
+            .wallet
+            .get_unspent_proofs()
+            .await
+            .map_err(|e| map_cdk_error(e, Op::Send))?;
+        if proofs.is_empty() {
+            return Ok(0);
+        }
+        let received = target
+            .wallet
+            .receive_proofs(proofs.clone(), ReceiveOptions::default(), None, None)
+            .await;
+        // Whatever happened, sync the moved proofs' state with the mint.
+        let _ = self.wallet.check_proofs_spent(proofs).await;
+        match received {
+            Ok(amount) => Ok(u64::from(amount)),
+            Err(cdk::Error::TokenAlreadySpent) => Ok(0),
+            Err(e) => Err(map_cdk_error(e, Op::Receive)),
+        }
+    }
+
+    /// The wallet's Lightning address, `<npub>@npubx.cash`.
+    ///
+    /// The npub belongs to a key CDK derives from the ecash seed (NIP-06
+    /// path `m/44'/1237'/0'/0/0`), so the same recovery words always give
+    /// the same address, on every mint. It is not the user's social Nostr
+    /// key. Pure computation: does not contact anything.
+    pub fn lightning_address(&self) -> Result<String, CashuError> {
+        use nostr_sdk::ToBech32;
+        let keys = self
+            .wallet
+            .get_npubcash_keys()
+            .map_err(|e| map_cdk_error(e, Op::LightningAddress))?;
+        let npub = keys
+            .public_key()
+            .to_bech32()
+            .map_err(|e| CashuError::internal(format!("encoding npub: {e}")))?;
+        Ok(format!("{npub}@{NPUBCASH_DOMAIN}"))
+    }
+
+    /// Mint the ecash paid to the Lightning address into this wallet and
+    /// return the sats added (0 when nothing was waiting).
+    ///
+    /// The first call on a wallet object signs in to [`NPUBCASH_URL`], tells
+    /// it to issue future payments at **this wallet's mint**, and turns on
+    /// NUT-20 quote locking, so only this seed can mint them. That fails
+    /// (`Network`) when the server is unreachable or the mint does not
+    /// support NUT-20; call again later. Payments are held by npubx.cash and
+    /// the mint until claimed: custodial.
+    pub async fn claim_lightning_address(&self) -> Result<u64, CashuError> {
+        if !self.wallet.is_npubcash_enabled().await {
+            self.wallet
+                .enable_npubcash(NPUBCASH_URL.to_owned())
+                .await
+                .map_err(|e| map_cdk_error(e, Op::LightningAddress))?;
+        }
+        let minted = self
+            .wallet
+            .claim_npubcash_quotes()
+            .await
+            .map_err(|e| map_cdk_error(e, Op::LightningAddress))?;
+        Ok(u64::from(minted))
+    }
 }
 
 fn require_allowed_mint<S: AsRef<str>>(
@@ -865,6 +954,40 @@ mod tests {
             "http://mint.example.com",
             &["http://mint.example.com"]
         ));
+    }
+
+    #[tokio::test]
+    async fn lightning_address_is_the_seed_npub_at_npubx_cash() {
+        use nostr_sdk::ToBech32;
+        let w = wallet().await;
+        let address = match w.lightning_address() {
+            Ok(a) => a,
+            Err(e) => unreachable!("lightning_address failed: {e}"),
+        };
+        // Independent derivation: CDK's NIP-06 NpubCash key from the seed.
+        let secret = match cdk::wallet::derive_npubcash_secret_key_from_seed(&SEED) {
+            Ok(k) => k,
+            Err(e) => unreachable!("derive failed: {e}"),
+        };
+        let keys = match nostr_sdk::SecretKey::from_slice(&secret.to_secret_bytes()) {
+            Ok(k) => nostr_sdk::Keys::new(k),
+            Err(e) => unreachable!("nostr key failed: {e}"),
+        };
+        let npub = keys.public_key().to_bech32().unwrap_or_default();
+        assert!(npub.starts_with("npub1"), "{npub}");
+        assert_eq!(address, format!("{npub}@npubx.cash"));
+
+        // Same seed, other mint: same address. Other seed: different.
+        let sibling = match w.sibling(USER_MINT) {
+            Ok(s) => s,
+            Err(e) => unreachable!("sibling failed: {e}"),
+        };
+        assert_eq!(sibling.lightning_address().ok(), Some(address.clone()));
+        let other = match SabiCashu::open(":memory:", DEAD_MINT, &[9u8; SEED_LEN]).await {
+            Ok(o) => o,
+            Err(e) => unreachable!("open failed: {e}"),
+        };
+        assert_ne!(other.lightning_address().ok(), Some(address));
     }
 
     #[tokio::test]

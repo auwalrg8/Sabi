@@ -50,6 +50,15 @@ class WalletResetService {
       LoggerService.warn('Reset: local database not deleted: ${e.runtimeType}');
     }
     try {
+      // Ecash wallet databases and activity (the key went with secure
+      // storage; without this a new key would reopen the old files).
+      final support = await getApplicationSupportDirectory();
+      final ecash = Directory('${support.path}/ecash');
+      if (await ecash.exists()) await ecash.delete(recursive: true);
+    } catch (e) {
+      LoggerService.warn('Reset: ecash files not deleted: ${e.runtimeType}');
+    }
+    try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
     } catch (e) {

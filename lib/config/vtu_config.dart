@@ -27,8 +27,13 @@ class VtuConfig {
   /// VTU.ng API password (from local config)
   static String get password => vtu_local.vtuPassword;
 
-  /// Agent's Lightning Address for receiving payments
-  static String get lightningAddress => vtu_local.agentLightningAddress;
+  /// Agent's Lightning address for VTU payments: the Sabi agent's npub at
+  /// npubx.cash. Payments arrive as ecash held by npubx.cash and its mint
+  /// until claimed with that npub's Nostr key. Not secret, so it lives here
+  /// rather than in vtu_config.local.dart (the old sabiwallet.xyz address
+  /// there lapsed with the domain).
+  static const String lightningAddress =
+      'npub1k2t0c8tp5waug8wddaljq33v0k3tscmz0a59s56hgp5txhrusesqjsg4u0@npubx.cash';
 
   /// Markup percentage on VTU prices (agent profit margin)
   static const double markupPercentage = 0.02; // 2%

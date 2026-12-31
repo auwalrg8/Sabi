@@ -908,3 +908,30 @@ async fn recover_settles_a_melt_cut_off_mid_request() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn move_all_to_moves_ecash_to_another_seed_at_the_same_mint() {
+    let url = start_mint().await;
+    let url_b = start_mint().await;
+    let legacy = wallet(&url, &ALICE_SEED).await;
+    let derived = wallet(&url, &BOB_SEED).await;
+    let other_mint = wallet(&url_b, &BOB_SEED).await;
+
+    // Nothing to move yet.
+    assert_eq!(legacy.move_all_to(&derived).await.expect("empty move"), 0);
+
+    fund(&legacy, 300).await;
+    assert!(
+        legacy.move_all_to(&other_mint).await.is_err(),
+        "other mint refused"
+    );
+
+    let moved = legacy.move_all_to(&derived).await.expect("move");
+    assert!(moved > 0 && moved <= 300, "moved {moved}");
+    assert_eq!(legacy.balance().await.expect("balance"), 0);
+    assert_eq!(derived.balance().await.expect("balance"), moved);
+
+    // Moving again is a no-op.
+    assert_eq!(legacy.move_all_to(&derived).await.expect("again"), 0);
+    assert_eq!(derived.balance().await.expect("balance"), moved);
+}

@@ -229,10 +229,6 @@ void main() {
         final stored = await VtuService.getOrder(order.id);
         expect(stored!.status, VtuOrderStatus.completed);
       },
-      skip:
-          VtuConfig.lightningAddress.contains('@')
-              ? false
-              : 'needs agentLightningAddress (CI uses the .example template)',
     );
 
     test('provider failure: order fails and the user is NOT charged', () async {

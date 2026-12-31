@@ -206,6 +206,22 @@ pub fn generate_mnemonic() -> Result<String, EcashError> {
     Ok(m.expose_phrase().to_string())
 }
 
+/// The ecash phrase for the main wallet phrase (BIP-85, 12 words, index 0):
+/// one-way, the same on every device. Put it straight into secure storage.
+#[frb(sync)]
+pub fn derive_ecash_mnemonic(main_mnemonic: String) -> Result<String, EcashError> {
+    let m = sabi_cashu::derive_ecash_mnemonic(&main_mnemonic)?;
+    Ok(m.expose_phrase().to_string())
+}
+
+/// The Nostr secret key (64 hex) of an ecash phrase (NIP-06): the key behind
+/// the wallet's Lightning address. Put it straight into secure storage.
+#[frb(sync)]
+pub fn derive_nostr_secret_hex(ecash_mnemonic: String) -> Result<String, EcashError> {
+    let hex = sabi_cashu::derive_nostr_secret_hex(&ecash_mnemonic)?;
+    Ok(hex.as_str().to_string())
+}
+
 /// What a token claims, read offline (no mint contact, proofs unverified).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EcashTokenSummary {
@@ -340,6 +356,26 @@ impl EcashWallet {
     /// NUT-09 restore from the seed; returns unspent sats recovered.
     pub async fn restore(&self) -> Result<u64, EcashError> {
         Ok(self.inner.restore().await?)
+    }
+
+    /// Move all spendable ecash at this mint into `target` (same mint, other
+    /// seed) in one swap. Returns the sats `target` received (0 if none).
+    pub async fn move_all_to(&self, target: &EcashWallet) -> Result<u64, EcashError> {
+        Ok(self.inner.move_all_to(&target.inner).await?)
+    }
+
+    /// The wallet's Lightning address, `<npub>@npubx.cash`. Derived from the
+    /// ecash seed; the same on every mint. Does not contact anything.
+    #[frb(sync)]
+    pub fn lightning_address(&self) -> Result<String, EcashError> {
+        Ok(self.inner.lightning_address()?)
+    }
+
+    /// Mint the ecash paid to the Lightning address into this wallet's mint
+    /// and return the sats added (0 if none). The first call also points
+    /// npubx.cash at this mint and turns on NUT-20 quote locking.
+    pub async fn claim_lightning_address(&self) -> Result<u64, EcashError> {
+        Ok(self.inner.claim_lightning_address().await?)
     }
 }
 

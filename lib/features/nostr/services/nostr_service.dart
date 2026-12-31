@@ -424,6 +424,19 @@ class NostrService {
     }
   }
 
+  /// Sets the identity from a 32-byte hex secret key (the one derived from
+  /// the recovery phrase, docs/ONE_RECOVERY_PHRASE.md), through
+  /// [importKeys] so both Nostr services and all stored forms stay in sync.
+  /// Never logs the key.
+  static Future<void> importHexKey(String hexPrivKey) async {
+    final nsec = _hexToNsec(hexPrivKey);
+    final npub = nsec == null ? null : getPublicKeyFromNsec(nsec);
+    if (nsec == null || npub == null) {
+      throw ArgumentError('Invalid Nostr key');
+    }
+    await importKeys(nsec: nsec, npub: npub);
+  }
+
   /// Encode hex private key to nsec (bech32)
   static String? _hexToNsec(String hexPrivKey) {
     try {

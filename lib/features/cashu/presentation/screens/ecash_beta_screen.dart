@@ -112,6 +112,44 @@ class _EcashBetaScreenState extends ConsumerState<EcashBetaScreen> {
     void walletReplaced() {
       ref.invalidate(ecashServiceProvider);
       ref.invalidate(ecashRecoveryProvider);
+      ref.invalidate(oneRecoveryPhraseStatusProvider);
+    }
+
+    final phrase = ref.watch(oneRecoveryPhraseStatusProvider).valueOrNull;
+    Future<void> useOnePhrase() async {
+      final ok = await showSabiConfirmSheet(
+        context: context,
+        icon: Iconsax.shield_tick,
+        title: 'Use one recovery phrase',
+        body:
+            'Your ecash moves to keys from your main recovery phrase, so that '
+            'phrase alone brings back your Bitcoin, your Ecash and your '
+            'identity. The mint may take a small fee for the move.\n\n'
+            'Your Lightning address changes to the new one. Payments to the '
+            'old address keep arriving and moving over for 30 days.',
+        confirmLabel: 'Move my Ecash',
+        danger: false,
+      );
+      if (!ok || !context.mounted) return;
+      try {
+        final one = await ref.read(oneRecoveryPhraseProvider.future);
+        await one.switchEcash();
+        walletReplaced();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Moving your Ecash to your recovery phrase. It can take a '
+              'moment.',
+            ),
+          ),
+        );
+      } catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not switch: ${ecashErrorMessage(e)}')),
+        );
+      }
     }
 
     return Scaffold(
@@ -136,6 +174,22 @@ class _EcashBetaScreenState extends ConsumerState<EcashBetaScreen> {
                       service: s,
                       recovery: recovery?.valueOrNull,
                       onWalletReplaced: walletReplaced,
+                      onePhraseNotice:
+                          phrase == null
+                              ? null
+                              : phrase.canSwitchEcash
+                              ? EcashUseOnePhraseCard(onTap: useOnePhrase)
+                              : phrase.legacyPending
+                              ? const SabiNotice(
+                                key: Key('ecash-moving-notice'),
+                                tone: SabiTone.neutral,
+                                message:
+                                    'Your Ecash now uses your main recovery '
+                                    'phrase. Anything left on your old Ecash '
+                                    'words, or paid to your old Lightning '
+                                    'address, moves over by itself.',
+                              )
+                              : null,
                     ),
                 loading:
                     () => Padding(
@@ -188,6 +242,7 @@ class EcashHome extends StatefulWidget {
     required this.service,
     this.recovery,
     this.onWalletReplaced,
+    this.onePhraseNotice,
   });
 
   final EcashService service;
@@ -198,6 +253,9 @@ class EcashHome extends StatefulWidget {
 
   /// Called after a restore replaced the wallet on this device.
   final VoidCallback? onWalletReplaced;
+
+  /// "Use one recovery phrase" card, or the notice while the move runs.
+  final Widget? onePhraseNotice;
 
   @override
   State<EcashHome> createState() => _EcashHomeState();
@@ -372,6 +430,10 @@ class _EcashHomeState extends State<EcashHome> {
         padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 32.h),
         children: [
           const EcashBetaBanner(),
+          if (widget.onePhraseNotice != null) ...[
+            SizedBox(height: 12.h),
+            widget.onePhraseNotice!,
+          ],
           if (widget.recovery != null && _backedUp == false) ...[
             SizedBox(height: 12.h),
             EcashNotBackedUpBanner(onTap: _openBackup),
@@ -616,6 +678,42 @@ class _MenuOption extends StatelessWidget {
         SabiToneIcon(icon: icon, tone: SabiTone.purple),
         SizedBox(width: 12.w),
         Expanded(child: Text(label, style: AppText.title)),
+      ],
+    ),
+  );
+}
+
+/// Offers wallets with separate (older) ecash words the move onto the main
+/// recovery phrase.
+class EcashUseOnePhraseCard extends StatelessWidget {
+  const EcashUseOnePhraseCard({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SabiCard(
+    key: const Key('ecash-use-one-phrase'),
+    onTap: onTap,
+    padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+    child: Row(
+      children: [
+        const SabiToneIcon(icon: Iconsax.shield_tick, tone: SabiTone.green),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Use one recovery phrase', style: AppText.title),
+              SizedBox(height: 2.h),
+              Text(
+                'Move your Ecash to your main recovery phrase, so you only '
+                'need one backup.',
+                style: AppText.caption,
+              ),
+            ],
+          ),
+        ),
+        Icon(Iconsax.arrow_right_3, size: 18.sp, color: AppColors.textMuted),
       ],
     ),
   );

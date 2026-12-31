@@ -72,7 +72,9 @@ crate; the app layer enforces the cap once it is decided.
 
 | Crate | Version | Notes |
 |---|---|---|
-| `cdk` | `=0.18.7` | features: `wallet` only (no `mint`, `nostr`, `bip353`) |
+| `cdk` | `=0.18.7` | features: `wallet`, `npubcash` (Lightning address at npubx.cash; pulls in `nostr-sdk`). No `mint`, `bip353` |
+| `bitcoin` | `0.32` | already in CDK's tree; BIP-32 and HMAC-SHA512 for the BIP-85 ecash phrase |
+| `nostr-sdk` | `0.44.1` | no default features; only to bech32-encode the NpubCash npub (same version CDK uses) |
 | `cdk-sqlite` | `=0.18.7` | features: `wallet` only |
 | `zeroize` | `1` | seed/mnemonic buffers |
 | `bip39` | `=2.2.2` | English only, `zeroize` feature (adds `zeroize_derive 1.5.0` to the lock); same version CDK's tree already locks |
@@ -114,6 +116,11 @@ All methods are `async` (Tokio runtime). Amounts are sats (CDK unit `sat`).
 | `melt(quote_id) -> MeltResult` (waits up to `MELT_WAIT`, 15 s) | `melt` | `prepare_melt` + `confirm_prefer_async` | 05, 08 |
 | `melt_status(quote_id) -> MeltStatus` (`Pending` while CDK holds an unfinished melt saga for it) | `meltStatus` | `check_melt_quote_status` + incomplete sagas | 05 |
 | `restore() -> u64` (unspent sats recovered) | (not in Dart yet) | `restore` | 09, 13 |
+| `move_all_to(target) -> u64` (all unspent proofs to another seed at the same mint, one swap) | `moveAllTo` | `get_unspent_proofs` + `receive_proofs` + `check_proofs_spent` | 03, 07 |
+| `derive_ecash_mnemonic(main) -> BetaMnemonic` (free fn; BIP-85 BIP39 12 words, index 0) | (FFI `deriveEcashMnemonic`) | n/a (BIP-85) | n/a |
+| `derive_nostr_secret_hex(ecash) -> hex` (free fn; NIP-06 of the ecash seed = the Lightning address key) | (FFI `deriveNostrSecretHex`) | `derive_npubcash_secret_key_from_seed` | n/a |
+| `lightning_address() -> String` (`<npub>@npubx.cash`; npub from the seed, NIP-06 path; offline) | `lightningAddress` | `get_npubcash_keys` | n/a |
+| `claim_lightning_address() -> u64` (first call points npubx.cash at this mint and turns on quote locking) | `claimLightningAddress` | `enable_npubcash` + `claim_npubcash_quotes` | 04, 20 |
 
 Return types:
 

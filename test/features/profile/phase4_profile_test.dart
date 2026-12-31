@@ -201,7 +201,7 @@ void main() {
       expect(find.text('US Dollar'), findsOneWidget);
     });
 
-    testWidgets('identity card offers to claim a Lightning address', (
+    testWidgets('identity card offers to get a Lightning address', (
       tester,
     ) async {
       _phoneSize(tester);
@@ -221,11 +221,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Ada'), findsOneWidget);
-      expect(find.text('Claim your Lightning address'), findsOneWidget);
+      expect(find.text('Get your Lightning address'), findsOneWidget);
       expect(find.byKey(const ValueKey('identity_npub')), findsOneWidget);
       expect(find.byTooltip('Copy Nostr public key'), findsOneWidget);
 
-      await tester.tap(find.text('Claim your Lightning address'));
+      await tester.tap(find.text('Get your Lightning address'));
       await tester.pumpAndSettle();
       expect(claimed, 1);
       await tester.tap(find.text('Ada'));
@@ -252,7 +252,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('ada@sabi.app'), findsOneWidget);
       expect(find.byTooltip('Copy Lightning address'), findsOneWidget);
-      expect(find.text('Claim your Lightning address'), findsNothing);
+      expect(find.text('Get your Lightning address'), findsNothing);
     });
   });
 

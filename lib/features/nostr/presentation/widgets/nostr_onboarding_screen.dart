@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:sabi_wallet/features/cashu/data/ecash_bootstrap.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -60,7 +63,16 @@ class _NostrOnboardingScreenState extends State<NostrOnboardingScreen> {
       _error = null;
     });
     try {
-      final keys = await NostrService.generateKeys();
+      // The identity from the recovery phrase (same key as the Lightning
+      // address); a random one only when there is no phrase on this phone.
+      final derived = await ensureDerivedNostrIdentity();
+      final keys =
+          derived
+              ? {
+                'npub': await NostrService.getNpub(),
+                'nsec': await NostrService.getNsec(),
+              }
+              : await NostrService.generateKeys();
       await NostrOnboardingManager.markSetupComplete();
       await NostrOnboardingManager.markIntroSeen();
       if (!mounted) return;

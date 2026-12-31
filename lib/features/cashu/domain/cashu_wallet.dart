@@ -255,4 +255,29 @@ abstract class CashuWallet {
   /// If the mint is still routing it after that, returns `paid: false` and
   /// the ecash stays pending until [meltStatus] or [recover] settles it.
   Future<MeltResult> melt(String quoteId);
+
+  /// Recover this seed's ecash at this mint (NUT-09 over NUT-13). Returns the
+  /// unspent sats found, including any already held.
+  Future<int> restore();
+
+  /// Move all spendable ecash here into [target], a wallet for the same mint
+  /// with another seed (old ecash words to the recovery-phrase ones). One
+  /// swap; returns the sats [target] received after the mint's fee.
+  Future<int> moveAllTo(CashuWallet target);
+
+  /// The wallet's Lightning address, `<npub>@npubx.cash`.
+  ///
+  /// The npub is derived from the ecash recovery words, so it is the same on
+  /// every mint and comes back after a restore. It is not the user's Nostr
+  /// profile key. Does not contact anything.
+  String lightningAddress();
+
+  /// Mint the ecash paid to [lightningAddress] into this wallet. Returns the
+  /// sats added (0 when nothing was waiting).
+  ///
+  /// npubx.cash and the mint hold payments until they are claimed
+  /// (custodial). The first call also points npubx.cash at this wallet's
+  /// mint for future payments. Throws [CashuErrorCode.network] when
+  /// npubx.cash or the mint cannot be reached.
+  Future<int> claimLightningAddress();
 }

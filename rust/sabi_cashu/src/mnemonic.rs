@@ -4,8 +4,9 @@
 //! the ecash seed comes from a **separate generated mnemonic** kept in secure
 //! storage, never from the main Breez wallet mnemonic. This module only
 //! generates and validates such a phrase and turns it into the 64-byte BIP-39
-//! seed. There is deliberately no code that derives anything from the main
-//! wallet seed.
+//! seed. Wallets created since the one-recovery-phrase change derive the
+//! ecash phrase from the main phrase instead (`crate::derive`, BIP-85);
+//! random phrases remain for wallets made before it.
 //!
 //! Seed derivation matches CDK: every place in `cdk`/`cashu` 0.18.7 that
 //! turns a mnemonic into a wallet or mint seed calls
@@ -36,6 +37,12 @@ pub struct BetaMnemonic {
 }
 
 impl BetaMnemonic {
+    pub(crate) fn from_phrase(phrase: String) -> Self {
+        Self {
+            phrase: Zeroizing::new(phrase),
+        }
+    }
+
     /// The space-separated English BIP-39 phrase. Treat it as a secret: never
     /// log it, put it in analytics or crash reports, or store it outside
     /// secure storage.

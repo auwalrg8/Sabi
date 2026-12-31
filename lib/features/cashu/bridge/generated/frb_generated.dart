@@ -66,7 +66,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -267332589;
+  int get rustContentHash => 209200701;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -89,11 +89,17 @@ abstract class RustLibApi extends BaseApi {
     required String quoteId,
   });
 
+  Future<BigInt> crateApiEcashEcashWalletClaimLightningAddress({
+    required EcashWallet that,
+  });
+
   EcashWallet crateApiEcashEcashWalletForMint({
     required EcashWallet that,
     required String mintUrl,
     required List<String> allowedMints,
   });
+
+  String crateApiEcashEcashWalletLightningAddress({required EcashWallet that});
 
   Future<EcashMeltResult> crateApiEcashEcashWalletMelt({
     required EcashWallet that,
@@ -121,6 +127,11 @@ abstract class RustLibApi extends BaseApi {
   });
 
   String crateApiEcashEcashWalletMintUrl({required EcashWallet that});
+
+  Future<BigInt> crateApiEcashEcashWalletMoveAllTo({
+    required EcashWallet that,
+    required EcashWallet target,
+  });
 
   Future<EcashWallet> crateApiEcashEcashWalletOpen({
     required String dbPath,
@@ -157,6 +168,10 @@ abstract class RustLibApi extends BaseApi {
   });
 
   String crateApiEcashDefaultMintUrl();
+
+  String crateApiEcashDeriveEcashMnemonic({required String mainMnemonic});
+
+  String crateApiEcashDeriveNostrSecretHex({required String ecashMnemonic});
 
   String crateApiEcashGenerateMnemonic();
 
@@ -290,6 +305,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<BigInt> crateApiEcashEcashWalletClaimLightningAddress({
+    required EcashWallet that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletClaimLightningAddressConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletClaimLightningAddressConstMeta =>
+      const TaskConstMeta(
+        debugName: "EcashWallet_claim_lightning_address",
+        argNames: ["that"],
+      );
+
+  @override
   EcashWallet crateApiEcashEcashWalletForMint({
     required EcashWallet that,
     required String mintUrl,
@@ -305,7 +356,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(mintUrl, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -326,6 +377,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  String crateApiEcashEcashWalletLightningAddress({required EcashWallet that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletLightningAddressConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletLightningAddressConstMeta =>
+      const TaskConstMeta(
+        debugName: "EcashWallet_lightning_address",
+        argNames: ["that"],
+      );
+
+  @override
   Future<EcashMeltResult> crateApiEcashEcashWalletMelt({
     required EcashWallet that,
     required String quoteId,
@@ -342,7 +422,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 7,
             port: port_,
           );
         },
@@ -380,7 +460,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 8,
             port: port_,
           );
         },
@@ -418,7 +498,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 9,
             port: port_,
           );
         },
@@ -456,7 +536,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 10,
             port: port_,
           );
         },
@@ -494,7 +574,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -525,7 +605,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -542,6 +622,47 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "EcashWallet_mint_url",
         argNames: ["that"],
+      );
+
+  @override
+  Future<BigInt> crateApiEcashEcashWalletMoveAllTo({
+    required EcashWallet that,
+    required EcashWallet target,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEcashWallet(
+            target,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashEcashWalletMoveAllToConstMeta,
+        argValues: [that, target],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashEcashWalletMoveAllToConstMeta =>
+      const TaskConstMeta(
+        debugName: "EcashWallet_move_all_to",
+        argNames: ["that", "target"],
       );
 
   @override
@@ -562,7 +683,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 14,
             port: port_,
           );
         },
@@ -601,7 +722,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 15,
             port: port_,
           );
         },
@@ -637,7 +758,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 16,
             port: port_,
           );
         },
@@ -668,7 +789,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 17,
             port: port_,
           );
         },
@@ -703,7 +824,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 18,
             port: port_,
           );
         },
@@ -743,7 +864,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 19,
             port: port_,
           );
         },
@@ -775,7 +896,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(token, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_ecash_token_summary,
@@ -799,7 +920,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -816,12 +937,64 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "default_mint_url", argNames: []);
 
   @override
+  String crateApiEcashDeriveEcashMnemonic({required String mainMnemonic}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(mainMnemonic, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashDeriveEcashMnemonicConstMeta,
+        argValues: [mainMnemonic],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashDeriveEcashMnemonicConstMeta =>
+      const TaskConstMeta(
+        debugName: "derive_ecash_mnemonic",
+        argNames: ["mainMnemonic"],
+      );
+
+  @override
+  String crateApiEcashDeriveNostrSecretHex({required String ecashMnemonic}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(ecashMnemonic, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_ecash_error,
+        ),
+        constMeta: kCrateApiEcashDeriveNostrSecretHexConstMeta,
+        argValues: [ecashMnemonic],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEcashDeriveNostrSecretHexConstMeta =>
+      const TaskConstMeta(
+        debugName: "derive_nostr_secret_hex",
+        argNames: ["ecashMnemonic"],
+      );
+
+  @override
   String crateApiEcashGenerateMnemonic() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -846,7 +1019,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 25,
             port: port_,
           );
         },
@@ -875,7 +1048,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(mintUrl, serializer);
           sse_encode_list_String(allowedMints, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1612,6 +1785,12 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
       .api
       .crateApiEcashEcashWalletCheckMintQuote(that: this, quoteId: quoteId);
 
+  /// Mint the ecash paid to the Lightning address into this wallet's mint
+  /// and return the sats added (0 if none). The first call also points
+  /// npubx.cash at this mint and turns on NUT-20 quote locking.
+  Future<BigInt> claimLightningAddress() => RustLib.instance.api
+      .crateApiEcashEcashWalletClaimLightningAddress(that: this);
+
   /// A wallet for another mint sharing this wallet's key and database
   /// (balances stay per mint). Refuses any mint not in `allowed_mints`.
   EcashWallet forMint({
@@ -1622,6 +1801,11 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
     mintUrl: mintUrl,
     allowedMints: allowedMints,
   );
+
+  /// The wallet's Lightning address, `<npub>@npubx.cash`. Derived from the
+  /// ecash seed; the same on every mint. Does not contact anything.
+  String lightningAddress() =>
+      RustLib.instance.api.crateApiEcashEcashWalletLightningAddress(that: this);
 
   Future<EcashMeltResult> melt({required String quoteId}) => RustLib
       .instance
@@ -1651,6 +1835,13 @@ class EcashWalletImpl extends RustOpaque implements EcashWallet {
 
   String get mintUrl =>
       RustLib.instance.api.crateApiEcashEcashWalletMintUrl(that: this);
+
+  /// Move all spendable ecash at this mint into `target` (same mint, other
+  /// seed) in one swap. Returns the sats `target` received (0 if none).
+  Future<BigInt> moveAllTo({required EcashWallet target}) => RustLib
+      .instance
+      .api
+      .crateApiEcashEcashWalletMoveAllTo(that: this, target: target);
 
   Future<BigInt> receiveToken({required String token}) => RustLib.instance.api
       .crateApiEcashEcashWalletReceiveToken(that: this, token: token);

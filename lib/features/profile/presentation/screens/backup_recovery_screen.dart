@@ -7,6 +7,7 @@ import 'package:sabi_wallet/core/services/secure_storage_service.dart';
 import 'package:sabi_wallet/core/services/seed_phrase_security.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
+import 'package:sabi_wallet/features/cashu/presentation/providers/cashu_providers.dart';
 import 'package:sabi_wallet/features/onboarding/presentation/screens/backup_choice_screen.dart';
 import 'package:sabi_wallet/features/onboarding/presentation/screens/seed_phrase_screen.dart';
 
@@ -79,10 +80,20 @@ class _BackupRecoveryScreenState extends ConsumerState<BackupRecoveryScreen> {
                   }
                   // Only a verified recovery phrase counts as a backup.
                   final backedUp = snapshot.data == 'seed';
+                  final phrase =
+                      ref.watch(oneRecoveryPhraseStatusProvider).valueOrNull;
                   return ListView(
                     padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 24.h),
                     children: [
                       _StatusCard(backedUp: backedUp),
+                      if (phrase != null && phrase.hasMainPhrase) ...[
+                        SizedBox(height: 12.h),
+                        _CoversCard(
+                          ecash: phrase.ecashDerived,
+                          nostrDerived: phrase.nostrDerived,
+                          nostrImported: phrase.nostrImported,
+                        ),
+                      ],
                       SizedBox(height: 20.h),
                       const SabiSectionLabel('Why back up'),
                       SabiCard(
@@ -219,6 +230,59 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the recovery phrase brings back on a new phone
+/// (docs/ONE_RECOVERY_PHRASE.md).
+class _CoversCard extends StatelessWidget {
+  const _CoversCard({
+    required this.ecash,
+    required this.nostrDerived,
+    required this.nostrImported,
+  });
+
+  final bool ecash;
+  final bool nostrDerived;
+  final bool nostrImported;
+
+  @override
+  Widget build(BuildContext context) {
+    final covered = [
+      'your Bitcoin',
+      if (ecash) 'your Ecash',
+      if (nostrDerived) 'your Nostr identity and Lightning address',
+    ];
+    final list =
+        covered.length == 1
+            ? covered.first
+            : '${covered.sublist(0, covered.length - 1).join(', ')} and '
+                '${covered.last}';
+    return SabiCard(
+      key: const Key('backup_covers'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('This phrase brings back $list.', style: AppText.body),
+          if (!ecash) ...[
+            SizedBox(height: 8.h),
+            Text(
+              'Your Ecash still has its own recovery words. In Ecash, choose '
+              '"Use one recovery phrase" to move it here.',
+              style: AppText.caption,
+            ),
+          ],
+          if (nostrImported) ...[
+            SizedBox(height: 8.h),
+            Text(
+              'Your Nostr identity was imported, so this phrase does not '
+              'bring it back. Keep its private key (nsec) safe as well.',
+              style: AppText.caption,
+            ),
+          ],
         ],
       ),
     );
