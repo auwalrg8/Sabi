@@ -20,12 +20,10 @@ import 'package:uuid/uuid.dart';
 import '../config/breez_config.dart';
 import '../config/breez_key_check.dart';
 import '../features/onboarding/domain/wallet_creation_error.dart';
-import '../core/constants/lightning_address.dart';
 import 'app_state_service.dart';
 import 'payment_error_messages.dart';
 import 'package:sabi_wallet/features/wallet/domain/wallet_rails.dart'
     show tokenUnits;
-import 'lightning_address_manager.dart';
 import 'profile_service.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 import 'package:sabi_wallet/features/wallet/domain/onchain_rules.dart'
@@ -662,7 +660,8 @@ class BreezSparkService {
               // every cross-chain call fails with SdkError.crossChainDisabled.
               // It needs background tasks (above) to follow orders.
               crossChainConfig: const CrossChainConfig(),
-              lnurlDomain: lightningAddressDomain,
+              // Not set: sabiwallet.xyz lapsed; addresses are <npub>@npubx.cash.
+              lnurlDomain: null,
               // Stable Balance configuration (USDB for USD stability against BTC volatility)
               stableBalanceConfig: StableBalanceConfig(
                 tokens: [
@@ -749,7 +748,9 @@ class BreezSparkService {
         }),
       );
 
-      await _syncLightningAddress();
+      // No Lightning address registration here any more: sabiwallet.xyz
+      // lapsed, so Breez addresses on it cannot receive. The Lightning
+      // address is now the ecash wallet's <npub>@npubx.cash.
 
       LoggerService.info('SPARK SDK INITIALIZED ✅✅✅');
     } catch (e) {
@@ -851,89 +852,6 @@ class BreezSparkService {
   // ============================================================================
   // Lightning address helpers
   // ============================================================================
-
-  /// Sync lightning address - fetches existing or auto-registers new one.
-  /// This is called during SDK initialization to ensure user always has an address.
-  static Future<void> _syncLightningAddress() async {
-    try {
-      // First, try to fetch existing lightning address from SDK
-      final existingAddress = await fetchLightningAddress();
-
-      if (existingAddress != null) {
-        LoggerService.info(
-          'Lightning address already registered: ${LoggerService.mask(existingAddress.address)}',
-        );
-        return;
-      }
-
-      // No address registered - auto-register a new one
-      LoggerService.debug('No lightning address found, auto-registering...');
-      await _autoRegisterLightningAddress();
-    } catch (e) {
-      LoggerService.warn('Lightning address sync failed: $e');
-      // Try auto-registration as fallback
-      try {
-        await _autoRegisterLightningAddress();
-      } catch (regError) {
-        LoggerService.warn('Auto-registration also failed: $regError');
-      }
-    }
-  }
-
-  /// Automatically register a lightning address with a random username.
-  /// Retries with alternative usernames if the first one is taken.
-  static Future<StoredLightningAddress?> _autoRegisterLightningAddress() async {
-    if (_sdk == null) {
-      LoggerService.warn('Cannot auto-register: SDK not initialized');
-      return null;
-    }
-
-    // Generate initial random username
-    String username = LightningAddressManager.generateRandomUsername();
-    LoggerService.debug('Generated username: ${LoggerService.mask(username)}');
-
-    // Try to register with retries for taken usernames
-    const maxAttempts = 5;
-    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        // Check availability first
-        final isAvailable = await checkLightningAddressAvailability(username);
-
-        if (!isAvailable) {
-          LoggerService.warn(
-            'Username ${LoggerService.mask(username)} is taken, generating alternative...',
-          );
-          username = LightningAddressManager.generateRandomUsername();
-          continue;
-        }
-
-        // Register the address
-        final address = await registerLightningAddress(
-          username: username,
-          description: 'Receive sats via Sabi Wallet',
-        );
-
-        // Save to secure storage
-        await LightningAddressManager.saveRegisteredAddress(
-          username: username,
-          fullAddress: address.address,
-        );
-
-        LoggerService.info('Auto-registered lightning address: ${LoggerService.mask(address.address)}');
-        return address;
-      } catch (e) {
-        LoggerService.warn('Registration attempt $attempt failed: $e');
-        if (attempt < maxAttempts) {
-          username = LightningAddressManager.generateRandomUsername();
-        }
-      }
-    }
-
-    LoggerService.error(
-      'Failed to auto-register lightning address after $maxAttempts attempts',
-    );
-    return null;
-  }
 
   static Future<StoredLightningAddress?> fetchLightningAddress() async {
     if (_sdk == null) {

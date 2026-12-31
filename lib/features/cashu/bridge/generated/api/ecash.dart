@@ -46,12 +46,21 @@ abstract class EcashWallet implements RustOpaqueInterface {
 
   Future<EcashMintQuote> checkMintQuote({required String quoteId});
 
+  /// Mint the ecash paid to the Lightning address into this wallet's mint
+  /// and return the sats added (0 if none). The first call also points
+  /// npubx.cash at this mint and turns on NUT-20 quote locking.
+  Future<BigInt> claimLightningAddress();
+
   /// A wallet for another mint sharing this wallet's key and database
   /// (balances stay per mint). Refuses any mint not in `allowed_mints`.
   EcashWallet forMint({
     required String mintUrl,
     required List<String> allowedMints,
   });
+
+  /// The wallet's Lightning address, `<npub>@npubx.cash`. Derived from the
+  /// ecash seed; the same on every mint. Does not contact anything.
+  String lightningAddress();
 
   Future<EcashMeltResult> melt({required String quoteId});
 
