@@ -35,7 +35,6 @@ final fcmNotificationTapProvider = StreamProvider<Map<String, dynamic>>((ref) {
 /// Notification preferences state
 class NotificationPreferences {
   final bool paymentsEnabled;
-  final bool p2pEnabled;
   final bool socialEnabled;
   final bool vtuEnabled;
   final bool soundEnabled;
@@ -44,7 +43,6 @@ class NotificationPreferences {
 
   const NotificationPreferences({
     this.paymentsEnabled = true,
-    this.p2pEnabled = true,
     this.socialEnabled = true,
     this.vtuEnabled = true,
     this.soundEnabled = true,
@@ -54,7 +52,6 @@ class NotificationPreferences {
 
   NotificationPreferences copyWith({
     bool? paymentsEnabled,
-    bool? p2pEnabled,
     bool? socialEnabled,
     bool? vtuEnabled,
     bool? soundEnabled,
@@ -63,7 +60,6 @@ class NotificationPreferences {
   }) {
     return NotificationPreferences(
       paymentsEnabled: paymentsEnabled ?? this.paymentsEnabled,
-      p2pEnabled: p2pEnabled ?? this.p2pEnabled,
       socialEnabled: socialEnabled ?? this.socialEnabled,
       vtuEnabled: vtuEnabled ?? this.vtuEnabled,
       soundEnabled: soundEnabled ?? this.soundEnabled,
@@ -74,7 +70,6 @@ class NotificationPreferences {
 
   Map<String, dynamic> toMap() => {
     'paymentsEnabled': paymentsEnabled,
-    'p2pEnabled': p2pEnabled,
     'socialEnabled': socialEnabled,
     'vtuEnabled': vtuEnabled,
     'soundEnabled': soundEnabled,
@@ -89,7 +84,6 @@ class NotificationPreferences {
       final prefs = await SharedPreferences.getInstance();
       return NotificationPreferences(
         paymentsEnabled: prefs.getBool('notif_payments') ?? true,
-        p2pEnabled: prefs.getBool('notif_p2p') ?? true,
         socialEnabled: prefs.getBool('notif_social') ?? true,
         vtuEnabled: prefs.getBool('notif_vtu') ?? true,
         soundEnabled: prefs.getBool('notif_sound') ?? true,
@@ -108,14 +102,6 @@ class NotificationPreferences {
     PushNotificationType.paymentSent => paymentsEnabled,
     PushNotificationType.zapReceived ||
     PushNotificationType.dmReceived => socialEnabled,
-    PushNotificationType.p2pTradeStarted ||
-    PushNotificationType.p2pPaymentMarked ||
-    PushNotificationType.p2pPaymentConfirmed ||
-    PushNotificationType.p2pFundsReleased ||
-    PushNotificationType.p2pTradeCancelled ||
-    PushNotificationType.p2pTradeDisputed ||
-    PushNotificationType.p2pNewMessage ||
-    PushNotificationType.p2pNewInquiry => p2pEnabled,
     PushNotificationType.vtuOrderComplete ||
     PushNotificationType.vtuOrderFailed => vtuEnabled,
     PushNotificationType.rateAlert || PushNotificationType.general => true,
@@ -124,7 +110,6 @@ class NotificationPreferences {
   factory NotificationPreferences.fromMap(Map<String, dynamic> map) {
     return NotificationPreferences(
       paymentsEnabled: map['paymentsEnabled'] as bool? ?? true,
-      p2pEnabled: map['p2pEnabled'] as bool? ?? true,
       socialEnabled: map['socialEnabled'] as bool? ?? true,
       vtuEnabled: map['vtuEnabled'] as bool? ?? true,
       soundEnabled: map['soundEnabled'] as bool? ?? true,
@@ -151,7 +136,6 @@ class NotificationPreferencesNotifier
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('notif_payments', state.paymentsEnabled);
-      await prefs.setBool('notif_p2p', state.p2pEnabled);
       await prefs.setBool('notif_social', state.socialEnabled);
       await prefs.setBool('notif_vtu', state.vtuEnabled);
       await prefs.setBool('notif_sound', state.soundEnabled);
@@ -165,11 +149,6 @@ class NotificationPreferencesNotifier
 
   void setPaymentsEnabled(bool enabled) {
     state = state.copyWith(paymentsEnabled: enabled);
-    _savePreferences();
-  }
-
-  void setP2PEnabled(bool enabled) {
-    state = state.copyWith(p2pEnabled: enabled);
     _savePreferences();
   }
 

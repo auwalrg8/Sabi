@@ -132,9 +132,13 @@ class SabiActivityRow extends StatelessWidget {
     this.secondaryAmount,
     this.onTap,
     this.leading,
+    this.badge,
   });
 
   final IconData icon;
+
+  /// Optional pill after the title (e.g. a transfer status).
+  final Widget? badge;
 
   /// Replaces the tone icon, e.g. with a verified payee's logo.
   final Widget? leading;
@@ -147,6 +151,17 @@ class SabiActivityRow extends StatelessWidget {
   /// Optional smaller line under the amount (e.g. fiat value).
   final String? secondaryAmount;
   final VoidCallback? onTap;
+
+  Widget _title() => Text(
+    title,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      color: AppColors.textPrimary,
+      fontSize: 14.sp,
+      fontWeight: FontWeight.w600,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -161,16 +176,30 @@ class SabiActivityRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
+                if (badge == null)
+                  _title()
+                else
+                  LayoutBuilder(
+                    builder:
+                        (_, box) => Row(
+                          children: [
+                            Flexible(child: _title()),
+                            SizedBox(width: 6.w),
+                            // Never wider than 60% of the line; shrinks
+                            // rather than overflowing on narrow screens.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: box.maxWidth * 0.6,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: badge,
+                              ),
+                            ),
+                          ],
+                        ),
                   ),
-                ),
                 SizedBox(height: 3.h),
                 Text(
                   meta,

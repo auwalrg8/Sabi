@@ -2,6 +2,7 @@ import 'package:bip39/bip39.dart' as bip39;
 // The English word list is not exported from the package's public API.
 // ignore: implementation_imports
 import 'package:bip39/src/wordlists/english.dart' as bip39_english;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'package:sabi_wallet/services/breez_spark_service.dart';
 import 'package:sabi_wallet/services/firebase/fcm_token_registration_service.dart';
 import 'package:sabi_wallet/services/firebase/webhook_bridge_services.dart';
 
+import '../../domain/wallet_creation_error.dart';
 import '../widgets/onboarding_widgets.dart';
 import 'package:sabi_wallet/core/services/logger_service.dart';
 
@@ -230,14 +232,25 @@ class _SeedRecoveryScreenState extends ConsumerState<SeedRecoveryScreen> {
       if (!mounted) return;
       // Clear the whole onboarding stack so Back can't return to it.
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
-    } catch (e) {
-      LoggerService.warn('SeedRecoveryScreen: restore failed: $e');
+    } catch (e, st) {
+      final failure = WalletCreationFailure.from(e);
+      LoggerService.error(
+        'SeedRecoveryScreen: restore failed: ${failure.detail}',
+        stackTrace: st,
+      );
+      // Key and bridge problems get their specific message; anything else
+      // keeps the restore wording.
+      final generic = WalletCreationFailure.from(Object()).userMessage;
+      final message =
+          failure.userMessage == generic
+              ? 'We couldn\'t restore your wallet. Check your internet '
+                  'connection and try again.'
+              : failure.userMessage;
       if (!mounted) return;
       setState(() {
         _isRestoring = false;
         _errorMessage =
-            'We couldn\'t restore your wallet. Check your internet '
-            'connection and try again.';
+            kDebugMode ? '$message\n\nDebug: ${failure.detail}' : message;
       });
     }
   }

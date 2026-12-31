@@ -17,12 +17,21 @@ class OnchainDeposit {
   final bool isMature;
   final int firstSeenMs;
 
+  /// The SDK tried to claim this deposit and could not (usually the fee was
+  /// above its max claim fee). Only then does the app's fallback claim run.
+  final bool sdkClaimFailed;
+
+  /// Set once a refund of this deposit has been made.
+  final String? refundTxId;
+
   OnchainDeposit({
     required this.txid,
     required this.vout,
     required this.amountSats,
     required this.isMature,
     required this.firstSeenMs,
+    this.sdkClaimFailed = false,
+    this.refundTxId,
   });
 
   /// Built from the SDK's [DepositInfo]. The previous dynamic parser read a
@@ -36,6 +45,8 @@ class OnchainDeposit {
       amountSats: d.amountSats.toInt(),
       isMature: d.isMature,
       firstSeenMs: firstSeenMs ?? DateTime.now().millisecondsSinceEpoch,
+      sdkClaimFailed: d.claimError != null,
+      refundTxId: d.refundTxId,
     );
   }
 
@@ -47,6 +58,8 @@ class OnchainDeposit {
         'amountSats': amountSats,
         'isMature': isMature,
         'firstSeenMs': firstSeenMs,
+        'sdkClaimFailed': sdkClaimFailed,
+        'refundTxId': refundTxId,
       };
 
   static OnchainDeposit fromMap(Map m) => OnchainDeposit(
@@ -55,6 +68,8 @@ class OnchainDeposit {
         amountSats: m['amountSats'] ?? 0,
         isMature: m['isMature'] == true,
         firstSeenMs: m['firstSeenMs'] ?? 0,
+        sdkClaimFailed: m['sdkClaimFailed'] == true,
+        refundTxId: m['refundTxId'] as String?,
       );
 }
 

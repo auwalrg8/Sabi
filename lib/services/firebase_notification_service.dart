@@ -83,7 +83,6 @@ Future<void> _handleBackgroundMessageInternal(RemoteMessage message) async {
 
   // Handle key background notification types when app is killed
   if (messageType == 'payment_received' ||
-      messageType == 'p2p_new_message' ||
       messageType == 'vtu_order_failed') {
     final content = _buildBackgroundNotificationContent(
       messageType,
@@ -146,11 +145,6 @@ Map<String, String> _buildBackgroundNotificationContent(
       return {
         'title': data['title'] ?? '⚡ Payment Received!',
         'body': data['body'] ?? body,
-      };
-    case 'p2p_new_message':
-      return {
-        'title': data['title'] ?? 'P2P Order Message',
-        'body': data['body'] ?? 'You have a new message on your P2P order.',
       };
     case 'vtu_order_failed':
       return {
@@ -215,11 +209,6 @@ class NotificationChannels {
   static const String paymentChannelName = 'Payments';
   static const String paymentChannelDesc = 'Lightning payment notifications';
 
-  // P2P trade notifications - high priority
-  static const String p2pChannelId = 'sabi_wallet_p2p';
-  static const String p2pChannelName = 'P2P Trading';
-  static const String p2pChannelDesc = 'P2P trade updates and messages';
-
   // Social notifications (zaps, DMs)
   static const String socialChannelId = 'sabi_wallet_social';
   static const String socialChannelName = 'Social';
@@ -242,14 +231,6 @@ enum PushNotificationType {
   paymentSent,
   zapReceived,
   dmReceived,
-  p2pTradeStarted,
-  p2pPaymentMarked,
-  p2pPaymentConfirmed,
-  p2pFundsReleased,
-  p2pTradeCancelled,
-  p2pTradeDisputed,
-  p2pNewMessage,
-  p2pNewInquiry,
   vtuOrderComplete,
   vtuOrderFailed,
   rateAlert,
@@ -446,18 +427,6 @@ class FirebaseNotificationService {
         enableVibration: true,
         enableLights: true,
         ledColor: Color(0xFFF7931A), // Bitcoin orange
-      ),
-    );
-
-    // P2P channel - high priority
-    await androidPlugin.createNotificationChannel(
-      const AndroidNotificationChannel(
-        NotificationChannels.p2pChannelId,
-        NotificationChannels.p2pChannelName,
-        description: NotificationChannels.p2pChannelDesc,
-        importance: Importance.high,
-        playSound: true,
-        enableVibration: true,
       ),
     );
 
@@ -688,22 +657,6 @@ class FirebaseNotificationService {
         return PushNotificationType.zapReceived;
       case 'dm_received':
         return PushNotificationType.dmReceived;
-      case 'p2p_trade_started':
-        return PushNotificationType.p2pTradeStarted;
-      case 'p2p_payment_marked':
-        return PushNotificationType.p2pPaymentMarked;
-      case 'p2p_payment_confirmed':
-        return PushNotificationType.p2pPaymentConfirmed;
-      case 'p2p_funds_released':
-        return PushNotificationType.p2pFundsReleased;
-      case 'p2p_trade_cancelled':
-        return PushNotificationType.p2pTradeCancelled;
-      case 'p2p_trade_disputed':
-        return PushNotificationType.p2pTradeDisputed;
-      case 'p2p_new_message':
-        return PushNotificationType.p2pNewMessage;
-      case 'p2p_new_inquiry':
-        return PushNotificationType.p2pNewInquiry;
       case 'vtu_order_complete':
         return PushNotificationType.vtuOrderComplete;
       case 'vtu_order_failed':
@@ -721,16 +674,6 @@ class FirebaseNotificationService {
       case PushNotificationType.paymentReceived:
       case PushNotificationType.paymentSent:
         return NotificationChannels.paymentChannelId;
-
-      case PushNotificationType.p2pTradeStarted:
-      case PushNotificationType.p2pPaymentMarked:
-      case PushNotificationType.p2pPaymentConfirmed:
-      case PushNotificationType.p2pFundsReleased:
-      case PushNotificationType.p2pTradeCancelled:
-      case PushNotificationType.p2pTradeDisputed:
-      case PushNotificationType.p2pNewMessage:
-      case PushNotificationType.p2pNewInquiry:
-        return NotificationChannels.p2pChannelId;
 
       case PushNotificationType.zapReceived:
       case PushNotificationType.dmReceived:
@@ -752,16 +695,6 @@ class FirebaseNotificationService {
       case PushNotificationType.paymentSent:
         return NotificationChannels.paymentChannelName;
 
-      case PushNotificationType.p2pTradeStarted:
-      case PushNotificationType.p2pPaymentMarked:
-      case PushNotificationType.p2pPaymentConfirmed:
-      case PushNotificationType.p2pFundsReleased:
-      case PushNotificationType.p2pTradeCancelled:
-      case PushNotificationType.p2pTradeDisputed:
-      case PushNotificationType.p2pNewMessage:
-      case PushNotificationType.p2pNewInquiry:
-        return NotificationChannels.p2pChannelName;
-
       case PushNotificationType.zapReceived:
       case PushNotificationType.dmReceived:
         return NotificationChannels.socialChannelName;
@@ -781,13 +714,6 @@ class FirebaseNotificationService {
       case PushNotificationType.paymentReceived:
         return Importance.max;
 
-      case PushNotificationType.p2pTradeStarted:
-      case PushNotificationType.p2pPaymentMarked:
-      case PushNotificationType.p2pPaymentConfirmed:
-      case PushNotificationType.p2pFundsReleased:
-      case PushNotificationType.p2pTradeDisputed:
-        return Importance.high;
-
       default:
         return Importance.defaultImportance;
     }
@@ -798,13 +724,6 @@ class FirebaseNotificationService {
     switch (type) {
       case PushNotificationType.paymentReceived:
         return Priority.max;
-
-      case PushNotificationType.p2pTradeStarted:
-      case PushNotificationType.p2pPaymentMarked:
-      case PushNotificationType.p2pPaymentConfirmed:
-      case PushNotificationType.p2pFundsReleased:
-      case PushNotificationType.p2pTradeDisputed:
-        return Priority.high;
 
       default:
         return Priority.defaultPriority;

@@ -1,4 +1,6 @@
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
+import 'package:sabi_wallet/features/crosschain/domain/cross_chain_models.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 
 /// Human-readable messages for payment errors.
 ///
@@ -37,7 +39,91 @@ class PaymentErrorMessages {
   static const generic =
       'Payment failed. Please try again or contact support if the issue '
       'persists.';
+
+  // USDT to and from other chains. The same texts, in English, Hausa and
+  // Yoruba, are in the ARB files (crossChain* keys) for screens to show.
+  static const crossChainAmountTooSmall =
+      'That amount is below the minimum for this USDT route. Try a larger '
+      'amount.';
+  static const crossChainAmountTooLarge =
+      'That amount is above the maximum for this USDT route. Try a smaller '
+      'amount.';
+  static const crossChainRouteUnavailable =
+      "This network can't be used right now. Choose another network.";
+  static const crossChainRouteTemporarilyUnavailable =
+      'This network is busy right now. Try again in a few minutes or choose '
+      'another network.';
+  static const crossChainDisabled =
+      "USDT transfers aren't available in this version of the app.";
+  static const crossChainQuoteExpired =
+      "The quote expired. We'll get a fresh one, please check it before you "
+      'confirm.';
 }
+
+/// Why a cross-chain (USDT) request failed, as far as the user can act on it.
+enum CrossChainErrorKind {
+  amountTooSmall,
+  amountTooLarge,
+
+  /// The network or asset can't be used: pick another.
+  routeUnavailable,
+
+  /// The provider says the route should work again shortly.
+  routeTemporarilyUnavailable,
+
+  /// The app's SDK was started without cross-chain support.
+  disabled,
+
+  /// The quote lapsed before it was sent.
+  quoteExpired,
+}
+
+/// Classifies SDK and service errors from the cross-chain flows; null for any
+/// other error.
+CrossChainErrorKind? crossChainErrorKind(Object? error) => switch (error) {
+  SdkError_CrossChainAmountOutOfRange(:final tooSmall) =>
+    tooSmall
+        ? CrossChainErrorKind.amountTooSmall
+        : CrossChainErrorKind.amountTooLarge,
+  SdkError_CrossChainRouteUnavailable(:final temporary) =>
+    temporary
+        ? CrossChainErrorKind.routeTemporarilyUnavailable
+        : CrossChainErrorKind.routeUnavailable,
+  SdkError_CrossChainDisabled() => CrossChainErrorKind.disabled,
+  CrossChainLimitException(:final result) =>
+    result.status == CrossChainLimitStatus.tooLarge
+        ? CrossChainErrorKind.amountTooLarge
+        : CrossChainErrorKind.amountTooSmall,
+  CrossChainQuoteExpiredException() => CrossChainErrorKind.quoteExpired,
+  _ => null,
+};
+
+/// The English text for [kind] (see [PaymentErrorMessages]).
+String crossChainErrorEnglish(CrossChainErrorKind kind) => switch (kind) {
+  CrossChainErrorKind.amountTooSmall =>
+    PaymentErrorMessages.crossChainAmountTooSmall,
+  CrossChainErrorKind.amountTooLarge =>
+    PaymentErrorMessages.crossChainAmountTooLarge,
+  CrossChainErrorKind.routeUnavailable =>
+    PaymentErrorMessages.crossChainRouteUnavailable,
+  CrossChainErrorKind.routeTemporarilyUnavailable =>
+    PaymentErrorMessages.crossChainRouteTemporarilyUnavailable,
+  CrossChainErrorKind.disabled => PaymentErrorMessages.crossChainDisabled,
+  CrossChainErrorKind.quoteExpired =>
+    PaymentErrorMessages.crossChainQuoteExpired,
+};
+
+/// The text for [kind] in the user's language.
+String crossChainErrorText(AppLocalizations l10n, CrossChainErrorKind kind) =>
+    switch (kind) {
+      CrossChainErrorKind.amountTooSmall => l10n.crossChainAmountTooSmall,
+      CrossChainErrorKind.amountTooLarge => l10n.crossChainAmountTooLarge,
+      CrossChainErrorKind.routeUnavailable => l10n.crossChainRouteUnavailable,
+      CrossChainErrorKind.routeTemporarilyUnavailable =>
+        l10n.crossChainRouteTemporarilyUnavailable,
+      CrossChainErrorKind.disabled => l10n.crossChainDisabled,
+      CrossChainErrorKind.quoteExpired => l10n.crossChainQuoteExpired,
+    };
 
 /// Maps [error] to a message that is safe to show the user.
 ///
@@ -47,6 +133,15 @@ String friendlyPaymentError(
   Object? error, {
   required String mayStillBeProcessing,
 }) {
+  final crossChain = crossChainErrorKind(error);
+  if (crossChain != null) return crossChainErrorEnglish(crossChain);
+  if (error is CrossChainSendUnknownOutcomeException) {
+    return mayStillBeProcessing;
+  }
+  if (error is CrossChainNotReadyException) {
+    return PaymentErrorMessages.notReady;
+  }
+
   if (error is SdkError) {
     final typed = _fromSdkError(error);
     if (typed != null) return typed;
@@ -124,7 +219,6 @@ String? _fromSdkError(SdkError e) => switch (e) {
   SdkError_InsufficientFunds() => PaymentErrorMessages.insufficientFunds,
   SdkError_NetworkError() => PaymentErrorMessages.network,
   SdkError_LnurlError() => PaymentErrorMessages.lnurl,
-  SdkError_CrossChainAmountOutOfRange() => PaymentErrorMessages.invalidAmount,
   // Spark / generic errors carry free text: classify it by keywords.
   _ => null,
 };

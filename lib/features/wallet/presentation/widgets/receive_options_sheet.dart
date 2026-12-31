@@ -7,11 +7,13 @@ import 'package:sabi_wallet/core/constants/colors.dart';
 import 'package:sabi_wallet/core/theme/app_theme.dart';
 import 'package:sabi_wallet/core/widgets/sabi/sabi.dart';
 import 'package:sabi_wallet/features/cashu/presentation/screens/ecash_beta_screen.dart';
+import 'package:sabi_wallet/features/crosschain/presentation/screens/receive_usdt_screen.dart';
 import 'package:sabi_wallet/features/wallet/presentation/providers/wallet_rails_provider.dart';
 import 'package:sabi_wallet/features/wallet/presentation/screens/receive_screen.dart';
+import 'package:sabi_wallet/l10n/app_localizations.dart';
 
 /// The ways to receive, in the order the Receive sheet lists them.
-enum ReceiveOption { lightning, onchain, ecash, lightningAddress }
+enum ReceiveOption { lightning, onchain, usdt, ecash, lightningAddress }
 
 /// "How do you want to receive?" sheet opened by Receive on Home. Each
 /// option opens the matching receive view; Cashu ecash is listed but
@@ -19,22 +21,26 @@ enum ReceiveOption { lightning, onchain, ecash, lightningAddress }
 Future<void> showReceiveOptionsSheet(BuildContext context) {
   return showSabiBottomSheet<void>(
     context: context,
-    builder: (sheetContext) => ReceiveOptionsSheet(
-      onSelected: (option) {
-        Navigator.of(sheetContext).pop();
-        final screen = switch (option) {
-          ReceiveOption.lightning => const ReceiveScreen(),
-          ReceiveOption.onchain => const ReceiveScreen(
-            initialEntry: ReceiveEntry.bitcoin,
-          ),
-          ReceiveOption.lightningAddress => const ReceiveScreen(
-            initialEntry: ReceiveEntry.lightningAddress,
-          ),
-          ReceiveOption.ecash => const EcashBetaScreen(),
-        };
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-      },
-    ),
+    builder:
+        (sheetContext) => ReceiveOptionsSheet(
+          onSelected: (option) {
+            Navigator.of(sheetContext).pop();
+            final screen = switch (option) {
+              ReceiveOption.lightning => const ReceiveScreen(),
+              ReceiveOption.onchain => const ReceiveScreen(
+                initialEntry: ReceiveEntry.bitcoin,
+              ),
+              ReceiveOption.usdt => const ReceiveUsdtScreen(),
+              ReceiveOption.lightningAddress => const ReceiveScreen(
+                initialEntry: ReceiveEntry.lightningAddress,
+              ),
+              ReceiveOption.ecash => const EcashBetaScreen(),
+            };
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => screen));
+          },
+        ),
   );
 }
 
@@ -47,6 +53,7 @@ class ReceiveOptionsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ecash = ref.watch(ecashAvailableProvider);
+    final l10n = AppLocalizations.of(context)!;
     final options = [
       (
         ReceiveOption.lightning,
@@ -60,6 +67,13 @@ class ReceiveOptionsSheet extends ConsumerWidget {
         Icons.currency_bitcoin_rounded,
         'On-chain Bitcoin',
         'Your Bitcoin address for larger deposits',
+        true,
+      ),
+      (
+        ReceiveOption.usdt,
+        Iconsax.dollar_circle,
+        l10n.receiveUsdtOptionTitle,
+        l10n.receiveUsdtOptionSubtitle,
         true,
       ),
       (
@@ -90,22 +104,22 @@ class ReceiveOptionsSheet extends ConsumerWidget {
         // Ecash is left out when the user hid it in Settings.
         for (final (option, icon, title, subtitle, enabled) in options)
           if (enabled)
-          Padding(
-            padding: EdgeInsets.only(bottom: 8.h),
-            child: _OptionRow(
-              key: ValueKey('receive_option_${option.name}'),
-              icon: icon,
-              // Orange only for the Bitcoin / Lightning icons.
-              iconColor:
-                  option == ReceiveOption.lightning ||
-                          option == ReceiveOption.onchain
-                      ? AppColors.accentOrange
-                      : AppColors.textPrimary,
-              title: title,
-              subtitle: subtitle,
-              onTap: enabled ? () => onSelected(option) : null,
+            Padding(
+              padding: EdgeInsets.only(bottom: 8.h),
+              child: _OptionRow(
+                key: ValueKey('receive_option_${option.name}'),
+                icon: icon,
+                // Orange only for the Bitcoin / Lightning icons.
+                iconColor:
+                    option == ReceiveOption.lightning ||
+                            option == ReceiveOption.onchain
+                        ? AppColors.accentOrange
+                        : AppColors.textPrimary,
+                title: title,
+                subtitle: subtitle,
+                onTap: enabled ? () => onSelected(option) : null,
+              ),
             ),
-          ),
       ],
     );
   }

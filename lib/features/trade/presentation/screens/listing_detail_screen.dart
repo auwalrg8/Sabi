@@ -11,8 +11,10 @@ import 'package:sabi_wallet/features/trade/data/dm_service.dart';
 import 'package:sabi_wallet/features/trade/data/marketplace_service.dart';
 import 'package:sabi_wallet/features/trade/domain/chat_message.dart';
 import 'package:sabi_wallet/features/trade/domain/marketplace_listing.dart';
+import 'package:sabi_wallet/features/trade/presentation/listing_report.dart';
 import 'package:sabi_wallet/features/trade/presentation/marketplace_format.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/chat_providers.dart';
+import 'package:sabi_wallet/features/trade/presentation/providers/contact_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/providers/marketplace_providers.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/category_grid.dart';
 import 'package:sabi_wallet/features/trade/presentation/widgets/contact_seller_sheet.dart';
@@ -99,13 +101,21 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     final ok = await _confirm(
       title: 'Report listing',
       message:
-          'This hides the listing on this phone. The report is stored '
-          'only on your device for now; it is not sent to anyone.',
-      action: 'Hide listing',
+          'This hides the listing on this phone and opens an email to Sabi '
+          'support with the listing details. Add what is wrong and send it '
+          'so we can review and remove it.',
+      action: 'Report',
       danger: true,
     );
     if (!ok || !mounted) return;
     await ref.read(marketplaceBrowseProvider.notifier).reportListing(_listing);
+    if (!mounted) return;
+    await openExternal(
+      context,
+      ref,
+      listingReportUri(_listing),
+      failure: 'No email app found. Write to $reportEmail to report it.',
+    );
     if (!mounted) return;
     _snack('Listing hidden');
     Navigator.of(context).pop();
@@ -151,7 +161,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     );
     if (!ok || !mounted) return;
     await _run(() async {
-      final sold = await ref.read(marketplaceServiceProvider).markSold(_listing);
+      final sold = await ref
+          .read(marketplaceServiceProvider)
+          .markSold(_listing);
       if (mounted) setState(() => _listing = sold);
       _afterOwnChange();
       _snack('Marked as sold');
@@ -256,7 +268,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 key: const ValueKey('menu_report'),
                 icon: Iconsax.flag,
                 label: 'Report',
-                subtitle: 'Hide this listing on this phone',
+                subtitle: 'Hide it and email Sabi support',
                 onTap: () => Navigator.pop(ctx, 'report'),
               ),
               _MenuRow(
@@ -371,7 +383,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                     children: [
                       Text(
                         price.primary,
-                        style: AppText.display(28.sp, color: kListingPriceColor),
+                        style: AppText.display(
+                          28.sp,
+                          color: kListingPriceColor,
+                        ),
                       ),
                       if (price.secondary != null)
                         SatsLabel(price.secondary!, large: true),
@@ -401,10 +416,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   SizedBox(height: 8.h),
                   SellerCard(pubkey: l.pubkey),
                   SizedBox(height: 16.h),
-                  if (isOwner)
-                    ..._ownerActions(l)
-                  else
-                    ..._buyerActions(l),
+                  if (isOwner) ..._ownerActions(l) else ..._buyerActions(l),
                 ],
               ),
             ),
@@ -703,7 +715,11 @@ class _ExpandableListingDescriptionState
                           (rect) => const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.white, Colors.white, Colors.transparent],
+                            colors: [
+                              Colors.white,
+                              Colors.white,
+                              Colors.transparent,
+                            ],
                             stops: [0, 0.7, 1],
                           ).createShader(rect),
                       blendMode: BlendMode.dstIn,
@@ -777,7 +793,9 @@ class _ListingPhotoCarouselState extends State<ListingPhotoCarousel> {
                                   color:
                                       i == _page
                                           ? Colors.white
-                                          : Colors.white.withValues(alpha: 0.45),
+                                          : Colors.white.withValues(
+                                            alpha: 0.45,
+                                          ),
                                   shape: const StadiumBorder(),
                                 ),
                               ),
