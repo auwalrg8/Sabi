@@ -35,6 +35,15 @@ void main() {
       expect(r.amountSats, isNull);
     });
 
+    test('npubx.cash address is a Lightning address, not an npub', () {
+      const a =
+          'npub1z8hql8rq7kdzk4v6jl4wx8tja4qexdvh00t03xguz2qltfgxh0qshyavtd'
+          '@npubx.cash';
+      final r = parseRecipient(a);
+      expect(r.kind, ParsedRecipientKind.lightningAddress);
+      expect(r.value, a);
+    });
+
     test('npub is not mistaken for an on-chain address', () {
       final r = parseRecipient('npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq');
       expect(r.kind, ParsedRecipientKind.npub);

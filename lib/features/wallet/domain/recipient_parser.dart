@@ -125,15 +125,18 @@ ParsedRecipient parseRecipient(String raw) {
     );
   }
 
-  if (lower.startsWith('npub')) {
-    return ParsedRecipient(kind: ParsedRecipientKind.npub, value: input);
-  }
-
+  // Before the npub check: npubx.cash addresses (`npub1…@npubx.cash`, the
+  // Lightning address of every Sabi wallet) start with "npub" too. A bare
+  // npub never contains '@'.
   if (input.contains('@') && input.contains('.')) {
     return ParsedRecipient(
       kind: ParsedRecipientKind.lightningAddress,
       value: input,
     );
+  }
+
+  if (lower.startsWith('npub')) {
+    return ParsedRecipient(kind: ParsedRecipientKind.npub, value: input);
   }
 
   if (input.startsWith('@')) {
