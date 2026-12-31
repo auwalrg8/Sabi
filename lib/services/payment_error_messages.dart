@@ -15,6 +15,11 @@ class PaymentErrorMessages {
       'Enter a valid Lightning invoice or Bitcoin address.';
   static const invalidAmount =
       'That amount can\'t be sent. Check the amount and try again.';
+
+  /// The SDK names the smallest amount it accepts (for a Bitcoin address,
+  /// the dust limit, e.g. "below the minimum of 330 sats").
+  static String belowMinimum(int sats) =>
+      'That amount is too small. Send at least $sats sats to this address.';
   static const insufficientFunds =
       'Insufficient balance to complete this payment.';
   static const network =
@@ -142,13 +147,16 @@ String friendlyPaymentError(
     return PaymentErrorMessages.notReady;
   }
 
+  final raw = error?.toString() ?? '';
+  final s = raw.toLowerCase();
+
+  final minimum = _minimumSats(s);
+  if (minimum != null) return PaymentErrorMessages.belowMinimum(minimum);
+
   if (error is SdkError) {
     final typed = _fromSdkError(error);
     if (typed != null) return typed;
   }
-
-  final raw = error?.toString() ?? '';
-  final s = raw.toLowerCase();
 
   if (s.contains('may still be processing')) return mayStillBeProcessing;
 
@@ -222,6 +230,14 @@ String? _fromSdkError(SdkError e) => switch (e) {
   // Spark / generic errors carry free text: classify it by keywords.
   _ => null,
 };
+
+/// The amount in "minimum of 330 sats" (the SDK's wording), if any.
+int? _minimumSats(String lower) {
+  final match = RegExp(r'minimum of ([\d,]+) sats?').firstMatch(lower);
+  return match == null
+      ? null
+      : int.tryParse(match.group(1)!.replaceAll(',', ''));
+}
 
 bool _looksLikeAmount(String s) =>
     s.contains('amount') ||

@@ -23,6 +23,27 @@ void main() {
       );
     });
 
+    test('the SDK minimum is named in the message', () {
+      const message =
+          'That amount is too small. Send at least 330 sats to this address.';
+      expect(
+        _map(
+          const SdkError.invalidInput(
+            'Amount is below the minimum of 330 sats required for this address',
+          ),
+        ),
+        message,
+      );
+      expect(PaymentErrorMessages.belowMinimum(330), message);
+    });
+
+    test('Spark insufficient funds -> balance message', () {
+      expect(
+        _map(const SdkError.sparkError('Tree service error: insufficient funds')),
+        PaymentErrorMessages.insufficientFunds,
+      );
+    });
+
     test('raw invalidInput text (wrapped / rethrown) is also mapped', () {
       expect(
         _map(Exception('SdkError.invalidInput(field0: Invalid input)')),
