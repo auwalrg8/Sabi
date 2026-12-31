@@ -38,6 +38,43 @@ class CdkCashuWallet implements CashuWallet {
       _guard(() async => (await _wallet.balance()).toInt());
 
   @override
+  Future<CashuBalances> balances() => _guard(() async {
+    final b = await _wallet.balances();
+    return CashuBalances(
+      spendableSats: b.spendableSats.toInt(),
+      pendingSats: b.pendingSats.toInt(),
+      reservedSats: b.reservedSats.toInt(),
+    );
+  });
+
+  @override
+  Future<RecoveryReport> recover() => _guard(() async {
+    final r = await _wallet.recover();
+    return RecoveryReport(
+      recovered: r.recovered,
+      compensated: r.compensated,
+      skipped: r.skipped,
+      failed: r.failed,
+    );
+  });
+
+  @override
+  Future<MeltStatus> meltStatus(String quoteId) => _guard(() async {
+    final s = await _wallet.meltStatus(quoteId: quoteId);
+    return MeltStatus(
+      state: switch (s.state) {
+        ffi.EcashMeltState.unpaid => MeltState.unpaid,
+        ffi.EcashMeltState.pending => MeltState.pending,
+        ffi.EcashMeltState.paid => MeltState.paid,
+        ffi.EcashMeltState.failed => MeltState.failed,
+        ffi.EcashMeltState.unknown => MeltState.unknown,
+      },
+      amountSats: s.amountSats.toInt(),
+      preimage: s.preimage,
+    );
+  });
+
+  @override
   Future<MintQuote> mintQuote(int amountSats) => _guard(
     () async =>
         _mintQuote(await _wallet.mintQuote(amountSats: _sats(amountSats))),

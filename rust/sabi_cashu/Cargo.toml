@@ -25,6 +25,8 @@ zeroize = "1"
 # new mnemonics comes straight from the OS via `getrandom`.
 bip39 = { version = "=2.2.2", default-features = false, features = ["std", "zeroize"] }
 getrandom = { version = "=0.2.17", features = ["std"] }
+# Already in CDK's tree; only the timer, to bound how long `melt` waits.
+tokio = { version = "1", default-features = false, features = ["time"] }
 
 [features]
 default = []
@@ -44,3 +46,4 @@ cdk-axum = { version = "=0.18.7", default-features = false }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util"] }
 serde_json = "1"
+async-trait = "0.1"

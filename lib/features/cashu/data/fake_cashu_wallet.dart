@@ -74,6 +74,94 @@ class FakeCashuWallet implements CashuWallet {
   /// Tests: make [balance] fail, as when the wallet can't be read.
   bool failBalance = false;
 
+  /// Tests: ecash set aside by an unfinished operation (as after a crash
+  /// mid-send). [recover] returns it to the balance.
+  int reservedSats = 0;
+
+  /// Ecash in melts the mint is still paying.
+  int get pendingSats => _melts.values
+      .where((m) => m.state == MeltState.pending)
+      .fold(0, (sum, m) => sum + m.amount);
+
+  /// Tests: the next [melt] stays pending at the mint (returns `paid: false`).
+  bool nextMeltPending = false;
+
+  /// Tests: the next [melt] is cut off after the ecash left the balance, as
+  /// when the app loses its connection mid-melt (throws a network error).
+  bool interruptNextMelt = false;
+
+  /// Tests: what pending melts turn into on [recover] / [meltStatus].
+  /// [MeltState.pending] keeps them waiting.
+  MeltState pendingMeltsResolveTo = MeltState.pending;
+
+  /// Tests: make [recover] fail, as when the mint can't be reached.
+  bool failRecover = false;
+
+  /// Number of [recover] calls so far.
+  int recoverCalls = 0;
+
+  final Map<String, ({MeltState state, int amount})> _melts = {};
+
+  @override
+  Future<CashuBalances> balances() async => CashuBalances(
+    spendableSats: await balance(),
+    pendingSats: pendingSats,
+    reservedSats: reservedSats,
+  );
+
+  @override
+  Future<RecoveryReport> recover() async {
+    recoverCalls++;
+    if (failRecover) {
+      throw const CashuException(CashuErrorCode.network, 'mint unreachable');
+    }
+    var report = RecoveryReport.empty;
+    if (reservedSats > 0) {
+      _balance += reservedSats;
+      reservedSats = 0;
+      report += const RecoveryReport(compensated: 1);
+    }
+    for (final id in _melts.keys.toList()) {
+      if (_melts[id]!.state != MeltState.pending) continue;
+      report += switch (_settleMelt(id)) {
+        MeltState.paid => const RecoveryReport(recovered: 1),
+        MeltState.pending => const RecoveryReport(skipped: 1),
+        _ => const RecoveryReport(compensated: 1),
+      };
+    }
+    return report;
+  }
+
+  @override
+  Future<MeltStatus> meltStatus(String quoteId) async {
+    final m = _melts[quoteId];
+    if (m == null) {
+      if (_meltQuotes.containsKey(quoteId)) {
+        return MeltStatus(
+          state: MeltState.unpaid,
+          amountSats: _meltQuotes[quoteId]!.amountSats,
+        );
+      }
+      throw const CashuException(
+        CashuErrorCode.quoteNotFound,
+        'Unknown melt quote',
+      );
+    }
+    final state = m.state == MeltState.pending ? _settleMelt(quoteId) : m.state;
+    return MeltStatus(state: state, amountSats: m.amount);
+  }
+
+  /// Moves a pending melt to [pendingMeltsResolveTo]; a failed or unpaid
+  /// melt returns its ecash.
+  MeltState _settleMelt(String id) {
+    final m = _melts[id]!;
+    final to = pendingMeltsResolveTo;
+    if (to == MeltState.pending) return to;
+    if (to != MeltState.paid) _balance += m.amount;
+    _melts[id] = (state: to, amount: m.amount);
+    return to;
+  }
+
   @override
   Future<MintQuote> mintQuote(int amountSats) async {
     _requirePositive(amountSats);
@@ -229,6 +317,21 @@ class FakeCashuWallet implements CashuWallet {
     _requireBalance(total);
     // The fake "routes" for free: the whole fee reserve is returned as change.
     _balance -= quote.amountSats;
+    if (interruptNextMelt) {
+      interruptNextMelt = false;
+      _melts[quoteId] = (state: MeltState.pending, amount: quote.amountSats);
+      throw const CashuException(CashuErrorCode.network, 'connection lost');
+    }
+    if (nextMeltPending) {
+      nextMeltPending = false;
+      _melts[quoteId] = (state: MeltState.pending, amount: quote.amountSats);
+      return MeltResult(
+        paid: false,
+        amountSats: quote.amountSats,
+        feePaidSats: 0,
+      );
+    }
+    _melts[quoteId] = (state: MeltState.paid, amount: quote.amountSats);
     return MeltResult(paid: true, amountSats: quote.amountSats, feePaidSats: 0);
   }
 

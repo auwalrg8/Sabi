@@ -47,6 +47,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  EcashBalances dco_decode_ecash_balances(dynamic raw);
+
+  @protected
   EcashError dco_decode_ecash_error(dynamic raw);
 
   @protected
@@ -56,10 +59,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EcashMeltResult dco_decode_ecash_melt_result(dynamic raw);
 
   @protected
+  EcashMeltState dco_decode_ecash_melt_state(dynamic raw);
+
+  @protected
+  EcashMeltStatus dco_decode_ecash_melt_status(dynamic raw);
+
+  @protected
   EcashMintQuote dco_decode_ecash_mint_quote(dynamic raw);
 
   @protected
   EcashMintQuoteState dco_decode_ecash_mint_quote_state(dynamic raw);
+
+  @protected
+  EcashRecoveryReport dco_decode_ecash_recovery_report(dynamic raw);
 
   @protected
   EcashTokenSummary dco_decode_ecash_token_summary(dynamic raw);
@@ -75,6 +87,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
 
   @protected
   BigInt dco_decode_u_64(dynamic raw);
@@ -113,6 +128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  EcashBalances sse_decode_ecash_balances(SseDeserializer deserializer);
+
+  @protected
   EcashError sse_decode_ecash_error(SseDeserializer deserializer);
 
   @protected
@@ -122,10 +140,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EcashMeltResult sse_decode_ecash_melt_result(SseDeserializer deserializer);
 
   @protected
+  EcashMeltState sse_decode_ecash_melt_state(SseDeserializer deserializer);
+
+  @protected
+  EcashMeltStatus sse_decode_ecash_melt_status(SseDeserializer deserializer);
+
+  @protected
   EcashMintQuote sse_decode_ecash_mint_quote(SseDeserializer deserializer);
 
   @protected
   EcashMintQuoteState sse_decode_ecash_mint_quote_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  EcashRecoveryReport sse_decode_ecash_recovery_report(
     SseDeserializer deserializer,
   );
 
@@ -145,6 +174,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer);
@@ -186,6 +218,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ecash_balances(EcashBalances self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ecash_error(EcashError self, SseSerializer serializer);
 
   @protected
@@ -201,6 +236,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ecash_melt_state(
+    EcashMeltState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ecash_melt_status(
+    EcashMeltStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ecash_mint_quote(
     EcashMintQuote self,
     SseSerializer serializer,
@@ -209,6 +256,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ecash_mint_quote_state(
     EcashMintQuoteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ecash_recovery_report(
+    EcashRecoveryReport self,
     SseSerializer serializer,
   );
 
@@ -232,6 +285,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_64(BigInt self, SseSerializer serializer);

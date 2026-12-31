@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// The beta's default (test) mint, `https://testnut.cashudevkit.org`.
 String defaultMintUrl() => RustLib.instance.api.crateApiEcashDefaultMintUrl();
@@ -41,6 +41,9 @@ EcashTokenSummary decodeToken({
 abstract class EcashWallet implements RustOpaqueInterface {
   Future<BigInt> balance();
 
+  /// Spendable, pending and reserved ecash at this mint (local only).
+  Future<EcashBalances> balances();
+
   Future<EcashMintQuote> checkMintQuote({required String quoteId});
 
   /// A wallet for another mint sharing this wallet's key and database
@@ -53,6 +56,10 @@ abstract class EcashWallet implements RustOpaqueInterface {
   Future<EcashMeltResult> melt({required String quoteId});
 
   Future<EcashMeltQuote> meltQuote({required String bolt11Invoice});
+
+  /// State of a melt quote this wallet created; settles an interrupted
+  /// melt for it first if it can.
+  Future<EcashMeltStatus> meltStatus({required String quoteId});
 
   Future<BigInt> mint({required String quoteId});
 
@@ -76,6 +83,11 @@ abstract class EcashWallet implements RustOpaqueInterface {
 
   Future<BigInt> receiveToken({required String token});
 
+  /// Finish or roll back operations interrupted by a crash or a lost
+  /// connection (CDK `recover_incomplete_sagas`). Needs the mint; run it in
+  /// the background, not alongside another operation on this mint.
+  Future<EcashRecoveryReport> recover();
+
   /// NUT-09 restore from the seed; returns unspent sats recovered.
   Future<BigInt> restore();
 
@@ -91,6 +103,33 @@ abstract class EcashWallet implements RustOpaqueInterface {
     required BigInt amountSats,
     required String receiverPubkeyHex,
   });
+}
+
+/// Spendable, pending and reserved ecash at one mint, in sats. Pending and
+/// reserved ecash belongs to an unfinished operation; `recover` settles it.
+class EcashBalances {
+  final BigInt spendableSats;
+  final BigInt pendingSats;
+  final BigInt reservedSats;
+
+  const EcashBalances({
+    required this.spendableSats,
+    required this.pendingSats,
+    required this.reservedSats,
+  });
+
+  @override
+  int get hashCode =>
+      spendableSats.hashCode ^ pendingSats.hashCode ^ reservedSats.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EcashBalances &&
+          runtimeType == other.runtimeType &&
+          spendableSats == other.spendableSats &&
+          pendingSats == other.pendingSats &&
+          reservedSats == other.reservedSats;
 }
 
 /// Error thrown to Dart. `code` is one of the Dart `CashuErrorCode` names
@@ -180,6 +219,33 @@ class EcashMeltResult {
           preimage == other.preimage;
 }
 
+/// Mirrors `sabi_cashu::MeltState`.
+enum EcashMeltState { unpaid, pending, paid, failed, unknown }
+
+class EcashMeltStatus {
+  final EcashMeltState state;
+  final BigInt amountSats;
+  final String? preimage;
+
+  const EcashMeltStatus({
+    required this.state,
+    required this.amountSats,
+    this.preimage,
+  });
+
+  @override
+  int get hashCode => state.hashCode ^ amountSats.hashCode ^ preimage.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EcashMeltStatus &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          amountSats == other.amountSats &&
+          preimage == other.preimage;
+}
+
 class EcashMintQuote {
   final String id;
 
@@ -221,6 +287,45 @@ class EcashMintQuote {
 
 /// Mirrors `sabi_cashu::MintQuoteState`.
 enum EcashMintQuoteState { unpaid, paid, issued }
+
+/// What `EcashWallet.recover` did with interrupted operations.
+class EcashRecoveryReport {
+  /// Completed after the interruption.
+  final int recovered;
+
+  /// Rolled back; the ecash is spendable again.
+  final int compensated;
+
+  /// Still waiting (mint unreachable, payment pending); retry later.
+  final int skipped;
+
+  /// Could not be recovered.
+  final int failed;
+
+  const EcashRecoveryReport({
+    required this.recovered,
+    required this.compensated,
+    required this.skipped,
+    required this.failed,
+  });
+
+  @override
+  int get hashCode =>
+      recovered.hashCode ^
+      compensated.hashCode ^
+      skipped.hashCode ^
+      failed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EcashRecoveryReport &&
+          runtimeType == other.runtimeType &&
+          recovered == other.recovered &&
+          compensated == other.compensated &&
+          skipped == other.skipped &&
+          failed == other.failed;
+}
 
 /// What a token claims, read offline (no mint contact, proofs unverified).
 class EcashTokenSummary {

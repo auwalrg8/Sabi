@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1077471898;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -267332589;
 
 // Section: executor
 
@@ -96,6 +96,62 @@ fn wire__crate__api__ecash__EcashWallet_balance_impl(
                         let api_that_guard = api_that_guard.unwrap();
                         let output_ok =
                             crate::api::ecash::EcashWallet::balance(&*api_that_guard).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__ecash__EcashWallet_balances_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "EcashWallet_balances",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<EcashWallet>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::ecash::EcashError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::ecash::EcashWallet::balances(&*api_that_guard).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -324,6 +380,66 @@ fn wire__crate__api__ecash__EcashWallet_melt_quote_impl(
                         let output_ok = crate::api::ecash::EcashWallet::melt_quote(
                             &*api_that_guard,
                             api_bolt11_invoice,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__ecash__EcashWallet_melt_status_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "EcashWallet_melt_status",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<EcashWallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_quote_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::ecash::EcashError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::ecash::EcashWallet::melt_status(
+                            &*api_that_guard,
+                            api_quote_id,
                         )
                         .await?;
                         std::result::Result::Ok(output_ok)
@@ -596,6 +712,62 @@ fn wire__crate__api__ecash__EcashWallet_receive_token_impl(
                             api_token,
                         )
                         .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__ecash__EcashWallet_recover_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "EcashWallet_recover",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<EcashWallet>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::ecash::EcashError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::ecash::EcashWallet::recover(&*api_that_guard).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -983,6 +1155,20 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::ecash::EcashBalances {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_spendableSats = <u64>::sse_decode(deserializer);
+        let mut var_pendingSats = <u64>::sse_decode(deserializer);
+        let mut var_reservedSats = <u64>::sse_decode(deserializer);
+        return crate::api::ecash::EcashBalances {
+            spendable_sats: var_spendableSats,
+            pending_sats: var_pendingSats,
+            reserved_sats: var_reservedSats,
+        };
+    }
+}
+
 impl SseDecode for crate::api::ecash::EcashError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1029,6 +1215,35 @@ impl SseDecode for crate::api::ecash::EcashMeltResult {
     }
 }
 
+impl SseDecode for crate::api::ecash::EcashMeltState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::ecash::EcashMeltState::Unpaid,
+            1 => crate::api::ecash::EcashMeltState::Pending,
+            2 => crate::api::ecash::EcashMeltState::Paid,
+            3 => crate::api::ecash::EcashMeltState::Failed,
+            4 => crate::api::ecash::EcashMeltState::Unknown,
+            _ => unreachable!("Invalid variant for EcashMeltState: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::ecash::EcashMeltStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_state = <crate::api::ecash::EcashMeltState>::sse_decode(deserializer);
+        let mut var_amountSats = <u64>::sse_decode(deserializer);
+        let mut var_preimage = <Option<String>>::sse_decode(deserializer);
+        return crate::api::ecash::EcashMeltStatus {
+            state: var_state,
+            amount_sats: var_amountSats,
+            preimage: var_preimage,
+        };
+    }
+}
+
 impl SseDecode for crate::api::ecash::EcashMintQuote {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1056,6 +1271,22 @@ impl SseDecode for crate::api::ecash::EcashMintQuoteState {
             1 => crate::api::ecash::EcashMintQuoteState::Paid,
             2 => crate::api::ecash::EcashMintQuoteState::Issued,
             _ => unreachable!("Invalid variant for EcashMintQuoteState: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::ecash::EcashRecoveryReport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_recovered = <u32>::sse_decode(deserializer);
+        let mut var_compensated = <u32>::sse_decode(deserializer);
+        let mut var_skipped = <u32>::sse_decode(deserializer);
+        let mut var_failed = <u32>::sse_decode(deserializer);
+        return crate::api::ecash::EcashRecoveryReport {
+            recovered: var_recovered,
+            compensated: var_compensated,
+            skipped: var_skipped,
+            failed: var_failed,
         };
     }
 }
@@ -1116,6 +1347,13 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for u32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u32::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for u64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1152,38 +1390,43 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__ecash__EcashWallet_balance_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__ecash__EcashWallet_check_mint_quote_impl(
+        2 => wire__crate__api__ecash__EcashWallet_balances_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__ecash__EcashWallet_check_mint_quote_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        4 => wire__crate__api__ecash__EcashWallet_melt_impl(port, ptr, rust_vec_len, data_len),
-        5 => {
+        5 => wire__crate__api__ecash__EcashWallet_melt_impl(port, ptr, rust_vec_len, data_len),
+        6 => {
             wire__crate__api__ecash__EcashWallet_melt_quote_impl(port, ptr, rust_vec_len, data_len)
         }
-        6 => wire__crate__api__ecash__EcashWallet_mint_impl(port, ptr, rust_vec_len, data_len),
         7 => {
+            wire__crate__api__ecash__EcashWallet_melt_status_impl(port, ptr, rust_vec_len, data_len)
+        }
+        8 => wire__crate__api__ecash__EcashWallet_mint_impl(port, ptr, rust_vec_len, data_len),
+        9 => {
             wire__crate__api__ecash__EcashWallet_mint_quote_impl(port, ptr, rust_vec_len, data_len)
         }
-        9 => wire__crate__api__ecash__EcashWallet_open_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__ecash__EcashWallet_receive_token_impl(
+        11 => wire__crate__api__ecash__EcashWallet_open_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__ecash__EcashWallet_receive_token_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        11 => wire__crate__api__ecash__EcashWallet_restore_impl(port, ptr, rust_vec_len, data_len),
-        12 => {
+        13 => wire__crate__api__ecash__EcashWallet_recover_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__ecash__EcashWallet_restore_impl(port, ptr, rust_vec_len, data_len),
+        15 => {
             wire__crate__api__ecash__EcashWallet_send_token_impl(port, ptr, rust_vec_len, data_len)
         }
-        13 => wire__crate__api__ecash__EcashWallet_send_token_locked_impl(
+        16 => wire__crate__api__ecash__EcashWallet_send_token_locked_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        17 => wire__crate__api__ecash__init_app_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__ecash__init_app_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1196,12 +1439,12 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        3 => wire__crate__api__ecash__EcashWallet_for_mint_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__ecash__EcashWallet_mint_url_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__ecash__decode_token_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__ecash__default_mint_url_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__ecash__generate_mnemonic_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__ecash__is_mint_allowed_impl(ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__ecash__EcashWallet_for_mint_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__ecash__EcashWallet_mint_url_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__ecash__decode_token_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__ecash__default_mint_url_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__ecash__generate_mnemonic_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__ecash__is_mint_allowed_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1223,6 +1466,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<EcashWallet>> for EcashWallet 
     }
 }
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ecash::EcashBalances {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.spendable_sats.into_into_dart().into_dart(),
+            self.pending_sats.into_into_dart().into_dart(),
+            self.reserved_sats.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::ecash::EcashBalances
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ecash::EcashBalances>
+    for crate::api::ecash::EcashBalances
+{
+    fn into_into_dart(self) -> crate::api::ecash::EcashBalances {
+        self
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ecash::EcashError {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -1289,6 +1554,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ecash::EcashMeltResult>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ecash::EcashMeltState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Unpaid => 0.into_dart(),
+            Self::Pending => 1.into_dart(),
+            Self::Paid => 2.into_dart(),
+            Self::Failed => 3.into_dart(),
+            Self::Unknown => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::ecash::EcashMeltState
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ecash::EcashMeltState>
+    for crate::api::ecash::EcashMeltState
+{
+    fn into_into_dart(self) -> crate::api::ecash::EcashMeltState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ecash::EcashMeltStatus {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.state.into_into_dart().into_dart(),
+            self.amount_sats.into_into_dart().into_dart(),
+            self.preimage.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::ecash::EcashMeltStatus
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ecash::EcashMeltStatus>
+    for crate::api::ecash::EcashMeltStatus
+{
+    fn into_into_dart(self) -> crate::api::ecash::EcashMeltStatus {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ecash::EcashMintQuote {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1331,6 +1642,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ecash::EcashMintQuoteState>
     for crate::api::ecash::EcashMintQuoteState
 {
     fn into_into_dart(self) -> crate::api::ecash::EcashMintQuoteState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ecash::EcashRecoveryReport {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.recovered.into_into_dart().into_dart(),
+            self.compensated.into_into_dart().into_dart(),
+            self.skipped.into_into_dart().into_dart(),
+            self.failed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::ecash::EcashRecoveryReport
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ecash::EcashRecoveryReport>
+    for crate::api::ecash::EcashRecoveryReport
+{
+    fn into_into_dart(self) -> crate::api::ecash::EcashRecoveryReport {
         self
     }
 }
@@ -1389,6 +1723,15 @@ impl SseEncode for bool {
     }
 }
 
+impl SseEncode for crate::api::ecash::EcashBalances {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.spendable_sats, serializer);
+        <u64>::sse_encode(self.pending_sats, serializer);
+        <u64>::sse_encode(self.reserved_sats, serializer);
+    }
+}
+
 impl SseEncode for crate::api::ecash::EcashError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1418,6 +1761,34 @@ impl SseEncode for crate::api::ecash::EcashMeltResult {
     }
 }
 
+impl SseEncode for crate::api::ecash::EcashMeltState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::ecash::EcashMeltState::Unpaid => 0,
+                crate::api::ecash::EcashMeltState::Pending => 1,
+                crate::api::ecash::EcashMeltState::Paid => 2,
+                crate::api::ecash::EcashMeltState::Failed => 3,
+                crate::api::ecash::EcashMeltState::Unknown => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::ecash::EcashMeltStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::ecash::EcashMeltState>::sse_encode(self.state, serializer);
+        <u64>::sse_encode(self.amount_sats, serializer);
+        <Option<String>>::sse_encode(self.preimage, serializer);
+    }
+}
+
 impl SseEncode for crate::api::ecash::EcashMintQuote {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1443,6 +1814,16 @@ impl SseEncode for crate::api::ecash::EcashMintQuoteState {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::ecash::EcashRecoveryReport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.recovered, serializer);
+        <u32>::sse_encode(self.compensated, serializer);
+        <u32>::sse_encode(self.skipped, serializer);
+        <u32>::sse_encode(self.failed, serializer);
     }
 }
 
@@ -1489,6 +1870,13 @@ impl SseEncode for Option<String> {
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for u32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
     }
 }
 

@@ -109,6 +109,82 @@ impl From<sabi_cashu::MeltResult> for EcashMeltResult {
     }
 }
 
+/// Spendable, pending and reserved ecash at one mint, in sats. Pending and
+/// reserved ecash belongs to an unfinished operation; `recover` settles it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EcashBalances {
+    pub spendable_sats: u64,
+    pub pending_sats: u64,
+    pub reserved_sats: u64,
+}
+
+/// What `EcashWallet.recover` did with interrupted operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EcashRecoveryReport {
+    /// Completed after the interruption.
+    pub recovered: u32,
+    /// Rolled back; the ecash is spendable again.
+    pub compensated: u32,
+    /// Still waiting (mint unreachable, payment pending); retry later.
+    pub skipped: u32,
+    /// Could not be recovered.
+    pub failed: u32,
+}
+
+/// Mirrors `sabi_cashu::MeltState`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EcashMeltState {
+    Unpaid,
+    Pending,
+    Paid,
+    Failed,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EcashMeltStatus {
+    pub state: EcashMeltState,
+    pub amount_sats: u64,
+    pub preimage: Option<String>,
+}
+
+impl From<sabi_cashu::Balances> for EcashBalances {
+    fn from(b: sabi_cashu::Balances) -> Self {
+        EcashBalances {
+            spendable_sats: b.spendable_sats,
+            pending_sats: b.pending_sats,
+            reserved_sats: b.reserved_sats,
+        }
+    }
+}
+
+impl From<sabi_cashu::RecoveryReport> for EcashRecoveryReport {
+    fn from(r: sabi_cashu::RecoveryReport) -> Self {
+        EcashRecoveryReport {
+            recovered: r.recovered,
+            compensated: r.compensated,
+            skipped: r.skipped,
+            failed: r.failed,
+        }
+    }
+}
+
+impl From<sabi_cashu::MeltStatus> for EcashMeltStatus {
+    fn from(s: sabi_cashu::MeltStatus) -> Self {
+        EcashMeltStatus {
+            state: match s.state {
+                sabi_cashu::MeltState::Unpaid => EcashMeltState::Unpaid,
+                sabi_cashu::MeltState::Pending => EcashMeltState::Pending,
+                sabi_cashu::MeltState::Paid => EcashMeltState::Paid,
+                sabi_cashu::MeltState::Failed => EcashMeltState::Failed,
+                sabi_cashu::MeltState::Unknown => EcashMeltState::Unknown,
+            },
+            amount_sats: s.amount_sats,
+            preimage: s.preimage,
+        }
+    }
+}
+
 /// The beta's default (test) mint, `https://testnut.cashudevkit.org`.
 #[frb(sync)]
 pub fn default_mint_url() -> String {
@@ -196,6 +272,24 @@ impl EcashWallet {
 
     pub async fn balance(&self) -> Result<u64, EcashError> {
         Ok(self.inner.balance().await?)
+    }
+
+    /// Spendable, pending and reserved ecash at this mint (local only).
+    pub async fn balances(&self) -> Result<EcashBalances, EcashError> {
+        Ok(self.inner.balances().await?.into())
+    }
+
+    /// Finish or roll back operations interrupted by a crash or a lost
+    /// connection (CDK `recover_incomplete_sagas`). Needs the mint; run it in
+    /// the background, not alongside another operation on this mint.
+    pub async fn recover(&self) -> Result<EcashRecoveryReport, EcashError> {
+        Ok(self.inner.recover().await?.into())
+    }
+
+    /// State of a melt quote this wallet created; settles an interrupted
+    /// melt for it first if it can.
+    pub async fn melt_status(&self, quote_id: String) -> Result<EcashMeltStatus, EcashError> {
+        Ok(self.inner.melt_status(&quote_id).await?.into())
     }
 
     pub async fn mint_quote(&self, amount_sats: u64) -> Result<EcashMintQuote, EcashError> {
@@ -359,6 +453,19 @@ mod tests {
             .unwrap();
         assert_eq!(w.mint_url(), "https://testnut.cashudevkit.org");
         assert_eq!(w.balance().await.unwrap(), 0);
+        let b = w.balances().await.unwrap();
+        assert_eq!(
+            (b.spendable_sats, b.pending_sats, b.reserved_sats),
+            (0, 0, 0)
+        );
+        // Nothing interrupted: recovery has nothing to do and needs no mint.
+        let r = w.recover().await.unwrap();
+        assert_eq!(
+            (r.recovered, r.compensated, r.skipped, r.failed),
+            (0, 0, 0, 0)
+        );
+        let err = w.melt_status("nope".into()).await.err().unwrap();
+        assert_eq!(err.code, "quoteNotFound");
         let err = w.send_token(0).await.err().unwrap();
         assert_eq!(err.code, "invalidAmount");
         let err = w.receive_token("garbage".into()).await.err().unwrap();

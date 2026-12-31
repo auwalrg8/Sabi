@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:sabi_wallet/core/widgets/sabi/sabi_payment.dart' show sabiSats;
 import 'package:sabi_wallet/features/cashu/application/lightning_failure.dart';
 import 'package:sabi_wallet/features/cashu/data/ecash_history_store.dart';
@@ -50,6 +52,19 @@ abstract class EcashService {
   /// wallet could not be read.
   Future<List<EcashMintBalance>> mintBalances();
 
+  /// Ecash over all mints that is not spendable yet because an operation
+  /// has not finished (a melt still being paid, or one interrupted when the
+  /// app closed). [recoverIncomplete] settles it.
+  Future<int> unsettledBalance();
+
+  /// Finish or roll back operations interrupted by a crash or a lost
+  /// connection, at every mint in [mintList], then update pending melt
+  /// activity. CDK requires this after opening the wallets. Needs the
+  /// mints, so call it in the background (after opening, and when the
+  /// connection comes back); concurrent calls share one run. Never throws:
+  /// a mint that can't be reached is retried by the next call.
+  Future<RecoveryReport> recoverIncomplete();
+
   /// Make [url] (already in [mintList]) the active mint.
   Future<void> setActiveMint(String url);
 
@@ -64,7 +79,8 @@ abstract class EcashService {
   /// Refuses mints whose [EcashMintInfo.isSupported] is false.
   Future<void> addMint(EcashMintInfo info, {bool makeActive = false});
 
-  /// Remove a mint. Refused while it holds ecash, and for the default mint
+  /// Remove a mint. Refused while it holds ecash (spendable, or still being
+  /// settled), and for the default mint
   /// (make another mint the default first). When its balance can't be read,
   /// [confirmed] must be true.
   Future<void> removeMint(String url, {bool confirmed = false});
@@ -125,13 +141,17 @@ class EcashMintBalance {
     required this.mint,
     required this.sats,
     required this.active,
+    this.unsettledSats = 0,
   });
 
   final EcashMint mint;
 
-  /// Null when the balance could not be read.
+  /// Spendable sats. Null when the balance could not be read.
   final int? sats;
   final bool active;
+
+  /// Sats not spendable yet: in an operation that has not finished.
+  final int unsettledSats;
 }
 
 /// Opens the wallet for a mint. All mints share the one ecash key and one
@@ -256,22 +276,117 @@ class EcashServiceImpl implements EcashService {
   }
 
   @override
-  Future<List<EcashMintBalance>> mintBalances() async => [
-    for (final m in _mints.mints)
-      EcashMintBalance(
-        mint: m,
-        sats: await _tryBalance(m.url),
-        active: _key(m.url) == _key(_mints.activeUrl),
-      ),
-  ];
+  Future<List<EcashMintBalance>> mintBalances() async {
+    final out = <EcashMintBalance>[];
+    for (final m in _mints.mints) {
+      final b = await _tryBalances(m.url);
+      out.add(
+        EcashMintBalance(
+          mint: m,
+          sats: b?.spendableSats,
+          active: _key(m.url) == _key(_mints.activeUrl),
+          unsettledSats: b?.unsettledSats ?? 0,
+        ),
+      );
+    }
+    return out;
+  }
 
-  Future<int?> _tryBalance(String url) async {
+  Future<CashuBalances?> _tryBalances(String url) async {
     try {
-      return await (await _walletFor(url)).balance();
+      return await (await _walletFor(url)).balances();
     } catch (_) {
       return null;
     }
   }
+
+  @override
+  Future<int> unsettledBalance() async {
+    var total = 0;
+    for (final m in _mints.mints) {
+      total += (await _tryBalances(m.url))?.unsettledSats ?? 0;
+    }
+    return total;
+  }
+
+  Future<RecoveryReport>? _recovering;
+
+  @override
+  Future<RecoveryReport> recoverIncomplete() =>
+      _recovering ??= _recoverAll().whenComplete(() => _recovering = null);
+
+  Future<RecoveryReport> _recoverAll() async {
+    var report = RecoveryReport.empty;
+    for (final m in _mints.mints) {
+      try {
+        final wallet = await _walletFor(m.url);
+        report += await _locked(m.url, wallet.recover);
+      } catch (_) {
+        // Mint unreachable or wallet unreadable: the next call retries.
+      }
+    }
+    await _settlePendingMelts();
+    return report;
+  }
+
+  /// Update melt activity left pending (mint still paying, or interrupted)
+  /// from the melt quote's state.
+  Future<void> _settlePendingMelts() async {
+    final pending = (await _store.load()).where(
+      (e) =>
+          e.type == EcashTxType.melt &&
+          e.status == EcashTxStatus.pending &&
+          e.quoteId != null,
+    );
+    for (final entry in pending) {
+      final url = entry.mintUrl ?? EcashMintList.testMintUrl;
+      if (!_mints.contains(url)) continue;
+      try {
+        final wallet = await _walletFor(url);
+        final status = await _locked(
+          url,
+          () => wallet.meltStatus(entry.quoteId!),
+        );
+        switch (status.state) {
+          case MeltState.paid:
+            await _upsert(
+              entry.copyWith(
+                status: EcashTxStatus.completed,
+                note:
+                    entry.testMint == true
+                        ? 'Test mint: no real sats moved'
+                        : '',
+              ),
+            );
+          case MeltState.failed:
+          case MeltState.unpaid:
+            await _upsert(
+              entry.copyWith(
+                status: EcashTxStatus.failed,
+                note: 'Not paid. Your ecash was returned.',
+              ),
+            );
+          case MeltState.pending:
+          case MeltState.unknown:
+            break; // Still open at the mint: check again next time.
+        }
+      } catch (_) {
+        // Offline or the mint is down: try again next time.
+      }
+    }
+  }
+
+  /// Runs [body] after any other locked call for the same mint, so
+  /// recovery never overlaps a send, receive, mint or melt there.
+  Future<T> _locked<T>(String url, Future<T> Function() body) {
+    final key = _key(url);
+    final previous = _locks[key] ?? Future<void>.value();
+    final run = previous.then((_) => body());
+    _locks[key] = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
+  final Map<String, Future<void>> _locks = {};
 
   @override
   Future<void> setActiveMint(String url) async {
@@ -325,7 +440,16 @@ class EcashServiceImpl implements EcashService {
         'This is your default mint. Set another mint as default first.',
       );
     }
-    final sats = await _tryBalance(mint.url);
+    final balances = await _tryBalances(mint.url);
+    final sats = balances?.spendableSats;
+    final unsettled = balances?.unsettledSats ?? 0;
+    if (unsettled > 0) {
+      throw EcashUserException(
+        CashuErrorCode.insufficientBalance,
+        '${sabiSats(unsettled)} at ${mint.host} is still being settled with '
+        'the mint. Try again once it shows in your balance or activity.',
+      );
+    }
     if (sats != null && sats > 0) {
       throw EcashUserException(
         CashuErrorCode.insufficientBalance,
@@ -561,7 +685,11 @@ class EcashServiceImpl implements EcashService {
   @override
   Future<String> createToken(int amountSats) async {
     _requirePositive(amountSats);
-    final token = await _wallet.sendToken(amountSats);
+    final wallet = _wallet;
+    final token = await _locked(
+      wallet.mintUrl,
+      () => wallet.sendToken(amountSats),
+    );
     return _recordSend(token, amountSats);
   }
 
@@ -571,7 +699,11 @@ class EcashServiceImpl implements EcashService {
     String receiverPubkeyHex,
   ) async {
     _requirePositive(amountSats);
-    final token = await _wallet.sendTokenLocked(amountSats, receiverPubkeyHex);
+    final wallet = _wallet;
+    final token = await _locked(
+      wallet.mintUrl,
+      () => wallet.sendTokenLocked(amountSats, receiverPubkeyHex),
+    );
     return _recordSend(token, amountSats, note: "Locked to the receiver's key");
   }
 
@@ -626,7 +758,10 @@ class EcashServiceImpl implements EcashService {
     await _requireUnderCap(info.amountSats);
     final mint = _mints.find(info.mintUrl)!;
     final wallet = await _walletFor(mint.url);
-    final received = await wallet.receiveToken(trimmed);
+    final received = await _locked(
+      mint.url,
+      () => wallet.receiveToken(trimmed),
+    );
     await _upsert(
       EcashHistoryEntry(
         id: _newId(),
@@ -665,22 +800,35 @@ class EcashServiceImpl implements EcashService {
 
   @override
   Future<MeltResult> melt(MeltQuote quote) async {
+    final wallet = _wallet;
+    final url = mintUrl;
+    final testMint = _isTestMint;
+    // Recorded before paying, with the quote id, so a melt cut off by a
+    // crash or lost connection still shows and is settled by
+    // [recoverIncomplete].
+    final entry = EcashHistoryEntry(
+      id: _newId(),
+      type: EcashTxType.melt,
+      amountSats: quote.amountSats,
+      time: _now(),
+      status: EcashTxStatus.pending,
+      quoteId: quote.id,
+      note: 'Paying the invoice',
+      testMint: testMint,
+      mintUrl: url,
+    );
+    await _upsert(entry);
     try {
-      final result = await _wallet.melt(quote.id);
+      final result = await _locked(url, () => wallet.melt(quote.id));
       await _upsert(
-        EcashHistoryEntry(
-          id: _newId(),
-          type: EcashTxType.melt,
+        entry.copyWith(
           amountSats: result.amountSats,
           feeSats: result.feePaidSats,
-          time: _now(),
           status: result.paid ? EcashTxStatus.completed : EcashTxStatus.pending,
           note:
               result.paid
-                  ? (_isTestMint ? 'Test mint: no real sats moved' : null)
+                  ? (testMint ? 'Test mint: no real sats moved' : '')
                   : 'Mint is still paying the invoice',
-          testMint: _isTestMint,
-          mintUrl: mintUrl,
         ),
       );
       return result;
@@ -689,18 +837,17 @@ class EcashServiceImpl implements EcashService {
           e.code == CashuErrorCode.unknown) {
         // The mint may or may not have paid: say so instead of guessing.
         await _upsert(
-          EcashHistoryEntry(
-            id: _newId(),
-            type: EcashTxType.melt,
-            amountSats: quote.amountSats,
-            time: _now(),
-            status: EcashTxStatus.pending,
-            note: 'Outcome unknown, check your balances',
-            testMint: _isTestMint,
-            mintUrl: mintUrl,
-          ),
+          entry.copyWith(note: 'Outcome unknown, checking with the mint'),
         );
+      } else {
+        // Refused before anything was paid (e.g. not enough ecash).
+        await _remove(entry.id);
       }
+      rethrow;
+    } catch (_) {
+      await _upsert(
+        entry.copyWith(note: 'Outcome unknown, checking with the mint'),
+      );
       rethrow;
     }
   }
@@ -713,7 +860,8 @@ class EcashServiceImpl implements EcashService {
   }) async {
     int minted;
     try {
-      minted = await (wallet ?? _wallet).mint(quoteId);
+      final w = wallet ?? _wallet;
+      minted = await _locked(w.mintUrl, () => w.mint(quoteId));
     } on CashuException catch (e) {
       if (e.code != CashuErrorCode.quoteAlreadyIssued) rethrow;
       minted = amountSats;
@@ -771,6 +919,12 @@ class EcashServiceImpl implements EcashService {
   }
 
   String _newId() => '${_now().microsecondsSinceEpoch}-${_ids++}';
+
+  Future<void> _remove(String id) async {
+    final list = await _store.load();
+    list.removeWhere((e) => e.id == id);
+    await _store.save(list);
+  }
 
   Future<void> _upsert(EcashHistoryEntry entry) async {
     final list = await _store.load();

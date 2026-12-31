@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_recovery.dart';
 import 'package:sabi_wallet/features/cashu/application/ecash_service.dart';
@@ -8,9 +11,22 @@ import 'package:sabi_wallet/features/cashu/data/ecash_seed_store.dart';
 /// mints plus any mint the user added. Read only when Ecash is shown (see
 /// `ecashAvailableProvider`), so the native library and the ecash key are
 /// not touched when the user hides Ecash. Tests override this with a fake.
-final ecashServiceProvider = FutureProvider<EcashService>(
-  (ref) => createEcashService(),
-);
+///
+/// CDK requires recovering operations interrupted by a crash or a lost
+/// connection after the wallets open (issue #121). That needs the mints, so
+/// it runs in the background here, and again whenever the connection comes
+/// back. It never throws.
+final ecashServiceProvider = FutureProvider<EcashService>((ref) async {
+  final service = await createEcashService();
+  unawaited(service.recoverIncomplete());
+  final sub = Connectivity().onConnectivityChanged.listen((results) {
+    final online =
+        results.isNotEmpty && !results.contains(ConnectivityResult.none);
+    if (online) unawaited(service.recoverIncomplete());
+  }, onError: (_) {});
+  ref.onDispose(sub.cancel);
+  return service;
+});
 
 /// Backup/restore of the ecash recovery words. Depends on the service so the
 /// key exists before it is read. Tests override this.

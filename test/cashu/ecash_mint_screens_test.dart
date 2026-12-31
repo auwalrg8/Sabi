@@ -101,7 +101,13 @@ void main() {
     h.fetcher.infos[realMintUrl] = satMintInfo(name: 'Example mint');
     await h.service.mintFromLightning(250);
     await tester.pumpWidget(
-      _app(Scaffold(body: SingleChildScrollView(child: EcashMintPicker(service: h.service)))),
+      _app(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: EcashMintPicker(service: h.service),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -184,7 +190,10 @@ void main() {
       EcashMintList.minibitsUrl,
     );
     expect(find.textContaining('research project in BETA'), findsOneWidget);
-    expect(find.textContaining('Do not use with large amounts'), findsOneWidget);
+    expect(
+      find.textContaining('Do not use with large amounts'),
+      findsOneWidget,
+    );
     expect(find.text('LIGHTNING (BOLT11)'), findsOneWidget);
     expect(find.byKey(const Key('ecash-nut-9')), findsOneWidget);
     expect(find.text('support@minibits.cash'), findsOneWidget);
@@ -294,6 +303,37 @@ void main() {
     await tester.tap(find.byKey(const Key('ecash-mints')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ecash-mint-picker')), findsOneWidget);
+  });
+
+  testWidgets('home shows ecash still being settled, then clears it', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final h = EcashHarness();
+    // An interrupted send left 25 sats reserved and the mint is unreachable.
+    h.wallet
+      ..reservedSats = 25
+      ..failRecover = true;
+    Widget app() => _app(
+      const EcashBetaScreen(),
+      overrides: [
+        ecashServiceProvider.overrideWith((ref) => h.service),
+        ecashIntroStoreProvider.overrideWithValue(
+          InMemoryEcashIntroStore(value: true),
+        ),
+      ],
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-unsettled')), findsOneWidget);
+    expect(h.wallet.recoverCalls, greaterThanOrEqualTo(1));
+
+    // The mint is back: opening the screen again settles it.
+    h.wallet.failRecover = false;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ecash-unsettled')), findsNothing);
   });
 
   testWidgets('first open shows the "keep small amounts" note once', (

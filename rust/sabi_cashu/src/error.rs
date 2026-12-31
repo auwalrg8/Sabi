@@ -138,6 +138,7 @@ pub(crate) enum Op {
     MeltQuote,
     Melt,
     Restore,
+    Recover,
 }
 
 /// Map a CDK error to the public error type.

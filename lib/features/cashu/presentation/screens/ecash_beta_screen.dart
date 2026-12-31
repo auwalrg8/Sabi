@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -204,6 +206,10 @@ class EcashHome extends StatefulWidget {
 class _EcashHomeState extends State<EcashHome> {
   int? _balance;
   int? _total;
+
+  /// Sats over all mints still being settled (an unfinished melt, or one
+  /// interrupted when the app closed). Shown only when above zero.
+  int _unsettled = 0;
   int? _cap;
   List<EcashHistoryEntry> _history = const [];
   String? _error;
@@ -309,10 +315,12 @@ class _EcashHomeState extends State<EcashHome> {
   }
 
   Future<void> _load({bool resume = false}) async {
+    if (resume) unawaited(_recoverInBackground());
     try {
       if (resume) await _service.resumePendingMints();
       final balance = await _service.balance();
       final total = await _service.totalBalance();
+      final unsettled = await _service.unsettledBalance();
       final history = await _service.history();
       int? cap;
       try {
@@ -325,12 +333,23 @@ class _EcashHomeState extends State<EcashHome> {
       setState(() {
         _balance = balance;
         _total = total;
+        _unsettled = unsettled;
         _history = history;
         _cap = cap;
         _error = null;
       });
     } catch (e) {
       if (mounted) setState(() => _error = ecashErrorMessage(e));
+    }
+  }
+
+  /// Settle interrupted operations without holding up the screen; reload
+  /// when something changed.
+  Future<void> _recoverInBackground() async {
+    final report = await _service.recoverIncomplete();
+    if (!mounted) return;
+    if (report.recovered + report.compensated > 0 || _unsettled > 0) {
+      await _load();
     }
   }
 
@@ -391,6 +410,14 @@ class _EcashHomeState extends State<EcashHome> {
                   suffix: profile.isTestMint ? ' test sats' : ' sats',
                   size: 32.sp,
                 ),
+                if (_unsettled > 0) ...[
+                  SizedBox(height: 4.h),
+                  Text(
+                    '${sabiSats(_unsettled)} still being settled with the mint',
+                    key: const Key('ecash-unsettled'),
+                    style: AppText.caption,
+                  ),
+                ],
                 if (manyMints && _total != null) ...[
                   SizedBox(height: 4.h),
                   Text(
@@ -453,32 +480,33 @@ class _EcashHomeState extends State<EcashHome> {
           SizedBox(height: 20.h),
           Row(
             children: [
-              for (final (i, a) in [
-                (
-                  const Key('ecash-action-mint'),
-                  Iconsax.add,
-                  'Add',
-                  () => _open(EcashMintScreen(service: _service)),
-                ),
-                (
-                  const Key('ecash-action-send'),
-                  Iconsax.arrow_up_3,
-                  'Send',
-                  () => _open(EcashSendScreen(service: _service)),
-                ),
-                (
-                  const Key('ecash-action-receive'),
-                  Iconsax.arrow_down,
-                  'Receive',
-                  () => _open(EcashReceiveScreen(service: _service)),
-                ),
-                (
-                  const Key('ecash-action-melt'),
-                  Iconsax.flash_1,
-                  'Withdraw',
-                  () => _open(EcashMeltScreen(service: _service)),
-                ),
-              ].indexed) ...[
+              for (final (i, a)
+                  in [
+                    (
+                      const Key('ecash-action-mint'),
+                      Iconsax.add,
+                      'Add',
+                      () => _open(EcashMintScreen(service: _service)),
+                    ),
+                    (
+                      const Key('ecash-action-send'),
+                      Iconsax.arrow_up_3,
+                      'Send',
+                      () => _open(EcashSendScreen(service: _service)),
+                    ),
+                    (
+                      const Key('ecash-action-receive'),
+                      Iconsax.arrow_down,
+                      'Receive',
+                      () => _open(EcashReceiveScreen(service: _service)),
+                    ),
+                    (
+                      const Key('ecash-action-melt'),
+                      Iconsax.flash_1,
+                      'Withdraw',
+                      () => _open(EcashMeltScreen(service: _service)),
+                    ),
+                  ].indexed) ...[
                 if (i > 0) SizedBox(width: 8.w),
                 Expanded(
                   child: SabiActionPill(
